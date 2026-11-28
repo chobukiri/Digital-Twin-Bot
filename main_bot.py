@@ -319,12 +319,87 @@ async def _chat(channel, text: str) -> None:
             await _answer_unlocked(channel, plan.question, "owner")
 
 
-# --- Interview mode (step 6): the bot asks, the owner answers, answers become fact cards ----
+# --- Interview mode (step 6) ---------------------------------------------------------------
+# The bot asks, the owner answers. Answers are held in memory (nothing is stored). When the round
+# ends they go to a REVIEW: each answer gets Owner only / Public / Don't save, then Confirm saves.
+# Stop interview discards this round's answers (with a confirm); Done keeps them for the review.
 _interview: interview.Session | None = None
 
 
+def _interview_view(n: int) -> discord.ui.View:
+    """Done / Skip / Stop interview under question number n."""
+    view = discord.ui.View(timeout=None)
+    for label, style, act in (
+        ("Done", discord.ButtonStyle.success, "done"),
+        ("Skip", discord.ButtonStyle.secondary, "skip"),
+        ("Stop interview", discord.ButtonStyle.danger, "stop"),
+    ):
+        view.add_item(discord.ui.Button(label=label, style=style, custom_id=f"{_CID}:iv:{act}:{n}"))
+    return view
+
+
+def _stop_confirm_view(n: int) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(
+        label="Yes, discard my answers", style=discord.ButtonStyle.danger, custom_id=f"{_CID}:iv:stopyes:{n}"))
+    view.add_item(discord.ui.Button(
+        label="Keep going", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:iv:resume:{n}"))
+    return view
+
+
+def _review_view(proposal_id: int, payload: dict) -> discord.ui.View:
+    """Owner only / Public / Don't save for one answer. The chosen one is highlighted."""
+    choice = payload.get("choice")
+    view = discord.ui.View(timeout=None)
+    for label, act, key, on_style in (
+        ("Owner only", "own", "owner_only", discord.ButtonStyle.primary),
+        ("Public", "pub", "public", discord.ButtonStyle.success),
+        ("Don't save", "skip", "skip", discord.ButtonStyle.danger),
+    ):
+        view.add_item(discord.ui.Button(
+            label=label, style=on_style if choice == key else discord.ButtonStyle.secondary,
+            custom_id=f"{_CID}:ivr:{act}:{proposal_id}"))
+    return view
+
+
+def _review_summary_view(token: int, counts: dict) -> discord.ui.View:
+    """Confirm stays disabled until every answer has a choice."""
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(
+        label="Confirm", style=discord.ButtonStyle.success, disabled=counts["unresolved"] > 0,
+        custom_id=f"{_CID}:ivr:confirm:{token}"))
+    view.add_item(discord.ui.Button(
+        label="Discard all", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:ivr:cancel:{token}"))
+    return view
+
+
+def _saved_answer_view(fact_id: int, visibility: str) -> discord.ui.View:
+    """After saving: change visibility or category any time. (Edit the text by telling me the new version.)"""
+    view = discord.ui.View(timeout=None)
+    if visibility == "public":
+        view.add_item(discord.ui.Button(
+            label="Make owner only", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:ivfix:own:{fact_id}"))
+    else:
+        view.add_item(discord.ui.Button(
+            label="Make public", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:ivfix:pub:{fact_id}"))
+    view.add_item(discord.ui.Button(
+        label="Change category", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:cat:change:{fact_id}"))
+    return view
+
+
+async def _close_question(session: interview.Session, note: str) -> None:
+    """Remove the buttons from the current question and say what happened to it."""
+    message, session.message = session.message, None
+    if message is None:
+        return
+    try:
+        await message.edit(content=f"{message.content}\n{note}"[:2000], view=None)
+    except discord.HTTPException:
+        logger.warning("Could not update the interview question message")
+
+
 async def _interview_ask(channel) -> None:
-    """Ask the next question, or finish when the round is over."""
+    """Ask the next question, or go to the review when the round is over."""
     session = _interview
     if session is None:
         return
@@ -337,24 +412,93 @@ async def _interview_ask(channel) -> None:
     if question is None:
         await _interview_finish(channel)
         return
-    await channel.send(
-        f"🎤 **Question {len(session.asked)} of {interview.MAX_QUESTIONS}** · {session.topic}\n{question}\n"
-        "_Just reply to answer · `skip` to skip · `stop` to finish._")
+    n = len(session.asked)
+    session.question_text = (
+        f"🎤 **Question {n} of {interview.MAX_QUESTIONS}** · {session.topic}\n{question}\n"
+        "_Reply to answer, or use the buttons._")
+    session.message = await channel.send(session.question_text, view=_interview_view(n))
 
 
-async def _interview_finish(channel, idle: bool = False) -> None:
+async def _ask_stop_confirm(channel, session: interview.Session) -> None:
+    """Stopping throws this round's answers away, so ask first. (Done keeps them for the review.)"""
+    n = len(session.asked)
+    text = (f"{session.question_text}\n\n🛑 **Stop and discard your {session.answered} answer(s) from this "
+            "round?** Nothing has been saved yet, and facts from earlier interviews are not affected. "
+            "Press **Done** instead to review and save the answers you gave.")
+    if session.message is not None:
+        await session.message.edit(content=text[:2000], view=_stop_confirm_view(n))
+    else:
+        session.message = await channel.send(text[:2000], view=_stop_confirm_view(n))
+
+
+async def _request_stop(channel) -> None:
+    """Typed `stop` / `!stop` / Stop interview. Caller holds _chat_lock."""
+    session = _interview
+    if session is None:
+        return
+    if session.answered == 0:
+        await _interview_discard(channel)  # nothing to lose
+    else:
+        await _ask_stop_confirm(channel, session)
+
+
+async def _interview_discard(channel) -> None:
     global _interview
     session, _interview = _interview, None
     if session is None:
         return
+    await _close_question(session, "🛑 Stopped.")
+    lost = f" The {session.answered} answer(s) from this round were discarded." if session.answered else ""
+    await channel.send(f"🛑 **Interview stopped.**{lost} Nothing was saved, and facts from earlier "
+                       "interviews are untouched.")
+
+
+async def _refresh_review_summary(token: int, message) -> None:
+    counts = await asyncio.to_thread(twin_write.review_counts, token)
+    try:
+        await message.edit(content=twin_write.review_summary_text(counts)[:2000],
+                           view=_review_summary_view(token, counts))
+    except discord.HTTPException:
+        logger.warning("Could not update the review summary")
+
+
+async def _interview_finish(channel, idle: bool = False) -> None:
+    """Done, 15 questions, nothing left to ask, or idle: review the answers given."""
+    global _interview
+    session, _interview = _interview, None
+    if session is None:
+        return
+    await _close_question(session, "⌛ No reply." if idle else "🏁 Done.")
     head = "⌛ **Interview ended** (no reply for 30 minutes)." if idle else "🏁 **Interview finished.**"
-    lines = [f"{head} Topic: {session.topic} · {session.answered} answered, {session.skipped} skipped, "
-             f"{session.cards} card(s) waiting."]
-    if session.cards:
-        lines.append("Press **Save** on the cards above, or see `!pending`. Unsaved cards expire after 48 hours.")
-    if session.finished:
-        lines.append(f"Want more? `!interview {session.topic}` starts another round.")
-    await channel.send("\n".join(lines))
+    stats = f"Topic: {session.topic} · {session.answered} answered, {session.skipped} skipped."
+    if not session.answers:
+        await channel.send(f"{head} {stats} No answers, so there is nothing to review.")
+        return
+    try:
+        payloads, notes = await asyncio.to_thread(
+            twin_write.build_review, session.token, session.topic, session.answers)
+    except Exception as exc:
+        logger.exception("Building the interview review failed")
+        await channel.send(f"{head} {stats}\n❌ Couldn't build the review ({type(exc).__name__}). "
+                           "Your answers are lost, sorry. Start the interview again.")
+        return
+    await channel.send(f"{head} {stats}")
+    for note in notes:
+        await channel.send(note)
+    if not payloads:
+        await channel.send("Nothing new to review: everything you said is already saved.")
+        return
+    summary = await channel.send("📋 **Review your answers** …")
+    for payload in payloads:
+        payload["summary_channel"], payload["summary_id"] = str(channel.id), str(summary.id)
+        try:
+            proposal = await asyncio.to_thread(twin_write.create_proposal, payload)
+            sent = await channel.send(twin_write.review_text(payload), view=_review_view(proposal["id"], payload))
+            await asyncio.to_thread(proposals_store.set_message, proposal["id"], channel.id, sent.id)
+        except Exception as exc:
+            logger.exception("Posting a review item failed")
+            await channel.send(f"❌ Couldn't show answer {payload.get('index')}: {type(exc).__name__}")
+    await _refresh_review_summary(session.token, summary)
 
 
 async def _start_interview(channel, topic: str) -> None:
@@ -362,12 +506,14 @@ async def _start_interview(channel, topic: str) -> None:
     async with _chat_lock:
         if _interview is not None:
             await channel.send(f"An interview about **{_interview.topic}** is already running. "
-                               "Say `stop` to end it first.")
+                               "Say `stop` (or press **Stop interview**) to end it first.")
             return
         _interview = interview.Session(topic)
         await channel.send(
             f"🎤 **Interview: {topic}.** I'll ask up to {interview.MAX_QUESTIONS} questions, one at a time. "
-            "Each answer becomes a card you can Save, Edit or Cancel, so nothing is stored by itself.")
+            "Nothing is saved while we talk. At the end you review every answer, choose Owner only or "
+            "Public for each, and press Confirm. **Done** ends early and reviews what you answered; "
+            "**Stop interview** throws this round's answers away.")
         await _interview_ask(channel)
 
 
@@ -378,37 +524,147 @@ async def _interview_reply(channel, text: str) -> None:
         if session is None:
             return
         if interview.is_stop(text):
-            await _interview_finish(channel)
+            if interview.is_done(text):
+                await _interview_finish(channel)
+            else:
+                await _request_stop(channel)
             return
         if interview.is_skip(text):
             session.skipped += 1
+            await _close_question(session, "⏭️ Skipped.")
             await _interview_ask(channel)
             return
         try:
             async with channel.typing():
                 facts = await asyncio.to_thread(interview.extract_facts, session.current or "", text)
-                plan = await asyncio.to_thread(twin_write.plan_texts, facts, session.topic)
         except Exception as exc:
             logger.exception("Interview answer failed")
             await channel.send(f"❌ Something went wrong ({type(exc).__name__}). "
-                               "Send your answer again, or `skip`.")
+                               "Send your answer again, or press **Skip**.")
             return
         session.touch()
-        if not facts:
-            session.skipped += 1
-            await channel.send("🤔 I couldn't find a fact in that, so I'll move on.")
-        else:
+        if facts:
+            session.answers.append((session.current or "", facts))
             session.answered += 1
-        for note in plan.notes:
-            await channel.send(note)
-        for payload in plan.proposals:
-            try:
-                await _post_fact_card(channel, payload)
-                session.cards += 1
-            except Exception as exc:
-                logger.exception("Posting an interview card failed")
-                await channel.send(f"❌ Couldn't make the card: {type(exc).__name__}")
+            noted = "\n".join(f"• {f[:200]}" for f in facts)
+            await _close_question(session, f"✅ Answered. I noted:\n{noted}")
+        else:
+            session.skipped += 1
+            await _close_question(session, "🤔 I couldn't find a fact in that, so I moved on.")
         await _interview_ask(channel)
+
+
+async def _handle_interview_button(interaction: discord.Interaction, action: str, rest: str) -> None:
+    """Done / Skip / Stop interview under a question (and the stop confirmation)."""
+    await interaction.response.defer()
+    try:
+        n = int(rest)
+    except ValueError:
+        return
+    async with _chat_lock:
+        session = _interview
+        if session is None or len(session.asked) != n or session.current is None or session.message is None:
+            # Old question (already answered, or the bot restarted): remove its buttons.
+            if interaction.message is not None:
+                await interaction.message.edit(view=None)
+            await interaction.followup.send(
+                "That question was already handled, or the interview is over.", ephemeral=True)
+            return
+        channel = interaction.channel
+        if action == "skip":
+            session.skipped += 1
+            await _close_question(session, "⏭️ Skipped.")
+            await _interview_ask(channel)
+        elif action == "done":
+            await _interview_finish(channel)
+        elif action == "stop":
+            await _request_stop(channel)
+        elif action == "stopyes":
+            await _interview_discard(channel)
+        elif action == "resume":
+            await session.message.edit(content=session.question_text, view=_interview_view(n))
+
+
+async def _handle_review(interaction: discord.Interaction, action: str, rest: str) -> None:
+    """Buttons of the end-of-interview review: a choice per answer, Confirm, Discard all."""
+    await interaction.response.defer()
+    try:
+        number = int(rest)
+    except ValueError:
+        return
+    message = interaction.message
+
+    if action in ("own", "pub", "skip"):
+        choice = {"own": "owner_only", "pub": "public", "skip": "skip"}[action]
+        payload, err = await asyncio.to_thread(twin_write.review_choose, number, choice)
+        if payload is None:
+            await interaction.followup.send(err or "That answer can't be changed any more.", ephemeral=True)
+            return
+        await message.edit(content=twin_write.review_text(payload), view=_review_view(number, payload))
+        if payload.get("summary_channel") and payload.get("summary_id"):
+            summary = await review_board.fetch_message(
+                client, int(payload["summary_channel"]), int(payload["summary_id"]))
+            if summary is not None:
+                await _refresh_review_summary(payload["interview"], summary)
+        return
+
+    token = number
+    if action == "cancel":
+        refs = await asyncio.to_thread(twin_write.review_cancel, token)
+        for ref in refs:
+            if ref.get("channel_id") and ref.get("message_id"):
+                await review_board.mark_message(
+                    client, int(ref["channel_id"]), int(ref["message_id"]), "🗑️ Discarded. Nothing was saved.")
+        await message.edit(content=f"🗑️ **Review discarded.** {len(refs)} answer(s) were not saved.", view=None)
+        return
+
+    if action == "confirm":
+        counts = await asyncio.to_thread(twin_write.review_counts, token)
+        if counts["unresolved"]:
+            await interaction.followup.send(
+                f"Choose Owner only, Public or Don't save for every answer first "
+                f"({counts['unresolved']} left).", ephemeral=True)
+            return
+        await message.edit(content="⏳ Saving your answers…", view=None)
+        async with interaction.channel.typing():
+            result = await asyncio.to_thread(twin_write.review_confirm, token)
+        if result["error"]:
+            await message.edit(content=result["error"])
+            return
+        for item in result["saved"]:
+            where = "owner only" if item["visibility"] == "owner_only" else "public"
+            if item.get("channel_id") and item.get("message_id"):
+                await review_board.replace_message(
+                    client, int(item["channel_id"]), int(item["message_id"]),
+                    twin_write.review_text(item["payload"], final=f"✅ Saved as fact #{item['fact_id']} ({where})."),
+                    _saved_answer_view(item["fact_id"], item["visibility"]))
+        for item in result["skipped"] + result["failed"]:
+            failed = item in result["failed"]
+            if item.get("channel_id") and item.get("message_id"):
+                note = f"⚠️ Not saved: {item.get('reason', '')}" if failed else (
+                    "ℹ️ " + item["reason"] if item.get("reason") else "🗑️ Not saved.")
+                await review_board.replace_message(
+                    client, int(item["channel_id"]), int(item["message_id"]),
+                    twin_write.review_text(item["payload"], final=note), None)
+        lines = [f"✅ **Saved {len(result['saved'])} answer(s).**"]
+        if result["skipped"]:
+            lines.append(f"🗑️ {len(result['skipped'])} not saved.")
+        if result["failed"]:
+            lines.append(f"⚠️ {len(result['failed'])} could not be saved (see their messages).")
+        lines.append("You can change any of them later: the buttons on each answer (visibility, category), "
+                     "`!facts`, `!hide`, `!share`, `!delete`, or just tell me the new version.")
+        await message.edit(content="\n".join(lines))
+
+
+async def _handle_fix(interaction: discord.Interaction, action: str, rest: str) -> None:
+    """'Make public' / 'Make owner only' on a saved answer: opens the usual confirm card."""
+    await interaction.response.defer()
+    visibility = "public" if action == "pub" else "owner_only"
+    proposal, err = await asyncio.to_thread(twin_write.propose_visibility, rest, visibility)
+    if proposal is None:
+        await interaction.followup.send(f"⚠️ {err}", ephemeral=True)
+        return
+    await _show_fact_card(interaction.channel, proposal)
 
 
 # --- Fact cards: add / update / delete / visibility / unclear (step 5) ----------------------
@@ -577,7 +833,7 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
             await message.channel.send("No interview is running.")
         else:
             async with _chat_lock:
-                await _interview_finish(message.channel)
+                await _request_stop(message.channel)
         return True
 
     if cmd == "!newchat":
@@ -766,6 +1022,19 @@ async def on_interaction(interaction: discord.Interaction):
     if _asleep:
         await interaction.response.send_message(
             "😴 I'm asleep. Press **Wake up** (or type `bot panel`) first.", ephemeral=True)
+        return
+
+    if area in ("iv", "ivr", "ivfix"):  # interview buttons (step 6)
+        try:
+            handler = {"iv": _handle_interview_button, "ivr": _handle_review, "ivfix": _handle_fix}[area]
+            await handler(interaction, action, rest)
+        except Exception as exc:
+            logger.exception("Interview control %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
         return
 
     if area in ("fact", "factm"):  # fact cards (step 5): buttons, topic menu, edit form

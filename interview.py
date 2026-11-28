@@ -26,7 +26,7 @@ import vocab
 
 logger = logging.getLogger(__name__)
 
-MAX_QUESTIONS = 10          # one interview round; start another to keep going
+MAX_QUESTIONS = 15          # one interview round; start another to keep going
 IDLE_SEC = 30 * 60          # an interview idle this long ends by itself
 MAX_FACTS_PER_ANSWER = 3
 MAX_QUESTION_CHARS = 200
@@ -89,7 +89,11 @@ class Session:
     current: str | None = None      # the question waiting for an answer
     answered: int = 0
     skipped: int = 0
-    cards: int = 0                  # proposal cards created
+    # Answers held in memory until the review: [(question, [fact texts])]. Nothing is stored before Confirm.
+    answers: list[tuple[str, list[str]]] = field(default_factory=list)
+    token: int = field(default_factory=lambda: int(time.time() * 1000))  # tags this interview's review
+    message: Any = None             # the Discord message of the current question (for its buttons)
+    question_text: str = ""          # what that message says, to restore it after 'Keep going'
     last_used: float = field(default_factory=time.monotonic)
 
     def touch(self) -> None:
@@ -114,6 +118,14 @@ def is_skip(answer: str) -> bool:
 
 def is_stop(answer: str) -> bool:
     return " ".join(_norm(answer).split()) in _STOP
+
+
+_DONE = frozenset({"done", "finish", "finished", "that is all", "thats all", "enough"})
+
+
+def is_done(answer: str) -> bool:
+    """A stop word that means 'I'm finished' (as opposed to 'stop')."""
+    return " ".join(_norm(answer).split()) in _DONE
 
 
 def parse_topic(arg: str) -> str | None:

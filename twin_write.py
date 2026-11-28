@@ -287,15 +287,17 @@ def plan_message(message: str) -> MessagePlan:
     return plan
 
 
-def plan_texts(texts: list[str], topic: str) -> MessagePlan:
+def plan_texts(texts: list[str], topic: str, tag: int | None = None,
+               seen: set[str] | None = None) -> MessagePlan:
     """Proposal payloads for facts that are already worded (interview mode). Never writes.
 
     Same rules as a typed statement: exact duplicates are skipped, and a fact that overlaps an
     active one in the topic by 60% or more becomes an update card.
+    `tag` marks the cards of one interview. `seen` (shared between calls) skips repeats across answers.
     """
     plan = MessagePlan()
     facts = facts_store.list_facts(status="active")
-    seen: set[str] = set()
+    seen = set() if seen is None else seen
     for raw in texts:
         text, err = _fit_text(raw)
         if text is None:
@@ -308,8 +310,136 @@ def plan_texts(texts: list[str], topic: str) -> MessagePlan:
         if duplicate is not None:
             plan.notes.append(f"ℹ️ Already saved as fact #{duplicate['id']}, so I skipped: {text[:80]}")
             continue
-        plan.proposals.append(_add_or_update_payload(text, topic, facts))
+        payload = _add_or_update_payload(text, topic, facts)
+        if tag is not None:
+            payload["interview"] = tag
+        plan.proposals.append(payload)
     return plan
+
+
+# ---------------------------------------------------------------------------
+# Interview review: every answer gets Owner only / Public / Don't save, then one Confirm saves them.
+# The answers are proposals (kind 'fact') flagged review=True and tagged with the interview token, so
+# they survive a restart, expire after 48 hours, and are saved by the same `apply` as any other card.
+# ---------------------------------------------------------------------------
+REVIEW_CHOICES = ("owner_only", "public", "skip")
+
+
+def build_review(token: int, topic: str, answers: list[tuple[str, list[str]]]
+                 ) -> tuple[list[dict[str, Any]], list[str]]:
+    """Payloads for the review (one per fact, in order) and notes about facts skipped. Never writes."""
+    payloads: list[dict[str, Any]] = []
+    notes: list[str] = []
+    seen: set[str] = set()
+    for question, texts in answers:
+        plan = plan_texts(texts, topic, token, seen)
+        notes += plan.notes
+        for payload in plan.proposals:
+            payload.update({"review": True, "choice": None, "question": question})
+            payloads.append(payload)
+    for i, payload in enumerate(payloads, 1):
+        payload["index"], payload["total"] = i, len(payloads)
+    return payloads, notes
+
+
+def review_text(payload: dict[str, Any], final: str | None = None) -> str:
+    """The message for one answer in the review. `final` replaces the choice line once it is settled."""
+    lines = [f"**{payload.get('index')}/{payload.get('total')}** · {_shown(payload.get('question', ''))}"]
+    if payload.get("action") == "update":
+        lines.append(f"✏️ Replaces #{payload['target_id']}: {_shown(payload['target_text'])}")
+    lines.append(f"> {_shown(payload['text'])}")
+    if final:
+        lines.append(final)
+    else:
+        lines.append({
+            None: "⏳ Choose: owner only, public, or don't save.",
+            "owner_only": "🔒 Will be saved as **owner only**.",
+            "public": "🌐 Will be saved as **public** (visitors can see it).",
+            "skip": "🗑️ Won't be saved.",
+        }[payload.get("choice")])
+    return "\n".join(lines)
+
+
+def _review_rows(token: int) -> list[dict[str, Any]]:
+    rows = [r for r in proposals_store.list_pending(limit=500)
+            if r["kind"] == "fact" and (r.get("payload") or {}).get("review")
+            and r["payload"].get("interview") == token]
+    return sorted(rows, key=lambda r: r["payload"].get("index", 0))
+
+
+def review_counts(token: int) -> dict[str, int]:
+    counts = {"owner_only": 0, "public": 0, "skip": 0, "unresolved": 0, "total": 0}
+    for row in _review_rows(token):
+        choice = row["payload"].get("choice")
+        counts["unresolved" if choice is None else choice] += 1
+        counts["total"] += 1
+    return counts
+
+
+def review_summary_text(counts: dict[str, int]) -> str:
+    lines = [
+        f"📋 **Review your answers** ({counts['total']}). Choose **Owner only**, **Public** or **Don't save** "
+        "for every answer below, then press **Confirm**. Nothing is saved until you confirm.",
+        f"🔒 {counts['owner_only']} owner only · 🌐 {counts['public']} public · "
+        f"🗑️ {counts['skip']} not saved · ⏳ {counts['unresolved']} still to choose",
+    ]
+    if counts["public"]:
+        lines.append("⚠️ Public answers will be visible to visitors.")
+    return "\n".join(lines)
+
+
+def review_choose(proposal_id: int, choice: str) -> tuple[dict[str, Any] | None, str]:
+    """Set the choice for one answer. Returns (updated payload, error)."""
+    if choice not in REVIEW_CHOICES:
+        return None, "Unknown choice."
+    row, problem = _open(proposal_id)
+    if row is None:
+        return None, problem.message
+    payload = dict(row["payload"])
+    if not payload.get("review"):
+        return None, "That isn't an interview answer."
+    payload["choice"] = choice
+    if proposals_store.update_payload(proposal_id, payload) is None:
+        return None, "This answer was already handled."
+    return payload, ""
+
+
+def review_confirm(token: int) -> dict[str, Any]:
+    """Save every answer marked owner only / public; drop the ones marked don't save.
+
+    Refuses (error set) while any answer still has no choice. Each save goes through `apply`, so
+    a fact changed meanwhile, or an answer already saved, is reported instead of duplicated.
+    """
+    rows = _review_rows(token)
+    result: dict[str, Any] = {"saved": [], "skipped": [], "failed": [], "error": ""}
+    if any(r["payload"].get("choice") is None for r in rows):
+        result["error"] = "Choose for every answer first."
+        return result
+    for row in rows:
+        payload = row["payload"]
+        ref = {"payload": payload, "channel_id": payload.get("channel_id"), "message_id": payload.get("message_id")}
+        choice = payload["choice"]
+        if choice == "skip":
+            proposals_store.claim(row["id"], "cancelled")
+            result["skipped"].append(ref)
+            continue
+        out = apply(row["id"], choice)
+        if out.ok and out.fact_id:
+            result["saved"].append({**ref, "fact_id": out.fact_id, "visibility": choice})
+        elif out.ok:  # e.g. an identical fact was saved meanwhile
+            result["skipped"].append({**ref, "reason": out.message})
+        else:
+            result["failed"].append({**ref, "reason": out.message})
+    return result
+
+
+def review_cancel(token: int) -> list[dict[str, Any]]:
+    """Drop every answer of the review. Returns the message references to update."""
+    refs = []
+    for row in _review_rows(token):
+        if proposals_store.claim(row["id"], "cancelled"):
+            refs.append({"channel_id": row["payload"].get("channel_id"), "message_id": row["payload"].get("message_id")})
+    return refs
 
 
 def create_proposal(payload: dict[str, Any]) -> dict[str, Any]:

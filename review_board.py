@@ -118,6 +118,29 @@ async def sync(client: discord.Client, channel_id: int | None, verify: bool = Fa
         return len(rows)
 
 
+async def fetch_message(client: discord.Client, channel_id: int, message_id: int):
+    """A message by id, or None if it is gone or unreachable."""
+    channel = await _get_channel(client, channel_id)
+    if channel is None:
+        return None
+    try:
+        return await channel.fetch_message(message_id)
+    except discord.HTTPException:
+        return None
+
+
+async def replace_message(client: discord.Client, channel_id: int, message_id: int,
+                          content: str, view: discord.ui.View | None) -> None:
+    """Rewrite a message and its buttons. Missing messages are fine."""
+    message = await fetch_message(client, channel_id, message_id)
+    if message is None:
+        return
+    try:
+        await message.edit(content=content[:2000], view=view)
+    except discord.HTTPException as exc:
+        logger.warning("Could not update message: %s", type(exc).__name__)
+
+
 async def delete_card(client: discord.Client, channel_id: int | None, row: dict[str, Any]) -> None:
     """Remove a resolved card. Missing/forbidden messages are fine."""
     message_id = row.get("review_message_id")

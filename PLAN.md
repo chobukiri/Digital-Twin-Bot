@@ -199,7 +199,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | 4 Channel chat (free chat, follow-ups, multi-question) | Done | 32f6db4, 18dfbef |
 | 5 Add / update / delete by chat | Built and tested against a fake database and a dry run with real Gemini. Real Discord clicks not yet confirmed | 9daa25b |
 | Bot panel (sleep / restart / shut down / close) | Built, tested with fakes. Real Discord clicks not yet confirmed | 9daa25b … 777f864 |
-| 6 Interview mode | Built and tested against fakes and a dry run with real Gemini. Not yet tried in Discord | (this commit) |
+| 6 Interview mode | Built (review-and-confirm design) and tested against fakes. Not yet tried in Discord | 8ebf71e, redesigned in the next commit |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
@@ -225,12 +225,18 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Step 6: interview mode (built, `interview.py`)
 
-- **Start:** `!interview <topic>` (projects, experience, education, skills, availability, contact, personal). Only one interview runs at a time. **End:** say `stop`, `done` or `!stop`.
-- **Flow:** the bot asks one question at a time (up to 10 per round, then `!interview <topic>` starts another). While an interview runs, **every message you type is the answer** to the current question, so ask normal questions after it ends. `skip` (or "idk", "no idea") moves on.
+- **Start:** `!interview <topic>` (projects, experience, education, skills, availability, contact, personal). Only one interview runs at a time. A round is up to **15 questions** (`MAX_QUESTIONS` in `interview.py`; `!interview <topic>` again starts another round).
+- **While interviewing, nothing is saved and no cards are posted.** Every message you type is the answer to the current question (so ask normal questions after it ends). After each answer the question message shows what the bot understood ("✅ Answered. I noted: …"). Answers are held in memory until the review.
+- **Buttons under every question: Done, Skip, Stop interview.** Typing works too: `skip`, `done`, `stop`, `!stop`.
+  - **Skip** moves to the next question.
+  - **Done** ends the interview early and goes to the review with the answers you gave so far.
+  - **Stop interview** **discards this round's answers**, only this round's. It asks first ("Stop and discard your N answers?" with *Yes, discard my answers* / *Keep going*), because it throws away up to 15 answers. With no answers yet it stops straight away. Facts saved in earlier interviews or any other way are never touched.
+- **The review (at the end).** When the round ends (15 questions, nothing left to ask, **Done**, or 30 minutes idle, which keeps the answers) the bot posts one message per answer: its number, the question, and the fact, with **Owner only / Public / Don't save**. The chosen button is highlighted and you can change your mind. A summary message at the top counts the choices; its **Confirm** button stays **disabled until every answer has a choice**. Only Confirm saves anything. **Discard all** drops the whole review.
+- **Confirm** saves each answer as the visibility you chose, in the interview's topic (chosen by code), through the same checks as a single Save (a fact changed meanwhile or an identical fact saved meanwhile is reported, not duplicated). Facts are filed in categories automatically. Exact duplicates of saved facts are left out of the review with a note, and a fact that overlaps an active one by 60% or more is shown as "Replaces #N" and saved as an update (the old version is kept as history).
+- **Changing answers afterwards, any time.** After Confirm, each saved answer keeps buttons: **Make public / Make owner only** (opens the usual confirm card, so it asks once more) and **Change category**. The usual tools still work too: `!facts`, `!hide <id>`, `!share <id>`, `!delete <id>`, or just tell the bot the new version of a fact.
+- **Restarts.** The review is stored in the database (as flagged proposals), so its buttons still work after a restart, and unreviewed items expire after 48 hours like other cards. The interview itself (before the review) is in memory, so a restart during the questions ends it and loses those answers.
 - **Questions** come from the model, which sees the facts already stored on the topic (so it doesn't ask what is known), your facts from other topics (so it stays close to your real profile), and the questions already asked. It is told not to assume tools or experience you haven't mentioned. Code rejects empty, very long or repeated questions (also near-repeats, 60% overlap). If the model is unavailable or has nothing new, a built-in list of questions per topic is used.
 - **Answers** are split by the model into up to 3 short standalone first-person facts that keep every detail and add nothing. "lol nothing" gives no fact and the bot moves on. If the model is unavailable, the raw answer is kept as one `Q: ... | A: ...` fact.
-- **Each fact becomes a normal step 5 card** (Save owner only / Save public / Edit text / topic menu / Cancel). The topic is the interview's topic, chosen by code. Visibility is chosen only by the Save buttons. Exact duplicates are skipped, and a fact that overlaps an active one by 60% or more becomes an update card. The next question is asked straight away; cards wait up to 48 hours like any other.
-- **Ends** after 10 questions, when nothing new is left to ask, on `stop`, or after 30 minutes without a reply, with a summary (answered, skipped, cards waiting). The running interview is not saved, so a restart ends it; the cards already posted stay.
 - **Visitors** can't reach any of this: it only runs for the owner in the console channel.
 
 ## Bot panel: sleep, restart, shut down (built before step 6, `bot_control.py`)
