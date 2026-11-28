@@ -8,12 +8,14 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 import discord
 import requests
 
 from database import get_setting, supabase_admin as supabase
 import bot_control
 import categories_store
+import command_menu
 import facts_store
 import interview
 import power_events
@@ -900,6 +902,11 @@ async def _handle_fact_interaction(interaction: discord.Interaction, area: str, 
 
 async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
     """Returns True if the command was a Digital Twin command."""
+    if cmd in command_menu.HELP_COMMANDS:
+        await _send_chunks(message.channel, command_menu.commands_text())
+        await _send_menu(message.channel)
+        return True
+
     if cmd in ("!ask", "!askpublic"):
         if not arg:
             await message.channel.send(f"⚠️ Use: `{cmd} <question>`")
@@ -1108,6 +1115,76 @@ async def _finish_answer(
     await interaction.message.edit(content=f"{original}\n\n{msg}", view=view)
 
 
+# --- Command menu: every command as a button (`action`, `!commands`) -------------------------
+def _menu_view() -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Select(
+        placeholder="🎤 Start an interview about…", row=0, custom_id=f"{_CID}:cmd:interview:0",
+        options=[discord.SelectOption(label=t, value=t) for t in command_menu.INTERVIEW_TOPICS],
+    ))
+    for row, keys in enumerate(command_menu.ROWS, start=1):
+        for key in keys:
+            c = command_menu.BY_KEY[key]
+            style = discord.ButtonStyle.secondary if c.fields else discord.ButtonStyle.primary
+            view.add_item(discord.ui.Button(label=c.label, style=style, row=row,
+                                            custom_id=f"{_CID}:cmd:{key}:0"))
+    return view
+
+
+class _CommandModal(discord.ui.Modal):
+    """The small form for a command that needs input. Submitted values go to _handle_menu."""
+
+    def __init__(self, command: command_menu.Command):
+        super().__init__(title=command.label.rstrip("…")[:45], custom_id=f"{_CID}:cmdm:{command.key}:0")
+        for f in command.fields:
+            self.add_item(discord.ui.TextInput(
+                label=f.label[:45], custom_id=f.id, placeholder=f.placeholder[:100] or None,
+                style=discord.TextStyle.paragraph if f.paragraph else discord.TextStyle.short,
+                max_length=f.max_length,
+            ))
+
+
+async def _run_as_typed(interaction: discord.Interaction, text: str) -> None:
+    """Run a command exactly as if the owner had typed it in the console."""
+    async def add_reaction(_emoji) -> None:
+        return None
+    message = SimpleNamespace(content=text, channel=interaction.channel, guild=interaction.guild,
+                              author=interaction.user, add_reaction=add_reaction)
+    await on_message(message)
+
+
+async def _send_menu(channel) -> None:
+    await channel.send(command_menu.MENU_TEXT, view=_menu_view())
+
+
+async def _handle_menu(interaction: discord.Interaction, area: str, action: str) -> None:
+    data = interaction.data or {}
+    command = command_menu.BY_KEY.get(action)
+    if area == "cmd" and action == "interview":
+        await interaction.response.defer()
+        topic = (data.get("values") or [""])[0]
+        await _run_as_typed(interaction, f"!interview {topic}")
+        return
+    if command is None:
+        await interaction.response.send_message("That button is from an older version.", ephemeral=True)
+        return
+    if area == "cmd":
+        if command.fields:
+            await interaction.response.send_modal(_CommandModal(command))
+            return
+        await interaction.response.defer()
+        await _run_as_typed(interaction, command.cmd)
+        return
+    # area == "cmdm": the form was submitted
+    await interaction.response.defer()
+    values = {f.id: _find_value(data.get("components") or [], f.id) or "" for f in command.fields}
+    text, err = command_menu.build(command, values)
+    if text is None:
+        await interaction.followup.send(f"⚠️ {err}", ephemeral=True)
+        return
+    await _run_as_typed(interaction, text)
+
+
 @client.event
 async def on_interaction(interaction: discord.Interaction):
     data = interaction.data or {}
@@ -1142,6 +1219,18 @@ async def on_interaction(interaction: discord.Interaction):
     if _mode != "on":
         await interaction.response.send_message(
             bot_control.MSG_ASLEEP_REFUSE if _mode == "sleep" else bot_control.MSG_OFF_REFUSE, ephemeral=True)
+        return
+
+    if area in ("cmd", "cmdm"):  # command menu buttons, topic menu and forms
+        try:
+            await _handle_menu(interaction, area, action)
+        except Exception as exc:
+            logger.exception("Menu %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
         return
 
     if area in ("iv", "ivr", "ivfix"):  # interview buttons (step 6)
@@ -1328,6 +1417,9 @@ async def on_message(message):
         return
     if _mode == "off":
         return  # turned off: silent until "start bot" / "bot panel" / /bot start
+    if command_menu.is_menu_request(content):  # "action": the menu of buttons (also mid-interview)
+        await _send_menu(message.channel)
+        return
     if _interview is not None and _interview.idle:
         async with _chat_lock:
             await _interview_finish(message.channel, idle=True)

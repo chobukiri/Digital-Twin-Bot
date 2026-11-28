@@ -200,6 +200,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | 5 Add / update / delete by chat | Built and tested against a fake database and a dry run with real Gemini. Real Discord clicks not yet confirmed | 9daa25b |
 | Bot panel and power (sleep / turn off / quit / restart / close, background running, notifications, /bot) | Done. Twin Power app and edge function set up; `/bot start` confirmed working in Discord | 9daa25b, e7a72d7, 4a75c2c, 777f864, 20f3a40 |
 | 6 Interview mode | Built (review-and-confirm design) and tested against fakes. Not yet tried in Discord | 8ebf71e, f5ad3a2 |
+| Command menu (`action`, `!commands`) | Done, tested with fakes | (this commit) |
 | Improvement audit (before step 7) | **Next.** Opus reviews the whole bot and returns a prioritized list; items are then done one per session (see "Next steps") | — |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
@@ -298,6 +299,15 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 8. Restart the bot (panel → Restart), then try `/bot status`.
 
 **Not built (by choice):** auto-start with Windows (the owner starts it by hand for now). An always-on server instead of the PC is for later (see "Later").
+
+## Command menu (`command_menu.py`)
+
+- **Typing `action`** (alone) shows a menu of buttons: an **interview topic** dropdown, then Facts, Pending, Delete / Hide / Share a fact, Categories, File a fact, Move / Rename category, Teach a word, Ask, Ask as visitor, New chat, Unknown words, Bot panel, Status, Log, Journal, Vault and GitHub sync.
+- **`!commands`** (or `!help`) lists every command with what it does and how to type it, followed by the same buttons.
+- **Buttons that need input** (a fact number, a question, a category path) open a small form. Code checks the input; a fact number must be a number, for example.
+- **A button runs exactly the command you would type.** The text goes through the normal message path, so every rule stays the same. Delete, Hide and Share still show their confirm card, and the menu itself never changes anything.
+- `action` also works during an interview without being taken as an answer, and menu commands during an interview are not answers either.
+- Owner only, and asleep or turned off it is refused like every other button. `!teach` is not in the menu, because it is due to be retired.
 
 ## Step 5 draft (original plan)
 
