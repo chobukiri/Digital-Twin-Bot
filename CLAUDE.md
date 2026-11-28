@@ -1,6 +1,6 @@
 # Digital Twin Bot & Portfolio — Project Context
 
-> **Current work:** the private Discord console plan lives in [PLAN.md](PLAN.md). Read it before changing the bot. Status: Milestone 1 steps 1–6 are built, plus the bot panel / power controls (see the Status table in PLAN.md). Next: an improvement audit, then step 7 (tests). Work happens on branch `twin-console`.
+> **Current work:** the private Discord console plan lives in [PLAN.md](PLAN.md). Read it before changing the bot. Status: Milestone 1 steps 1–6 are built, plus the bot panel / power controls (see the Status table in PLAN.md). Next: an improvement audit (prompt in `docs/AUDIT_PROMPT.md`), then step 7 (tests). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
 
 ## Owner & Goal
 - **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)
