@@ -67,7 +67,7 @@ PROJECTS = [
         "domain": "Game Dev & VR",
         "stack": "Unreal Engine 5, Blueprints, Combat & Boss Mechanics",
         "summary": (
-            "Three-level third-person action-survival lab-escape game built with a five-person team."
+            "Three-level third-person shooter lab-escape game with gun and knife combat, built with a five-person team."
         ),
         "repo": "https://github.com/chobukiri/FPS-Mutation",
     },
