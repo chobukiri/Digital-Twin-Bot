@@ -98,6 +98,10 @@ his she her hers it its they them their this that these those there here what wh
 who whom whose when where why how any some all each every no not only own same so
 than too very just also please tell know want wanna gonna give show let lets
 think thinks say says mean means meant use uses used using
+then next after before now well anyway actually basically maybe perhaps okay yes yeah yep nope
+still even only quite rather kind sort lot lots bit already always never ever first second third
+last finally together instead though although however because since while until unless
+other another others one ones either neither both
 gui shi jun gui's anything something thing things much many more most really
 """.split())
 
@@ -105,6 +109,32 @@ SMALL_TALK = frozenset("""
 hi hello hey hiya yo sup morning afternoon evening night good thanks thank thx ty
 bye goodbye cya ok okay cool nice great awesome lol haha cheers welcome
 """.split())
+
+# Connecting phrases that carry no meaning of their own ("other than that", "by the way").
+# Removed before matching so they never become review words. Longest first.
+_GLUE_PHRASES = sorted([
+    ("other", "than", "that"), ("other", "than"), ("such", "as"), ("by", "the", "way"),
+    ("as", "well", "as"), ("as", "well"), ("for", "example"), ("for", "instance"),
+    ("in", "addition"), ("on", "top", "of", "that"), ("and", "then"), ("after", "that"),
+    ("the", "other", "one"), ("the", "other", "ones"), ("other", "one"), ("other", "ones"),
+    ("another", "one"), ("that", "one"), ("this", "one"), ("what", "about"), ("how", "about"),
+    ("so", "far"), ("in", "general"), ("at", "all"),
+], key=len, reverse=True)
+
+
+def _strip_glue(tokens: list[str]) -> list[str]:
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        for phrase in _GLUE_PHRASES:
+            if tuple(tokens[i:i + len(phrase)]) == phrase:
+                i += len(phrase)
+                break
+        else:
+            out.append(tokens[i])
+            i += 1
+    return out
+
 
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9#+]*(?:[-'][a-z0-9]+)*")
 
@@ -125,12 +155,14 @@ _CACHE_TTL_SEC = 60
 _alias_cache: dict[str, tuple[float, dict[str, str]]] = {}
 _custom_cache: dict[str, tuple[float, dict[str, str]]] = {}
 _category_cache: dict[str, tuple[float, dict[str, set[str]]]] = {}
+_fact_word_cache: dict[str, tuple[float, dict[str, set[str]]]] = {}
 
 
 def invalidate_caches() -> None:
     _alias_cache.clear()
     _custom_cache.clear()
     _category_cache.clear()
+    _fact_word_cache.clear()
 
 
 # Backwards-compatible name used by earlier code.
@@ -207,10 +239,37 @@ def load_category_keywords(audience: str = "owner") -> dict[str, set[str]]:
                         words = name.split()
                         if name and len(words) <= MAX_PHRASE_WORDS and not all(w in STOPWORDS for w in words):
                             result.setdefault(name, set()).add(fact["topic"])
+                            if len(words) > 1:
+                                for word in words:
+                                    if _is_meaningful(word):
+                                        result.setdefault(word, set()).add(fact["topic"])
                     cat_id = by_id[cat_id]["parent_id"]
     except Exception as exc:  # no admin key / tables missing: just no category words
         logger.warning("Could not load category words: %s", type(exc).__name__)
     _category_cache[audience] = (time.monotonic(), result)
+    return result
+
+
+def load_fact_words(audience: str = "owner") -> dict[str, set[str]]:
+    """Every meaningful word in the stored facts, mapped to that fact's topic.
+
+    Words the owner has already taught (ice, cream, chicken, cheese...) are therefore never
+    'unknown'. Visitors only get words from PUBLIC facts, so owner-only words stay unrecognised.
+    """
+    cached = _fact_word_cache.get(audience)
+    if cached and time.monotonic() - cached[0] < _CACHE_TTL_SEC:
+        return cached[1]
+    result: dict[str, set[str]] = {}
+    try:
+        facts = facts_store.list_facts() if audience == "owner" else facts_store.list_public_facts()
+        for fact in facts:
+            for token in tokenize(fact["text"]):
+                if _is_meaningful(token):
+                    for form in {token, _singular(token)}:
+                        result.setdefault(form, set()).add(fact["topic"])
+    except Exception as exc:
+        logger.warning("Could not load fact words: %s", type(exc).__name__)
+    _fact_word_cache[audience] = (time.monotonic(), result)
     return result
 
 
@@ -341,11 +400,13 @@ def _group_unknown_phrases(runs: list[list[str]]) -> list[str]:
 
 
 def analyze(text: str, audience: str = "owner") -> Analysis:
-    tokens = tokenize(text)
+    tokens = _strip_glue(tokenize(text))
     result = Analysis()
     aliases = load_aliases(audience)
     index = keyword_topics(audience)
 
+    fact_words = load_fact_words(audience)
+    fact_topics: set[str] = set()  # topics of known-from-facts words, used only as a fallback
     runs: list[list[str]] = []     # runs of consecutive unmatched meaningful words
     current: list[str] = []
     i = 0
@@ -375,7 +436,13 @@ def analyze(text: str, audience: str = "owner") -> Analysis:
         if matched_here:
             continue
         word = tokens[i]
-        if _is_meaningful(word):
+        known_from_facts = fact_words.get(word) or fact_words.get(_singular(word))
+        if known_from_facts:  # a word already in the stored facts is never a review word
+            fact_topics |= known_from_facts
+            if current:
+                runs.append(current)
+                current = []
+        elif _is_meaningful(word):
             current.append(word)
         elif current:
             runs.append(current)
@@ -383,6 +450,10 @@ def analyze(text: str, audience: str = "owner") -> Analysis:
         i += 1
     if current:
         runs.append(current)
+
+    # Nothing matched a keyword, but the question uses words from the stored facts: route by those.
+    if not result.topics and fact_topics:
+        result.topics = set(fact_topics)
 
     # Small talk only when nothing matched (so "what is Gui good at" is NOT small talk).
     if not result.topics and tokens and any(t in SMALL_TALK for t in tokens) and all(
@@ -483,3 +554,4 @@ def list_expired_unknown(hours: int = 48) -> list[dict[str, Any]]:
 
 
 categories_store.add_listener(invalidate_caches)
+facts_store.add_listener(invalidate_caches)

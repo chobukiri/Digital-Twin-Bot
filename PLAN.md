@@ -140,6 +140,9 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **Follow-ups.** The last 6 messages are kept (cleared after 30 minutes idle, or with `!newchat`). A short message that leans on the previous one ("what about dessert?", "and the other one?") inherits the previous question's topics and its leftover words are not queued for review. Replies are handled one at a time so they stay in order.
 - **Owner only.** The history belongs to the owner chat. `answer_question` ignores history for the public audience, so private chat can never reach a public answer.
 - **Category names are known words.** Every category name (and the parts of "Food & Drink") is recognised, mapped to the topics of the facts filed under it, with simple plural matching ("drinks" = "drink"). For the public audience only categories on the path of public facts count.
+- **Several questions in one message (confirmed by the owner).** Every question is answered, in order, as short lines, with a short greeting back if the message opens with one. "The other one" refers to the earlier questions in the same message. The "add another" and "teach the answer" prompts only appear for a single clear question, so a long multi-question message is never saved as the "question".
+- **Filler never becomes a review word.** Connecting words and phrases ("then", "other than that", "by the way", "as well", "the other one") are ignored, and so is any word that already appears in a stored fact or category name (for example "ice cream", "cheese", "pizza"). Stored-fact words only suppress review; they don't widen the topics searched, except as a fallback when nothing else matched. Visitors only get the words of *public* facts.
+- **Public answers only what is asked (confirmed by the owner).** The public view answers when a visitor asks about a specific subject. It never volunteers or lists other facts or categories.
 - **Not in this step:** saving facts by simply stating them in chat ("my favourite colour is blue"). That is the write path with confirm buttons (step 5). Until then, such a message is treated as a question.
 
 ### H. Categories: Genre › Sub-genre › Item (confirmed by the owner)
@@ -216,6 +219,24 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
     - No reply means the visitor stays blocked. Default is "no".
     - A hard monthly budget that approvals cannot exceed.
 11. **Deployment secrets.** Before the public site goes live, use the host's secrets manager instead of `config.py`. Never commit `.env`.
+
+## Owner dashboard (planned, build after the bot is in use)
+
+Decisions confirmed by the owner: **option A**, a local-only dashboard.
+
+- **Where:** a Streamlit page that runs only on the owner's PC (`localhost`). Nothing is deployed, and no one else can open it. PC only, not phone.
+- **Read-only.** It shows information but cannot change anything. **Discord is the only place to edit**, so there is one set of rules for changes (confirm steps, visibility, history). The dashboard code uses read functions only.
+- **Owner only.** The charts are for the owner. There is **no public chart for now** (the public "About me" chart idea is dropped; it can be revisited later).
+- **What it shows:**
+  1. Category map: a sunburst or treemap of Genre › Sub-genre › Item, sized by number of facts, with the facts listed on click.
+  2. Facts overview: bar chart by topic, and a public versus owner-only split.
+  3. Facts table with filters (topic, visibility, category, status) and search.
+  4. Growth over time: facts added per week.
+  5. Review queue: unknown words waiting, how often each was seen, and what was auto-ignored.
+  6. Later, once visitors use the bot: most-asked topics and the questions answered with "I don't have that information", so the owner knows what to teach next.
+  7. Gaps view: topics with few facts.
+- **Safety:** it needs the admin key, so it must only ever run locally. Keeping the dashboard read-only is enforced in code; a stricter option is a separate read-only database role for it.
+- **Not decided yet:** exact charting library (Plotly is the likely choice, because it has sunburst and treemap).
 
 ## Later (after Milestone 2)
 

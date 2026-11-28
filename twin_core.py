@@ -117,6 +117,11 @@ _FOLLOW_UP_CUES = frozenset({
 })
 
 
+def _is_single_question(text: str) -> bool:
+    """One short question: safe to store as the 'Q:' of a taught answer."""
+    return text.count("?") <= 1 and len(text) <= 150
+
+
 def _is_follow_up(question: str) -> bool:
     """A short message that leans on the previous one ('what about the other one?')."""
     tokens = vocab.tokenize(question)
@@ -235,6 +240,9 @@ def answer_question(
         "('favourite pizza topping: chicken peperoni' -> 'you like chicken peperoni pizza'), "
         "but never add anything the facts don't support: no new projects, dates, numbers or opinions.\n\n"
         "Answering:\n"
+        "- A message can hold several questions, or a greeting plus questions. Answer EVERY question in it, "
+        "in order, as short separate lines (start with a few friendly words if it opens with a greeting). "
+        "Words like 'the other one' or 'that' refer to the earlier questions in the same message.\n"
         "- Be natural and conversational, and vary your wording. Depending on the question you may mention "
         "every matching answer in one sentence, give only the most relevant one, or ask ONE short "
         "clarifying question (e.g. 'Do you mean a main dish, a pizza topping or a dessert?'). "
@@ -276,14 +284,19 @@ def answer_question(
         qa_used = [f for f in used if f["text"].startswith("Q:")]
         if audience == "owner" and qa_used and not asks:
             asked = {q for q in (question_of(f["text"]) for f in qa_used) if q}
-            # One shared question -> reuse it so the new answer joins the same group.
-            more_question = asked.pop() if len(asked) == 1 else question.strip()
-            more_topic = qa_used[0]["topic"]
+            if len(asked) == 1:
+                more_question = asked.pop()  # reuse it so the new answer joins the same group
+            elif _is_single_question(question):
+                more_question = question.strip()
+            # Several questions in one message: no single question to attach another answer to.
+            more_topic = qa_used[0]["topic"] if more_question else None
 
         return TwinReply(
             "answer", parsed["reply"].strip(),
             label=_label_for(used), used_fact_ids=[f["id"] for f in used], topics=topics,
-            offer_answer_topic=topics[0] if audience == "owner" and not used and not asks else None,
+            offer_answer_topic=(
+                topics[0] if audience == "owner" and not used and not asks and _is_single_question(question) else None
+            ),
             offer_more_question=more_question, offer_more_topic=more_topic,
         )
 

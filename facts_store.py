@@ -15,6 +15,21 @@ from database import supabase, supabase_admin
 
 logger = logging.getLogger(__name__)
 
+_listeners: list = []
+
+
+def add_listener(fn) -> None:
+    """Call fn() after a fact is added (used to refresh cached vocabulary)."""
+    _listeners.append(fn)
+
+
+def _changed() -> None:
+    for fn in list(_listeners):
+        try:
+            fn()
+        except Exception:
+            logger.exception("facts listener failed")
+
 TOPICS = ("projects", "experience", "education", "skills", "availability", "contact", "personal")
 VISIBILITIES = ("owner_only", "public")
 STATUSES = ("active", "pending", "superseded", "rejected")
@@ -62,6 +77,7 @@ def add_fact(
     if supersedes_id is not None:
         row["supersedes_id"] = supersedes_id
     result = supabase_admin.table("facts").insert(row).execute()
+    _changed()
     return result.data[0]
 
 
