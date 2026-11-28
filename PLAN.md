@@ -28,6 +28,7 @@ A private Discord text channel where the owner chats with a bot that stores the 
 | `visibility` | `owner_only` or `public` |
 | `status` | `active`, `pending`, `superseded`, or `rejected` |
 | `source` | `owner`, `visitor`, or `interviewer` |
+| `supersedes_id` | when a fact is updated, the new row points to the row it replaced (history chain) |
 | `created_at` | timestamp |
 
 - Updates never overwrite. The old row becomes `superseded`, so history is kept and changes can be undone.
