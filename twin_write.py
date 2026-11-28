@@ -386,16 +386,17 @@ def review_choose(proposal_id: int, choice: str) -> tuple[dict[str, Any] | None,
     """Set the choice for one answer. Returns (updated payload, error)."""
     if choice not in REVIEW_CHOICES:
         return None, "Unknown choice."
-    row, problem = _open(proposal_id)
-    if row is None:
-        return None, problem.message
-    payload = dict(row["payload"])
-    if not payload.get("review"):
-        return None, "That isn't an interview answer."
-    payload["choice"] = choice
-    if proposals_store.update_payload(proposal_id, payload) is None:
-        return None, "This answer was already handled."
-    return payload, ""
+    with proposals_store.editing(proposal_id):  # audit B4: no lost edits
+        row, problem = _open(proposal_id)
+        if row is None:
+            return None, problem.message
+        payload = dict(row["payload"])
+        if not payload.get("review"):
+            return None, "That isn't an interview answer."
+        payload["choice"] = choice
+        if proposals_store.update_payload(proposal_id, payload) is None:
+            return None, "This answer was already handled."
+        return payload, ""
 
 
 def review_confirm(token: int) -> dict[str, Any]:
@@ -670,18 +671,19 @@ def cancel(proposal_id: int) -> Outcome:
 
 def _change(proposal_id: int, allowed: tuple[str, ...], edit) -> Outcome:
     """Edit a pending card's payload. `edit(payload)` returns an error string or ''."""
-    row, problem = _open(proposal_id)
-    if row is None:
-        return problem
-    payload = dict(row["payload"])
-    if payload.get("action") not in allowed:
-        return Outcome(False, "That can't be changed on this card.")
-    err = edit(payload)
-    if err:
-        return Outcome(False, err)
-    if proposals_store.update_payload(proposal_id, payload) is None:
-        return Outcome(False, "This proposal was already handled.")
-    return Outcome(True, "", payload=payload)
+    with proposals_store.editing(proposal_id):  # audit B4: no lost edits
+        row, problem = _open(proposal_id)
+        if row is None:
+            return problem
+        payload = dict(row["payload"])
+        if payload.get("action") not in allowed:
+            return Outcome(False, "That can't be changed on this card.")
+        err = edit(payload)
+        if err:
+            return Outcome(False, err)
+        if proposals_store.update_payload(proposal_id, payload) is None:
+            return Outcome(False, "This proposal was already handled.")
+        return Outcome(True, "", payload=payload)
 
 
 def edit_text(proposal_id: int, text: str) -> Outcome:

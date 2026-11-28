@@ -6,12 +6,30 @@ Stored in the database so a bot restart doesn't lose them. They expire after
 """
 from __future__ import annotations
 
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Iterator
 
 from database import supabase_admin
 
 KINDS = ("alias", "fact", "answer")
+
+# Payload edits are read-modify-write (read the payload, change one key, write it all back). Two
+# at once lose one of them: a button pressed right after a card was posted could be overwritten by
+# set_message, so the card showed the new text and saving used the old one (audit B4). Every such
+# edit holds this proposal's lock. One lock per process is enough: only one copy of the bot runs.
+_locks: dict[int, threading.RLock] = {}
+_locks_guard = threading.Lock()
+
+
+@contextmanager
+def editing(proposal_id: int) -> Iterator[None]:
+    """Hold while reading AND writing a proposal's payload."""
+    with _locks_guard:
+        lock = _locks.setdefault(int(proposal_id), threading.RLock())
+    with lock:
+        yield
 
 
 def _client():
@@ -59,13 +77,14 @@ def reopen(proposal_id: int) -> None:
 
 def set_message(proposal_id: int, channel_id: int, message_id: int) -> None:
     """Remember which Discord message shows this proposal, so it can be updated or auto-ignored."""
-    row = get(proposal_id)
-    if row is None:
-        return
-    payload = dict(row["payload"])
-    payload["channel_id"] = str(channel_id)
-    payload["message_id"] = str(message_id)
-    _client().table("proposals").update({"payload": payload}).eq("id", proposal_id).execute()
+    with editing(proposal_id):
+        row = get(proposal_id)
+        if row is None:
+            return
+        payload = dict(row["payload"])
+        payload["channel_id"] = str(channel_id)
+        payload["message_id"] = str(message_id)
+        _client().table("proposals").update({"payload": payload}).eq("id", proposal_id).execute()
 
 
 def update_payload(proposal_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:

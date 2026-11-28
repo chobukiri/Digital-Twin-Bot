@@ -96,6 +96,14 @@ def db() -> FakeDB:
 
 
 @pytest.fixture(autouse=True)
+def _reset_module_state(monkeypatch):
+    """Module-level flags that would otherwise leak from one test into the next."""
+    import status_store
+    monkeypatch.setattr(status_store, "_quit_recorded", False)
+    monkeypatch.setattr(status_store, "_warned", False)
+
+
+@pytest.fixture(autouse=True)
 def settings():
     """The settings get_setting() returns. Tests may change them; they are reset afterwards."""
     yield SETTINGS

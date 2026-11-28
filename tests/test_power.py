@@ -126,3 +126,72 @@ def test_b1_a_real_clock_jump_still_quits(bot, monkeypatch):
     monkeypatch.setattr(bot, "_wall_clock", lambda: next(clock))
     run(asyncio.wait_for(bot._status_loop(), 5))
     assert quits == ["PC was asleep"]
+
+
+# --- B2: "quit" is never overwritten --------------------------------------------------------------
+def test_b2_a_heartbeat_after_quit_keeps_quit(db):
+    import status_store
+    status_store.heartbeat("on")
+    status_store.mark_quit("quit from Discord")
+    status_store.heartbeat("on")  # e.g. the status loop was mid-way when Quit was pressed
+    row = db.rows("bot_status")[0]
+    assert row["state"] == "quit" and row["note"] == "quit from Discord"
+
+
+# --- quit, restart, /bot start --------------------------------------------------------------------
+def _record_exits(bot, monkeypatch):
+    exits = []
+    monkeypatch.setattr(bot, "_schedule_exit", lambda restart, delay=1.5: exits.append(restart))
+    return exits
+
+
+def test_quit_completely_records_it_and_exits(bot, db, monkeypatch):
+    import status_store
+    exits = _record_exits(bot, monkeypatch)
+    status_store.write_marker(0, 0)
+    run(bot.on_message(fake_message(OWNER_ID, bot.console, "bot panel")))
+    panel = bot.console.sent[-1]
+    _press(bot, panel, "off")
+    _press(bot, panel, "quityes")
+    assert exits == [False]
+    assert db.rows("bot_status")[0]["state"] == "quit"
+    assert status_store.read_marker() is None  # a clean exit: the next start reports no crash
+    notice = bot.console.sent[-1]
+    assert bot_control.MSG_QUIT in notice.content and f"<@{OWNER_ID}>" in notice.content  # phone ping
+
+
+def test_restart_schedules_a_restart(bot, monkeypatch):
+    exits = _record_exits(bot, monkeypatch)
+    run(bot.on_message(fake_message(OWNER_ID, bot.console, "bot panel")))
+    panel = bot.console.sent[-1]
+    _press(bot, panel, "restart")
+    assert exits == [True] and panel.content == bot_control.MSG_RESTART and panel.view is None
+
+
+def test_bot_start_from_another_device_turns_it_on(bot, db, monkeypatch):
+    from datetime import datetime, timezone
+    bot._mode = "off"
+    db.seed("bot_status", {"id": 1, "state": "off",
+                           "start_requested_at": datetime.now(timezone.utc).isoformat()})
+    monkeypatch.setattr(bot, "_STATUS_EVERY_SEC", 0.01)
+
+    async def until_on():
+        task = asyncio.create_task(bot._status_loop())
+        for _ in range(300):
+            await asyncio.sleep(0.01)
+            if bot._mode == "on":
+                break
+        bot._stopping = True
+        await asyncio.wait_for(task, 2)
+    run(until_on())
+
+    assert bot._mode == "on"
+    assert db.rows("bot_status")[0]["start_requested_at"] is None  # handled once
+    assert "turned on with `/bot start`" in bot.console.sent[-1].content
+
+
+def test_a_second_status_loop_tick_does_not_turn_on_again(db):
+    import status_store
+    db.seed("bot_status", {"id": 1, "start_requested_at": "2026-11-29T00:00:00+00:00"})
+    assert status_store.take_start_request() is True
+    assert status_store.take_start_request() is False

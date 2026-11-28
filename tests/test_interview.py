@@ -98,3 +98,93 @@ def test_b3_a_second_confirm_reports_nothing(bot, db, llm):
     again = twin_write.review_confirm(token)
     assert len(first["saved"]) == 2
     assert again == {"saved": [], "skipped": [], "failed": [], "error": ""}
+
+
+def test_stop_with_answers_asks_first_then_discards(bot, db, llm):
+    start(bot, llm, TWO_ANSWERS)
+    _say(bot, "stop")
+    question = bot._interview.message
+    assert "Stop and discard your 2 answer(s)" in question.content
+    keep = next(c for c in custom_ids(question.view) if ":resume:" in c)
+    _press(bot, keep, question)
+    assert bot._interview is not None  # Keep going
+    _say(bot, "stop")
+    yes = next(c for c in custom_ids(question.view) if ":stopyes:" in c)
+    _press(bot, yes, question)
+    assert bot._interview is None
+    assert "Interview stopped" in bot.console.texts[-1]
+    assert db.rows("proposals") == [] and db.rows("facts") == []
+
+
+def test_stop_with_no_answers_stops_at_once(bot, db, llm):
+    start(bot, llm, [])
+    _say(bot, "stop")
+    assert bot._interview is None and "Interview stopped" in bot.console.texts[-1]
+
+
+def test_skip_and_an_answer_without_a_fact(bot, db, llm):
+    start(bot, llm, [])
+    llm.rules = [r for r in llm.rules if r[0] != EXTRACT]  # start() scripted "model down"
+    llm.on(EXTRACT, {"facts": []})
+    _say(bot, "skip")
+    _say(bot, "lol nothing")
+    session = bot._interview
+    assert session.skipped == 2 and session.answered == 0
+    assert any("couldn't find a fact" in m.content for m in bot.console.sent)
+
+
+def test_typed_done_goes_to_the_review(bot, db, llm):
+    start(bot, llm, TWO_ANSWERS)
+    _say(bot, "done")
+    assert bot._interview is None
+    assert len(_with_ids(bot, "tw:ivr:own:")) == 2
+
+
+def test_discard_all_saves_nothing(bot, db, llm):
+    start(bot, llm, TWO_ANSWERS)
+    summary, items = finish(bot)
+    cancel = next(c for c in custom_ids(summary.view) if ":cancel:" in c)
+    _press(bot, cancel, summary)
+    assert db.rows("facts") == []
+    assert {r["status"] for r in db.rows("proposals")} == {"cancelled"}
+    assert all("Discarded" in m.content and m.view is None for m in items)
+
+
+def test_dont_save_and_mixed_choices(bot, db, llm):
+    start(bot, llm, TWO_ANSWERS)
+    summary, items = finish(bot)
+    first, second = (custom_ids(m.view)[0].rsplit(":", 1)[1] for m in items)
+    _press(bot, f"tw:ivr:pub:{first}", items[0])
+    _press(bot, f"tw:ivr:skip:{second}", items[1])
+    _press(bot, confirm_id(summary), summary)
+    saved = db.rows("facts")
+    assert len(saved) == 1 and saved[0]["visibility"] == "public"
+    assert "🗑️ 1 not saved." in summary.content
+
+
+def test_a_known_fact_is_left_out_of_the_review(bot, db, llm):
+    from helpers import add_fact
+    add_fact(db, "I live in Kuala Lumpur.", visibility="owner_only")
+    start(bot, llm, TWO_ANSWERS)
+    _summary, items = finish(bot)
+    assert len(items) == 1
+    assert any("Already saved as fact" in m.content for m in bot.console.sent)
+
+
+def test_old_question_buttons_after_the_interview_are_harmless(bot, db, llm):
+    start(bot, llm, TWO_ANSWERS)
+    question = bot._interview.message
+    n = len(bot._interview.asked)
+    finish(bot)
+    late = _press(bot, f"tw:iv:skip:{n}", question)
+    assert "already handled" in late.replies[0]
+
+
+def test_the_review_survives_a_restart(bot, db, llm):
+    """The review lives in the database: buttons still work with no interview in memory."""
+    start(bot, llm, TWO_ANSWERS)
+    summary, items = finish(bot)
+    bot._interview = None
+    choose_all(bot, items)
+    _press(bot, confirm_id(summary), summary)
+    assert len(db.rows("facts")) == 2

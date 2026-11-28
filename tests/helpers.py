@@ -15,6 +15,31 @@ def run(coro):
     return asyncio.run(coro)
 
 
+def say(bot, text: str) -> None:
+    """The owner types `text` in the console."""
+    from fakes.discord_fake import fake_message
+    run(bot.on_message(fake_message(OWNER_ID, bot.console, text)))
+
+
+def press(bot, custom_id: str, message=None, **kwargs):
+    """The owner presses a button / picks a menu option / submits a form. Returns the interaction."""
+    from fakes.discord_fake import FakeInteraction
+    inter = FakeInteraction(OWNER_ID, bot.console, custom_id, message=message, **kwargs)
+    run(bot.on_interaction(inter))
+    return inter
+
+
+def with_button(bot, prefix: str):
+    """Messages in the console that carry a component whose custom_id starts with `prefix`."""
+    from fakes.discord_fake import custom_ids
+    return [m for m in bot.console.sent if any((c or "").startswith(prefix) for c in custom_ids(m.view))]
+
+
+def button_id(message, prefix: str) -> str:
+    from fakes.discord_fake import custom_ids
+    return next(c for c in custom_ids(message.view) if (c or "").startswith(prefix))
+
+
 def add_fact(db, text: str, topic: str = "personal", visibility: str = "public",
              status: str = "active", **extra: Any) -> dict[str, Any]:
     """Seed one fact directly into the fake database."""

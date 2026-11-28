@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,10 @@ logger = logging.getLogger(__name__)
 STATES = ("on", "sleep", "off", "quit")
 MARKER = Path(__file__).resolve().parent / ".bot_running"
 _warned = False
+# Once the quit is recorded, no heartbeat may write "on" over it (audit B2). Writes are serialised,
+# so a heartbeat that was already running finishes BEFORE mark_quit writes, never after it.
+_write_lock = threading.Lock()
+_quit_recorded = False
 
 
 def _now() -> str:
@@ -46,11 +51,17 @@ def _write(row: dict[str, Any]) -> None:
 def heartbeat(state: str) -> None:
     if state not in STATES:
         raise ValueError(f"Unknown state {state!r}.")
-    _write({"state": state, "last_seen": _now()})
+    with _write_lock:
+        if _quit_recorded:
+            return  # the program is stopping: "quit" must stay
+        _write({"state": state, "last_seen": _now()})
 
 
 def mark_quit(note: str) -> None:
-    _write({"state": "quit", "last_seen": _now(), "note": note[:200]})
+    global _quit_recorded
+    with _write_lock:
+        _quit_recorded = True
+        _write({"state": "quit", "last_seen": _now(), "note": note[:200]})
 
 
 def take_start_request() -> bool:

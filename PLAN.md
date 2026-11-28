@@ -202,8 +202,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | 6 Interview mode | Done (review-and-confirm design). Confirmed in Discord by the owner | 8ebf71e, f5ad3a2 |
 | Command menu (`action` panel with Close, `!commands` list) | Done. Confirmed in Discord by the owner | 8199608, 2ac82a0 |
 | Keys rotated (after a screenshot exposed them) | Done 2026-11-29: Supabase secret, Discord, Twin Power, GitHub and Gemini replaced and checked | — |
-| Improvement audit (before step 7) | Done 2026-11-29. Sessions 1 (permanent tests), 2 (privacy fixes P1, P2, P4, P5, P6 cheap part, P7 in `twin_core`, P8, B15) and 3 (B1 status loop, B3 double Confirm, B5 malformed JSON, B6 busy topics) done. **Next: session 4** (flow tests, B2, B4) | — |
-| Permanent tests (`tests/`, `python -m pytest`) | Done. Fake Supabase with the RLS rules, fake Discord, scripted model, no network. B5 and B6 fixed in session 3 | — |
+| Improvement audit (before step 7) | Done 2026-11-29. Sessions 1 (permanent tests), 2 (privacy fixes P1, P2, P4, P5, P6 cheap part, P7 in `twin_core`, P8, B15) 3 (B1 status loop, B3 double Confirm, B5 malformed JSON, B6 busy topics) and 4 (flow tests for cards, interview, power and the action panel; B2, B4) done. **Next: session 5 = step 7** (question list, then the leak test) | — |
+| Permanent tests (`tests/`, `python -m pytest`) | Done, 148 tests. Fake Supabase with the RLS rules, fake Discord, scripted model, no network. Covers answering, privacy, step 5 cards, interview and review, panel and power, action panel, Discord limits | — |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
@@ -230,6 +230,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **Sleep detection depends on Windows.** The sleep notice relies on Windows sending its suspend message. Some laptops with "Modern Standby" may not, and then the clock-jump check reports it after waking instead.
 - **The bot runs on the PC.** With the PC off, only `/bot status` and `/bot start` (Supabase) answer. Always-on hosting is listed under "Later".
 - **Visitors and taught words (rest of audit P6).** Visitors now get one identical reply whenever nothing can be answered. But a word the owner taught that maps to a topic with public facts still reaches the model, so its wording can differ. The full fix (public vocabulary from public facts only, no anon read on `term_aliases` / `custom_keywords`) is due before Milestone 2.
+- **A message ending in "?" is only answered.** "I did a hackathon in May 2026. What are my skills?" counts as a question (step 5 routing), so the fact gets no card. Say the fact in its own message, or without the question mark.
 - **`/bot` belongs to a second app ("Twin Power")** because the main bot can't use an Interactions Endpoint URL without moving all its buttons off the gateway.
 
 
