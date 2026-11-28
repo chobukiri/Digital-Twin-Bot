@@ -139,6 +139,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - Replies can be conversational and creative, to help the owner and visitors understand the answer. The model may rephrase and explain facts in its own words.
 - Two things stay in code, not in the model: the source label (A.5) and the list of facts used, so the label can't be dropped or changed by the model.
 - Replies may not add facts, opinions, or details that aren't in the selected facts.
+- **Answers are stored with their question** (`Q: what is my favourite dessert | A: Ice Cream`), so a short answer keeps its meaning on its own.
+- **Reverse / yes-no reasoning (confirmed by the owner).** Facts are used in both directions: a fact that states X → "Yes"; a fact with a different value for the same thing → "No, it's Y"; no fact → "I don't have that information" (never starting with "No"). Matching is by meaning, ignoring case, plurals and small spelling differences. Unrelated facts are not volunteered.
 - Confirm messages and "not understood" messages may also be free-form, as long as they include the proposal's buttons or review action.
 
 ### G. Overlap threshold (60%)

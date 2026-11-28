@@ -222,7 +222,7 @@ class _AnswerModal(discord.ui.Modal):
         super().__init__(title="Teach the answer", custom_id=f"{_CID}:ansm:{visibility}:{proposal_id}")
         self.add_item(discord.ui.TextInput(
             label="What should the bot say?", custom_id="answer",
-            style=discord.TextStyle.paragraph, max_length=1000,
+            style=discord.TextStyle.paragraph, max_length=750,  # + the question must fit 1000 chars
             placeholder="e.g. My favourite pizza topping is pepperoni.",
         ))
 
@@ -249,7 +249,7 @@ async def _finish_unknown(interaction: discord.Interaction, term_id: int, ok: bo
         await _post_answer_offer(
             channel,
             f"💡 Want to teach the answer for **{row['term']}**? (optional)",
-            topic, row["term"],
+            topic, row.get("example_question") or row["term"],  # keep the real question with the answer
         )
 
 

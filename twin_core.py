@@ -146,6 +146,18 @@ def answer_question(
         "general context that helps the reader understand them (for example what a tool is for).\n"
         "- Never add new claims about Gui: no extra projects, dates, numbers, opinions or experience "
         "that the facts do not state.\n"
+        "- Some facts are stored as 'Q: <question> | A: <answer>' pairs written by Gui. In those, "
+        "'I', 'me' and 'my' mean Gui. Treat the pair as the statement it implies "
+        "(e.g. 'Q: what is my favourite dessert | A: Ice Cream' means Gui's favourite dessert is ice cream).\n"
+        "- Use facts in BOTH directions (reverse reasoning). For a yes/no or 'is it X?' question:\n"
+        "  * a fact states X -> answer 'Yes', then restate the fact;\n"
+        "  * a fact gives a different value for the same thing -> answer 'No', then give the stored value;\n"
+        "  * no fact covers it -> say you don't have that information. Never start that reply with "
+        "'No', because 'No' means a fact contradicts it.\n"
+        "- Don't volunteer facts about other subjects that the message didn't ask about.\n"
+        "  Example with the fact above: 'Is ice cream my favourite dessert?' -> 'Yes, ice cream is your "
+        "favourite dessert.' and 'Is cake my favourite dessert?' -> 'No, your favourite dessert is ice cream.'\n"
+        "- Match meaning, not exact wording: ignore case, plurals, and small spelling differences.\n"
         "- If the facts only partly answer the question, answer that part and say clearly what you "
         "don't have information about. If they don't answer it at all, say you don't have that information.\n"
         "- Keep it reasonably short.\n"
@@ -397,10 +409,23 @@ def answer_topic_for(canonical: str | None) -> str | None:
     return topics[0] if topics else None
 
 
-def save_answer(text: str, topic: str, visibility: str) -> str:
-    """Store the owner's answer as an active fact. Returns a user-facing message."""
+def format_qa(question: str | None, answer: str) -> str:
+    """Keep the question with the answer so the fact means something on its own.
+
+    'Ice Cream' alone can't answer 'Is ice cream my favourite dessert?';
+    'Q: what is my favourite dessert | A: Ice Cream' can.
+    """
+    answer = facts_store.clean_text(answer)
+    question = facts_store.clean_text(question or "")
+    if not question or not answer:
+        return answer
+    return f"Q: {question} | A: {answer}"
+
+
+def save_answer(text: str, topic: str, visibility: str, question: str | None = None) -> str:
+    """Store the owner's answer (with its question) as an active fact. Returns a user-facing message."""
     try:
-        facts_store.add_fact(text, topic, visibility=visibility, source="owner")
+        facts_store.add_fact(format_qa(question, text), topic, visibility=visibility, source="owner")
     except ValueError as exc:
         return f"❌ Couldn't save the answer: {exc}"
     except Exception as exc:
@@ -437,7 +462,7 @@ def resolve_answer_offer(proposal_id: int, visibility: str, text: str) -> tuple[
         return False, err
     if not proposals_store.claim(proposal_id, "approved"):
         return False, "This prompt was already handled."
-    result = save_answer(text, row["payload"]["topic"], visibility)
+    result = save_answer(text, row["payload"]["topic"], visibility, row["payload"].get("question"))
     if result.startswith("❌"):
         proposals_store.reopen(proposal_id)  # let the owner try again
         return False, result
