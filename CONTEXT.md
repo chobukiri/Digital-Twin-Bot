@@ -1,0 +1,36 @@
+# Digital Twin Bot & Portfolio — Project Context
+
+## Owner & Goal
+- **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)
+- **Primary Objective:** Build and refine an interactive **Digital Twin** portfolio hub and AI assistant for **February 2027 internship applications** (12 weeks to 6 months), while establishing a foundation for future interactive/mini-game sections.
+- **Active Environment:** Developing in **Google Antigravity IDE** (alongside VS Code on the same local workspace), running Streamlit locally (`app.py`) with secrets stored in `.env` / `config.py` (ignored via `.gitignore`).
+
+## Visual & UX Direction
+- **Color Palette:** Warm cream / off-white (`#F6F5F1`) transitioning into a muted, low-saturation lavender-to-pink gradient (`#EAE2F8` → `#F6DFE9`).
+- **Layout Pattern:** Fixed viewport gradient backdrop (`background-attachment: fixed`) with a **floating white interactive board** (`.block-container` with rounded corners, soft elevation shadow, extra bottom scroll runway, and high-contrast dark charcoal typography `#18181B` / `#27272A`) scrolling over the background.
+- **Bot & Motion Goals:**
+  - Floating circular bot trigger in the bottom-right corner that stays visible while scrolling.
+  - Scroll-reactive CSS variables (`--scroll-progress`, `--scroll-bob`) to support a future scroll-following interactive character/companion.
+  - Future planned section/mode: mini-car interactive playground (inspired by 3D driving/track/bowling sandbox portfolios), scoped after core portfolio and visitor chat stability.
+
+## Core Projects & Repositories (`github.com/chobukiri`)
+1. **`Digital-Twin-Bot`**: Python Discord bot (`main_bot.py`), Streamlit frontend (`app.py`, `design.py`, `ai_service.py`), and Supabase integration syncing commits, engineering notes, and telemetry.
+2. **`AR-iOS-Automotive-Application`**: iOS AR automotive customization app built with Swift, SwiftUI, ARKit, and RealityKit using Blender USDZ assets, live customization/budget logic, and ongoing Unity cross-platform exploration.
+3. **`FPS-Mutation`**: Three-level Unreal Engine 5 laboratory-escape shooter built with a five-person team, combining ranged/melee FPS combat, parry/dodge mechanics, and boss encounters.
+4. **`Expenses-Tracker-`**: Flutter/Dart mobile expense tracker backed by local SQLite (`sqflite` + `path`), OpenStreetMap (`flutter_map` + `latlong2`) location selection, category/monthly filtering, and audio cues.
+5. **Additional Builds & Rig:** Unity 2022.3 LTS / Unity 6 and Unreal Engine 5 workflows; driving/VR simulation work with a Logitech G29 steering wheel and Meta Quest; hardware setup spanning Windows PC, macOS, Galaxy S26 Ultra, iPad Mini 7, and repurposed iPhone 8.
+
+## Data & Backend Architecture
+- **Supabase Tables:**
+  - `code_vault`: Code snippets, summaries, language tags, and GitHub commit/link updates.
+  - `analytics_log`: Command telemetry and visitor interaction events.
+  - `engineering_journal`: Development phases, core concepts, and key learnings.
+- **Tracking Sheet:** *Digital Twin Development Log* (tracks phases, task descriptions, completion status, and overall progress).
+
+## Current State & Immediate Priorities
+1. **Bot & Chat Reliability (`ai_service.py` + `app.py` + `design.py`):**
+   - Ensure `GEMINI_API_KEY` loads reliably from `.env` via `python-dotenv` with working Gemini model selection and clean fallback handling.
+   - Support Enter-to-send submission, a visible loading indicator while generating replies, and a clean circular bottom-right bot trigger without layout artifacts.
+2. **Polish & Data Sync (Next Steps):**
+   - Refine scroll motion and interactive project cards.
+   - Sync `Expenses-Tracker-` and recent journal entries into Supabase (`code_vault` and `engineering_journal`) and clean up duplicate vault entries when ready.

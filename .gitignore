@@ -1,2 +1,5 @@
 config.py
 __pycache__/
+.env
+*.pyc
+twin_memory.json

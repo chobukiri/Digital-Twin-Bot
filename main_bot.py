@@ -1,108 +1,186 @@
-# main_bot.py
+import asyncio
+import logging
+import re
 import discord
 import requests
 
-from config import DISCORD_BOT_TOKEN
-from config import GITHUB_TOKEN
-from config import GITHUB_USERNAME
-from database import supabase  # <-- NEW: Imports your cloud database connection
+from database import get_setting, supabase
+import twin_memory
 
-# 1. Enable Privileged Intents
+logger = logging.getLogger(__name__)
+
+DISCORD_BOT_TOKEN = get_setting("DISCORD_BOT_TOKEN")
+GITHUB_TOKEN = get_setting("GITHUB_TOKEN")
+GITHUB_USERNAME = get_setting("GITHUB_USERNAME") or "chobukiri"
+
+VALID_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+# 1. Enable Intents (only enable presences/members if toggled ON in Discord Developer Portal)
 intents = discord.Intents.default()
 intents.message_content = True
-intents.presences = True
-intents.members = True
 
-# 2. Initialize the client
 client = discord.Client(intents=intents)
 
-# 3. Connection confirmation
+
+def _insert_row(table: str, payload: dict[str, str]) -> None:
+    if supabase is None:
+        raise RuntimeError("Supabase client is not configured.")
+    supabase.table(table).insert(payload).execute()
+
+
+def _fetch_latest_commit(repo_name: str) -> requests.Response:
+    headers = {"Accept": "application/vnd.github+json"}
+    if GITHUB_TOKEN:
+        headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+    url = f"https://api.github.com/repos/{GITHUB_USERNAME}/{repo_name}/commits"
+    return requests.get(url, headers=headers, params={"per_page": 1}, timeout=10)
+
+
 @client.event
 async def on_ready():
-    print(f"✅ Digital Twin Bridge is ONLINE!")
+    print("✅ Digital Twin Bridge is ONLINE!")
     print(f"Logged in successfully as {client.user}")
 
-# 4. Message handling
+
 @client.event
 async def on_message(message):
     if message.author == client.user:
         return
 
+    content = message.content.strip()
+    if not content.startswith("!"):
+        return
+
+    cmd, _, arg = content.partition(" ")
+    arg = arg.strip()
+
     # 1. Status Command
-    if message.content.startswith('!status'):
-        await message.channel.send("🟢 System Online. Supabase Connected.")
+    if cmd == "!status":
+        db_state = "Supabase Connected" if supabase is not None else "Supabase Disconnected"
+        await message.channel.send(f"🟢 System Online. {db_state}.")
 
     # 2. Log Command
-    if message.content.startswith('!log '):
-        log_text = message.content[5:] 
+    elif cmd == "!log":
+        if not arg:
+            await message.channel.send("⚠️ **Format Error.** Use: `!log <event or note>`")
+            return
         try:
-            supabase.table("analytics_log").insert({"event_type": "Discord Command", "topic_tag": log_text}).execute()
-            await message.channel.send(f"💾 Logged to Analytics: `{log_text}`")
-        except Exception as e:
-            await message.channel.send(f"❌ Database error: {e}")
+            await asyncio.to_thread(
+                _insert_row,
+                "analytics_log",
+                {"event_type": "Discord Command", "topic_tag": arg},
+            )
+            await message.channel.send(f"💾 Logged to Analytics: `{arg}`")
+        except Exception as exc:
+            logger.exception("Failed to log analytics event")
+            await message.channel.send(f"❌ Database error: {type(exc).__name__}")
 
     # 3. Journal Command
-    if message.content.startswith('!journal '):
-        raw_content = message.content[9:] 
-        parts = [piece.strip() for piece in raw_content.split('|')]
-        if len(parts) != 3:
+    elif cmd == "!journal":
+        parts = [piece.strip() for piece in arg.split("|", 2)]
+        if len(parts) != 3 or not all(parts):
             await message.channel.send("⚠️ **Format Error.** Use: `!journal Phase | Concept | Learnings`")
             return
         try:
-            supabase.table("engineering_journal").insert({
-                "development_phase": parts[0],
-                "core_concept": parts[1],
-                "key_learnings": parts[2]
-            }).execute()
+            await asyncio.to_thread(
+                _insert_row,
+                "engineering_journal",
+                {
+                    "development_phase": parts[0],
+                    "core_concept": parts[1],
+                    "key_learnings": parts[2],
+                },
+            )
             await message.channel.send(f"📓 **Journal Entry Secured!**\n**Phase:** {parts[0]}")
-        except Exception as e:
-            await message.channel.send(f"❌ Database error: {e}")
+        except Exception as exc:
+            logger.exception("Failed to save journal entry")
+            await message.channel.send(f"❌ Database error: {type(exc).__name__}")
 
     # 4. Vault Command
-    if message.content.startswith('!vault '):
-        raw_content = message.content[7:] 
-        parts = [piece.strip() for piece in raw_content.split('|')]
-        if len(parts) != 3:
+    elif cmd == "!vault":
+        parts = [piece.strip() for piece in arg.split("|", 2)]
+        if len(parts) != 3 or not all(parts):
             await message.channel.send("⚠️ **Format Error.** Use: `!vault Language | Code | Summary`")
             return
         try:
-            supabase.table("code_vault").insert({
-                "language": parts[0],
-                "code_snippet": parts[1],
-                "ai_summary": parts[2]
-            }).execute()
+            await asyncio.to_thread(
+                _insert_row,
+                "code_vault",
+                {
+                    "language": parts[0],
+                    "code_snippet": parts[1],
+                    "ai_summary": parts[2],
+                },
+            )
             await message.channel.send(f"🔐 **Code secured in the Vault!**\n**Language:** {parts[0]}")
-        except Exception as e:
-            await message.channel.send(f"❌ Database error: {e}")
+        except Exception as exc:
+            logger.exception("Failed to save vault entry")
+            await message.channel.send(f"❌ Database error: {type(exc).__name__}")
 
-    # 5. GitHub Command
-    if message.content.startswith('!github '):
-        repo_name = message.content[8:].strip() 
-        
-        # Authenticate with GitHub
-        headers = {'Authorization': f'token {GITHUB_TOKEN}'}
-        url = f'https://api.github.com/repos/{GITHUB_USERNAME}/{repo_name}/commits'
-        
+    # 5. Teach Digital Twin Command
+    elif cmd == "!teach":
+        if not arg:
+            await message.channel.send(
+                "⚠️ **Format Error.** Use `!teach <style note>` or `!teach <question> | <how I reply>`"
+            )
+            return
         try:
-            response = requests.get(url, headers=headers)
-            
+            if "|" in arg:
+                q_part, a_part = [p.strip() for p in arg.split("|", 1)]
+                if not q_part or not a_part:
+                    await message.channel.send("⚠️ Use `!teach <question> | <how I reply>`")
+                    return
+                await asyncio.to_thread(twin_memory.add_reply_example, q_part, a_part, True)
+                await message.channel.send(f"🧠 **Learned reply example!**\n**Prompt:** {q_part}")
+            else:
+                await asyncio.to_thread(twin_memory.add_style_trait, arg, True)
+                await message.channel.send(f"🧠 **Learned reply style:** `{arg}`")
+        except Exception as exc:
+            logger.exception("Failed to save Twin training entry")
+            await message.channel.send(f"❌ Training error: {type(exc).__name__}")
+
+    # 6. GitHub Command
+    elif cmd == "!github":
+        if not arg or not VALID_REPO_RE.fullmatch(arg):
+            await message.channel.send("⚠️ **Format Error.** Use: `!github <repo-name>`")
+            return
+
+        try:
+            response = await asyncio.to_thread(_fetch_latest_commit, arg)
+
             if response.status_code == 200:
                 commits = response.json()
-                latest_commit = commits[0]['commit']['message']
-                commit_url = commits[0]['html_url']
-                
-                # Push the GitHub data directly into your Supabase Vault
-                supabase.table("code_vault").insert({
-                    "language": "GitHub Update",
-                    "code_snippet": commit_url,
-                    "ai_summary": f"Latest commit in {repo_name}:\n{latest_commit}"
-                }).execute()
-                
-                await message.channel.send(f"🐙 **GitHub Synced!** Logged latest commit for `{repo_name}` to the Vault.")
-            else:
-                await message.channel.send(f"⚠️ **GitHub Error {response.status_code}:** Could not find a repository named `{repo_name}`.")
-                
-        except Exception as e:
-            await message.channel.send(f"❌ Connection error: {e}")
+                if not commits:
+                    await message.channel.send(f"ℹ️ Repository `{arg}` has no commits yet.")
+                    return
 
-client.run(DISCORD_BOT_TOKEN)
+                latest_commit = commits[0]["commit"]["message"].splitlines()[0]
+                commit_url = commits[0]["html_url"]
+
+                await asyncio.to_thread(
+                    _insert_row,
+                    "code_vault",
+                    {
+                        "language": "GitHub Update",
+                        "code_snippet": commit_url,
+                        "ai_summary": f"Latest commit in {arg}: {latest_commit}",
+                    },
+                )
+
+                await message.channel.send(
+                    f"🐙 **GitHub Synced!** Logged latest commit for `{arg}` to the Vault."
+                )
+            else:
+                await message.channel.send(
+                    f"⚠️ **GitHub Error {response.status_code}:** Could not fetch commits for `{arg}`."
+                )
+
+        except Exception as exc:
+            logger.exception("Failed to fetch GitHub commit")
+            await message.channel.send(f"❌ Connection error: {type(exc).__name__}")
+
+
+if __name__ == "__main__":
+    if not DISCORD_BOT_TOKEN:
+        raise RuntimeError("DISCORD_BOT_TOKEN is not set in .env or config.py.")
+    client.run(DISCORD_BOT_TOKEN)
