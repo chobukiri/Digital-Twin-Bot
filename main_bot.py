@@ -161,6 +161,12 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
                 "💡 No stored fact answered that. Want to teach the answer? (optional)",
                 reply.offer_answer_topic, arg,
             )
+        elif reply.offer_more_question and reply.offer_more_topic:
+            await _post_answer_offer(
+                message.channel,
+                "➕ Want to add another answer to this? (optional)",
+                reply.offer_more_topic, reply.offer_more_question, more=True,
+            )
         return True
 
     if cmd == "!alias":
@@ -200,17 +206,24 @@ async def _finish_proposal(interaction: discord.Interaction, result: str) -> Non
     await interaction.message.edit(content=f"{original}\n\n{result}", view=None)
 
 
-def _answer_view(proposal_id: int) -> discord.ui.View:
-    """Buttons on a 'teach the answer' prompt. The prompt is tracked by proposal id."""
+def _answer_view(proposal_id: int, more: bool = False) -> discord.ui.View:
+    """Buttons on a 'teach the answer' prompt. The prompt is tracked by proposal id.
+
+    more=True is the "add ANOTHER answer" version shown after an answered question.
+    """
+    labels = (
+        ("Add another (owner only)", "Add another (public)", "That's all")
+        if more else ("Answer (owner only)", "Answer (public)", "Ignore")
+    )
     view = discord.ui.View(timeout=None)
     view.add_item(discord.ui.Button(
-        label="Answer (owner only)", style=discord.ButtonStyle.primary,
+        label=labels[0], style=discord.ButtonStyle.primary,
         custom_id=f"{_CID}:ans:owner_only:{proposal_id}"))
     view.add_item(discord.ui.Button(
-        label="Answer (public)", style=discord.ButtonStyle.success,
+        label=labels[1], style=discord.ButtonStyle.success,
         custom_id=f"{_CID}:ans:public:{proposal_id}"))
     view.add_item(discord.ui.Button(
-        label="Ignore", style=discord.ButtonStyle.secondary,
+        label=labels[2], style=discord.ButtonStyle.secondary,
         custom_id=f"{_CID}:ans:ignore:{proposal_id}"))
     return view
 
@@ -227,10 +240,10 @@ class _AnswerModal(discord.ui.Modal):
         ))
 
 
-async def _post_answer_offer(channel, text: str, topic: str, question: str) -> None:
+async def _post_answer_offer(channel, text: str, topic: str, question: str, more: bool = False) -> None:
     """Post a tracked 'teach the answer' prompt (auto-ignored after 48 hours)."""
-    proposal = await asyncio.to_thread(twin_core.create_answer_offer, topic, question)
-    sent = await channel.send(text, view=_answer_view(proposal["id"]))
+    proposal = await asyncio.to_thread(twin_core.create_answer_offer, topic, question, more)
+    sent = await channel.send(text, view=_answer_view(proposal["id"], more))
     await asyncio.to_thread(proposals_store.set_message, proposal["id"], channel.id, sent.id)
 
 

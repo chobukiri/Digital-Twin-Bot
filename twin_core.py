@@ -38,6 +38,9 @@ class TwinReply:
     unknown_terms: list[str] = field(default_factory=list)
     # Set for owner questions that no stored fact answered: the topic to file a new answer under.
     offer_answer_topic: str | None = None
+    # Set when an owner question was answered from Q&A facts: offer to add ANOTHER answer to it.
+    offer_more_question: str | None = None
+    offer_more_topic: str | None = None
 
     def render(self) -> str:
         return f"**{self.label}**\n{self.text}" if self.label else self.text
@@ -141,27 +144,34 @@ def answer_question(
     fact_lines = "\n".join(f"[{f['id']}] ({f['topic']}) {f['text']}" for f in facts)
     system = (
         "You are the Digital Twin assistant for Gui Shi Jun. " + _audience_line(audience) + "\n"
-        "Answer the message using ONLY the facts listed below.\n"
-        "- Be conversational, friendly and explanatory. You may rephrase the facts and add short "
-        "general context that helps the reader understand them (for example what a tool is for).\n"
-        "- Never add new claims about Gui: no extra projects, dates, numbers, opinions or experience "
-        "that the facts do not state.\n"
-        "- Some facts are stored as 'Q: <question> | A: <answer>' pairs written by Gui. In those, "
-        "'I', 'me' and 'my' mean Gui. Treat the pair as the statement it implies "
-        "(e.g. 'Q: what is my favourite dessert | A: Ice Cream' means Gui's favourite dessert is ice cream).\n"
-        "- Use facts in BOTH directions (reverse reasoning). For a yes/no or 'is it X?' question:\n"
-        "  * a fact states X -> answer 'Yes', then restate the fact;\n"
-        "  * a fact gives a different value for the same thing -> answer 'No', then give the stored value;\n"
-        "  * no fact covers it -> say you don't have that information. Never start that reply with "
-        "'No', because 'No' means a fact contradicts it.\n"
-        "- Don't volunteer facts about other subjects that the message didn't ask about.\n"
-        "  Example with the fact above: 'Is ice cream my favourite dessert?' -> 'Yes, ice cream is your "
-        "favourite dessert.' and 'Is cake my favourite dessert?' -> 'No, your favourite dessert is ice cream.'\n"
-        "- Match meaning, not exact wording: ignore case, plurals, and small spelling differences.\n"
-        "- If the facts only partly answer the question, answer that part and say clearly what you "
-        "don't have information about. If they don't answer it at all, say you don't have that information.\n"
-        "- Keep it reasonably short.\n"
-        'Return JSON only: {"reply": "<answer>", "used_fact_ids": [<ids of the facts you relied on>]}\n\n'
+        "Answer the message using ONLY the facts listed below.\n\n"
+        "Reading the facts:\n"
+        "- Some facts are 'Q: <question> | A: <answer>' pairs written by Gui. In those, 'I', 'me' and 'my' "
+        "mean Gui. Treat a pair as the statement it implies "
+        "('Q: what is my favourite dessert | A: Ice Cream' means Gui's favourite dessert is ice cream).\n"
+        "- One question can have SEVERAL answers (several pairs with the same question). Together they are "
+        "all true: list them all when asked in general, or pick the best fit when the question is specific.\n"
+        "- Match meaning, not exact wording: ignore case, plurals and small spelling differences.\n"
+        "- Use common knowledge to connect subjects: a dessert, a pizza topping or a drink are all kinds of "
+        "food, so 'what food do I like?' can draw on all of them.\n"
+        "- You may restate a fact in the obvious natural way "
+        "('favourite pizza topping: chicken peperoni' -> 'you like chicken peperoni pizza'), "
+        "but never add anything the facts don't support: no new projects, dates, numbers or opinions.\n\n"
+        "Answering:\n"
+        "- Be natural and conversational, and vary your wording. Depending on the question you may mention "
+        "every matching answer in one sentence, give only the most relevant one, or ask ONE short "
+        "clarifying question (e.g. 'Do you mean a main dish, a pizza topping or a dessert?'). "
+        "Prefer giving a useful answer over asking; ask only when the question is really too broad.\n"
+        "- For a yes/no or 'is it X?' question: a fact states X -> 'Yes' and restate it; a fact gives a "
+        "different value for the same thing -> 'No', then the stored value (if several values are stored, "
+        "say Yes when X is one of them, otherwise list them); no fact covers it -> say you don't have "
+        "that information, and never start that reply with 'No'.\n"
+        "- Don't volunteer facts about subjects the message didn't ask about.\n"
+        "- If the facts only partly answer the question, answer that part and say clearly what you don't "
+        "have information about.\n"
+        "- Keep it reasonably short.\n\n"
+        'Return JSON only: {"reply": "<answer>", "used_fact_ids": [<ids of the facts you relied on>], '
+        '"asks_clarification": <true only if your reply is a clarifying question>}\n\n'
         f"Facts:\n{fact_lines}"
     )
     result = llm.generate(
@@ -183,10 +193,21 @@ def answer_question(
     if parsed and isinstance(parsed.get("reply"), str) and parsed["reply"].strip():
         raw_ids = parsed.get("used_fact_ids") or []
         used = [by_id[i] for i in raw_ids if isinstance(i, int) and i in by_id]
+        asks = bool(parsed.get("asks_clarification"))  # a clarifying question needs no teaching prompt
+
+        more_question = more_topic = None
+        qa_used = [f for f in used if f["text"].startswith("Q:")]
+        if audience == "owner" and qa_used and not asks:
+            asked = {q for q in (question_of(f["text"]) for f in qa_used) if q}
+            # One shared question -> reuse it so the new answer joins the same group.
+            more_question = asked.pop() if len(asked) == 1 else question.strip()
+            more_topic = qa_used[0]["topic"]
+
         return TwinReply(
             "answer", parsed["reply"].strip(),
             label=_label_for(used), used_fact_ids=[f["id"] for f in used], topics=topics,
-            offer_answer_topic=topics[0] if audience == "owner" and not used else None,
+            offer_answer_topic=topics[0] if audience == "owner" and not used and not asks else None,
+            offer_more_question=more_question, offer_more_topic=more_topic,
         )
 
     # Unparseable JSON: keep the text, label conservatively from every fact supplied.
@@ -409,6 +430,15 @@ def answer_topic_for(canonical: str | None) -> str | None:
     return topics[0] if topics else None
 
 
+_QA_RE = re.compile(r"^Q:\s*(.+?)\s*\|\s*A:", re.DOTALL)
+
+
+def question_of(fact_text: str) -> str | None:
+    """The question part of a 'Q: ... | A: ...' fact, or None."""
+    match = _QA_RE.match(fact_text or "")
+    return match.group(1) if match else None
+
+
 def format_qa(question: str | None, answer: str) -> str:
     """Keep the question with the answer so the fact means something on its own.
 
@@ -425,7 +455,11 @@ def format_qa(question: str | None, answer: str) -> str:
 def save_answer(text: str, topic: str, visibility: str, question: str | None = None) -> str:
     """Store the owner's answer (with its question) as an active fact. Returns a user-facing message."""
     try:
-        facts_store.add_fact(format_qa(question, text), topic, visibility=visibility, source="owner")
+        fact_text = format_qa(question, text)
+        existing = {facts_store.clean_text(f["text"]).lower() for f in facts_store.list_facts()}
+        if fact_text and fact_text.lower() in existing:
+            return "ℹ️ That answer is already saved, so nothing was added."
+        facts_store.add_fact(fact_text, topic, visibility=visibility, source="owner")
     except ValueError as exc:
         return f"❌ Couldn't save the answer: {exc}"
     except Exception as exc:
@@ -439,8 +473,9 @@ def save_answer(text: str, topic: str, visibility: str, question: str | None = N
 # ---------------------------------------------------------------------------
 # "Teach the answer" prompts: tracked so they can be resolved, ignored, or auto-ignored
 # ---------------------------------------------------------------------------
-def create_answer_offer(topic: str, question: str) -> dict[str, Any]:
-    return proposals_store.create("answer", {"topic": topic, "question": question[:200]})
+def create_answer_offer(topic: str, question: str, more: bool = False) -> dict[str, Any]:
+    """`more=True` means: the question already has an answer; this prompt asks for ANOTHER one."""
+    return proposals_store.create("answer", {"topic": topic, "question": question[:200], "more": more})
 
 
 def _open_answer_offer(proposal_id: int) -> tuple[dict[str, Any] | None, str]:
@@ -474,5 +509,7 @@ def ignore_answer_offer(proposal_id: int) -> tuple[bool, str]:
     if row is None:
         return False, err
     if proposals_store.claim(proposal_id, "cancelled"):
+        if row["payload"].get("more"):
+            return True, "👍 OK, leaving it as it is."
         return True, "⏭️ Ignored. Nothing was saved."
     return False, "This prompt was already handled."
