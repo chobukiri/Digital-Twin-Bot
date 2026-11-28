@@ -1,6 +1,8 @@
 import asyncio
 import logging
 import re
+import socket
+import sys
 import discord
 import requests
 
@@ -203,7 +205,30 @@ async def on_message(message):
             await message.channel.send(f"❌ Connection error: {type(exc).__name__}")
 
 
+# Single-instance lock: holding a local port means "the bot is running".
+# The OS releases the port when the process exits, even after a crash,
+# so there is no stale lock file to clean up.
+_INSTANCE_LOCK_PORT = 47831
+_instance_lock: socket.socket | None = None
+
+
+def _acquire_single_instance_lock() -> socket.socket | None:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(("127.0.0.1", _INSTANCE_LOCK_PORT))
+        sock.listen(1)
+        return sock
+    except OSError:
+        sock.close()
+        return None
+
+
 if __name__ == "__main__":
+    _instance_lock = _acquire_single_instance_lock()
+    if _instance_lock is None:
+        print("The Discord bot is already running. Stop the other copy first, then start again.")
+        sys.exit(1)
+
     if not DISCORD_BOT_TOKEN:
         raise RuntimeError("DISCORD_BOT_TOKEN is not set in .env.")
     if OWNER_DISCORD_ID is None or CONSOLE_CHANNEL_ID is None:
