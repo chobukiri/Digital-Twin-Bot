@@ -81,6 +81,48 @@ def add_fact(
     return result.data[0]
 
 
+def get_fact(fact_id: int) -> dict[str, Any] | None:
+    """One fact by id, whatever its status (admin client)."""
+    if supabase_admin is None:
+        return None
+    rows = supabase_admin.table("facts").select("*").eq("id", fact_id).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def set_status(fact_id: int, new_status: str, expected: str = "active") -> bool:
+    """Move a fact from `expected` to `new_status`. False if it was not in `expected` any more.
+
+    Rows are never physically deleted (PLAN.md B.5): deleting sets 'rejected',
+    updating sets the old row to 'superseded'.
+    """
+    if new_status not in STATUSES:
+        raise ValueError(f"Unknown status {new_status!r}.")
+    if supabase_admin is None:
+        raise RuntimeError("Supabase admin client is not configured.")
+    rows = (
+        supabase_admin.table("facts").update({"status": new_status})
+        .eq("id", fact_id).eq("status", expected).execute().data
+    )
+    if rows:
+        _changed()
+    return bool(rows)
+
+
+def set_visibility(fact_id: int, visibility: str) -> bool:
+    """Change who can see an ACTIVE fact. False if the fact is not active."""
+    if visibility not in VISIBILITIES:
+        raise ValueError(f"Unknown visibility {visibility!r}.")
+    if supabase_admin is None:
+        raise RuntimeError("Supabase admin client is not configured.")
+    rows = (
+        supabase_admin.table("facts").update({"visibility": visibility})
+        .eq("id", fact_id).eq("status", "active").execute().data
+    )
+    if rows:
+        _changed()
+    return bool(rows)
+
+
 def list_facts(
     status: str = "active",
     visibility: str | None = None,

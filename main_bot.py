@@ -2,18 +2,22 @@ import asyncio
 import logging
 import re
 import socket
+import subprocess
 import sys
 import time
+from pathlib import Path
 import discord
 import requests
 
 from database import get_setting, supabase_admin as supabase
+import bot_control
 import categories_store
 import facts_store
 import proposals_store
 import review_board
 import twin_core
 import twin_memory
+import twin_write
 import vocab
 
 logger = logging.getLogger(__name__)
@@ -126,16 +130,105 @@ def _find_value(node, key: str = "term") -> str | None:
     return None
 
 
+# ---------------------------------------------------------------------------
+# Sleep / wake / restart / shut down (bot_control.py)
+# ---------------------------------------------------------------------------
+_asleep = False
+_restart_requested = False
+_announced = False
+_exit_task: asyncio.Task | None = None
+
+
+def _control_view(asleep: bool) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+
+    def button(label: str, style: discord.ButtonStyle, act: str) -> None:
+        view.add_item(discord.ui.Button(label=label, style=style, custom_id=f"{_CID}:ctl:{act}:0"))
+
+    if asleep:
+        button("Wake up", discord.ButtonStyle.success, "wake")
+    else:
+        button("Sleep", discord.ButtonStyle.primary, "sleep")
+        button("Restart", discord.ButtonStyle.secondary, "restart")
+        button("Shut down", discord.ButtonStyle.danger, "shutdown")
+    return view
+
+
+def _shutdown_confirm_view() -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(
+        label="Yes, shut down", style=discord.ButtonStyle.danger, custom_id=f"{_CID}:ctl:shutdownyes:0"))
+    view.add_item(discord.ui.Button(
+        label="Cancel", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:ctl:cancel:0"))
+    return view
+
+
+async def _set_asleep(asleep: bool) -> None:
+    global _asleep
+    _asleep = asleep
+    try:
+        if asleep:
+            await client.change_presence(status=discord.Status.idle, activity=discord.Game("sleeping"))
+        else:
+            await client.change_presence(status=discord.Status.online, activity=None)
+    except Exception:
+        logger.warning("Could not update the bot's presence")
+
+
+async def _exit_soon(restart: bool) -> None:
+    """Close the connection a moment later, so the reply that triggered this is delivered first."""
+    global _restart_requested
+    _restart_requested = restart
+    await asyncio.sleep(1.5)
+    await client.close()  # makes client.run() return; the restart (if any) happens after that
+
+
+def _schedule_exit(restart: bool) -> None:
+    global _exit_task
+    _exit_task = asyncio.create_task(_exit_soon(restart))
+
+
+async def _open_panel(channel) -> None:
+    """The owner typed the keyword 'bot panel'. Opening the panel also wakes a sleeping bot."""
+    if _asleep:
+        await _set_asleep(False)
+        await channel.send(f"{bot_control.MSG_WOKE}\n{bot_control.PANEL_AWAKE}", view=_control_view(False))
+    else:
+        await channel.send(bot_control.PANEL_AWAKE, view=_control_view(False))
+
+
+async def _handle_control_interaction(interaction: discord.Interaction, action: str) -> None:
+    await interaction.response.defer()
+    message = interaction.message
+    if action == "sleep":
+        await _set_asleep(True)
+        await message.edit(content=bot_control.PANEL_ASLEEP, view=_control_view(True))
+    elif action in ("wake", "cancel"):
+        if action == "wake":
+            await _set_asleep(False)
+        await message.edit(content=bot_control.PANEL_ASLEEP if _asleep else bot_control.PANEL_AWAKE,
+                           view=_control_view(_asleep))
+    elif action == "restart":
+        await message.edit(content=bot_control.MSG_RESTART, view=None)
+        _schedule_exit(restart=True)
+    elif action == "shutdown":
+        await message.edit(content=bot_control.MSG_ASK_SHUTDOWN, view=_shutdown_confirm_view())
+    elif action == "shutdownyes":
+        await message.edit(content=bot_control.MSG_SHUTDOWN, view=None)
+        _schedule_exit(restart=False)
+
+
 async def _review_loop() -> None:
     """Posts new review cards by itself, so the owner only has to open the channel."""
     verify = True  # first pass also re-posts any card deleted while the bot was offline
     while True:
-        try:
-            await review_board.expire_due(client, REVIEW_CHANNEL_ID)  # 48h auto-ignore
-            await review_board.sync(client, REVIEW_CHANNEL_ID, verify=verify)
-        except Exception:
-            logger.exception("Review sync failed")
-        verify = False
+        if not _asleep:  # asleep means asleep: no new cards, nothing expired
+            try:
+                await review_board.expire_due(client, REVIEW_CHANNEL_ID)  # 48h auto-ignore
+                await review_board.sync(client, REVIEW_CHANNEL_ID, verify=verify)
+            except Exception:
+                logger.exception("Review sync failed")
+            verify = False
         await asyncio.sleep(_REVIEW_POLL_SEC)
 
 
@@ -162,35 +255,172 @@ def _remember(question: str, reply_text: str) -> None:
     _chat_last_used = time.monotonic()
 
 
-async def _answer_in_channel(message: discord.Message, text: str, audience: str) -> None:
-    """Answer one chat message (free chat or !ask) and post any follow-up prompts."""
+async def _answer_unlocked(channel, text: str, audience: str) -> None:
+    """Answer one question and post any follow-up prompts. Caller holds _chat_lock."""
+    history = _recent_history() if audience == "owner" else None
+    try:
+        async with channel.typing():
+            reply = await asyncio.to_thread(twin_core.answer_question, text, audience, history=history)
+    except Exception as exc:
+        logger.exception("answer_question failed")
+        await channel.send(f"❌ Something went wrong: {type(exc).__name__}")
+        return
+    prefix = "" if audience == "owner" else "👀 _Preview: what a visitor would see_\n"
+    await _send_chunks(channel, prefix + reply.render())
+    if audience == "owner":
+        _remember(text, reply.text)
+    if reply.kind == "not_understood" and reply.unknown_terms:
+        await review_board.sync(client, REVIEW_CHANNEL_ID)  # card appears right away
+    if reply.offer_answer_topic:
+        await _post_answer_offer(
+            channel,
+            "💡 No stored fact answered that. Want to teach the answer? (optional)",
+            reply.offer_answer_topic, text,
+        )
+    elif reply.offer_more_question and reply.offer_more_topic:
+        await _post_answer_offer(
+            channel,
+            "➕ Want to add another answer to this? (optional)",
+            reply.offer_more_topic, reply.offer_more_question, more=True,
+        )
+
+
+async def _answer_in_channel(channel, text: str, audience: str) -> None:
+    """Answer as a question only (!ask, !askpublic, 'It's a question')."""
     async with _chat_lock:
-        history = _recent_history() if audience == "owner" else None
+        await _answer_unlocked(channel, text, audience)
+
+
+async def _chat(channel, text: str) -> None:
+    """Free chat (step 5): a question is answered; a statement or change request becomes cards."""
+    async with _chat_lock:
         try:
-            async with message.channel.typing():
-                reply = await asyncio.to_thread(twin_core.answer_question, text, audience, history=history)
-        except Exception as exc:
-            logger.exception("answer_question failed")
-            await message.channel.send(f"❌ Something went wrong: {type(exc).__name__}")
+            async with channel.typing():
+                plan = await asyncio.to_thread(twin_write.plan_message, text)
+        except Exception:
+            logger.exception("plan_message failed; answering as a question")
+            plan = twin_write.MessagePlan(question=text)
+        for note in plan.notes:
+            await channel.send(note)
+        for payload in plan.proposals:
+            try:
+                await _post_fact_card(channel, payload)
+            except Exception as exc:
+                logger.exception("Posting a fact card failed")
+                await channel.send(f"❌ Couldn't make the card: {type(exc).__name__}")
+        if plan.question:
+            await _answer_unlocked(channel, plan.question, "owner")
+
+
+# --- Fact cards: add / update / delete / visibility / unclear (step 5) ----------------------
+def _fact_view(proposal_id: int, payload: dict) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    action = payload.get("action")
+
+    def button(label: str, style: discord.ButtonStyle, act: str) -> None:
+        view.add_item(discord.ui.Button(
+            label=label, style=style, row=0, custom_id=f"{_CID}:fact:{act}:{proposal_id}"))
+
+    if action in ("add", "update"):
+        button("Save (owner only)", discord.ButtonStyle.primary, "own")
+        button("Save (public)", discord.ButtonStyle.success, "pub")
+        button("Edit text", discord.ButtonStyle.secondary, "edit")
+        if action == "update" and payload.get("auto"):
+            button("Add as new instead", discord.ButtonStyle.secondary, "new")
+        button("Cancel", discord.ButtonStyle.secondary, "cancel")
+        view.add_item(discord.ui.Select(
+            placeholder="Topic", row=1, custom_id=f"{_CID}:fact:topic:{proposal_id}",
+            options=[discord.SelectOption(label=t, value=t, default=(t == payload.get("topic")))
+                     for t in facts_store.TOPICS],
+        ))
+    elif action == "delete":
+        button("Delete", discord.ButtonStyle.danger, "confirm")
+        button("Cancel", discord.ButtonStyle.secondary, "cancel")
+    elif action == "visibility":
+        if payload.get("visibility") == "public":
+            button("Make public", discord.ButtonStyle.success, "confirm")
+        else:
+            button("Make owner only", discord.ButtonStyle.primary, "confirm")
+        button("Cancel", discord.ButtonStyle.secondary, "cancel")
+    elif action == "unclear":
+        button("It's a fact", discord.ButtonStyle.primary, "isfact")
+        button("It's a question", discord.ButtonStyle.secondary, "isq")
+    return view
+
+
+class _FactEditModal(discord.ui.Modal):
+    def __init__(self, proposal_id: int, current: str):
+        super().__init__(title="Edit the fact", custom_id=f"{_CID}:factm:edit:{proposal_id}")
+        self.add_item(discord.ui.TextInput(
+            label="The fact, as it should be saved", custom_id="text",
+            style=discord.TextStyle.paragraph, max_length=facts_store.MAX_FACT_LENGTH,
+            default=current[:facts_store.MAX_FACT_LENGTH] or None,
+        ))
+
+
+async def _show_fact_card(channel, proposal: dict) -> None:
+    payload = proposal["payload"]
+    sent = await channel.send(twin_write.describe(payload), view=_fact_view(proposal["id"], payload))
+    # Remember the message so it can be auto-ignored after 48 hours and linked from !pending.
+    await asyncio.to_thread(proposals_store.set_message, proposal["id"], channel.id, sent.id)
+
+
+async def _post_fact_card(channel, payload: dict) -> None:
+    proposal = await asyncio.to_thread(twin_write.create_proposal, payload)
+    await _show_fact_card(channel, proposal)
+
+
+_CARD_ONLY_LINES = ("_Expires in 48 hours._", twin_write.PUBLIC_WARNING)
+
+
+async def _finish_fact(interaction: discord.Interaction, proposal_id: int, outcome) -> None:
+    message = interaction.message
+    if outcome.payload is not None and message is not None:  # the card changed: show the new version
+        await message.edit(content=twin_write.describe(outcome.payload),
+                           view=_fact_view(proposal_id, outcome.payload))
+        return
+    if not outcome.final or message is None:
+        await interaction.followup.send(outcome.message or "Done.", ephemeral=True)
+    else:
+        kept = [line for line in message.content.splitlines() if line not in _CARD_ONLY_LINES]
+        tail = f"\n\n{outcome.message}"[:1000]
+        card = "\n".join(kept).rstrip()[: 2000 - len(tail)]
+        view = _category_view(outcome.fact_id) if outcome.fact_id else None
+        await message.edit(content=card + tail, view=view)
+    if outcome.question:
+        await _answer_in_channel(interaction.channel, outcome.question, "owner")
+
+
+async def _handle_fact_interaction(interaction: discord.Interaction, area: str, action: str, rest: str) -> None:
+    data = interaction.data or {}
+    try:
+        proposal_id = int(rest)
+    except ValueError:
+        return
+    if area == "fact" and action == "edit":
+        row = await asyncio.to_thread(proposals_store.get, proposal_id)
+        current = str(((row or {}).get("payload") or {}).get("text") or "")
+        await interaction.response.send_modal(_FactEditModal(proposal_id, current))
+        return
+    await interaction.response.defer()
+    if area == "factm":
+        typed = _find_value(data.get("components") or [], "text") or ""
+        outcome = await asyncio.to_thread(twin_write.edit_text, proposal_id, typed)
+    elif action in ("own", "pub", "confirm"):
+        choice = {"own": "owner_only", "pub": "public", "confirm": "confirm"}[action]
+        outcome = await asyncio.to_thread(twin_write.apply, proposal_id, choice)
+    elif action == "topic":
+        topic = (data.get("values") or [""])[0]
+        outcome = await asyncio.to_thread(twin_write.set_topic, proposal_id, topic)
+    else:
+        fn = {
+            "cancel": twin_write.cancel, "new": twin_write.as_new,
+            "isfact": twin_write.unclear_is_fact, "isq": twin_write.unclear_is_question,
+        }.get(action)
+        if fn is None:
             return
-        prefix = "" if audience == "owner" else "👀 _Preview: what a visitor would see_\n"
-        await _send_chunks(message.channel, prefix + reply.render())
-        if audience == "owner":
-            _remember(text, reply.text)
-        if reply.kind == "not_understood" and reply.unknown_terms:
-            await review_board.sync(client, REVIEW_CHANNEL_ID)  # card appears right away
-        if reply.offer_answer_topic:
-            await _post_answer_offer(
-                message.channel,
-                "💡 No stored fact answered that. Want to teach the answer? (optional)",
-                reply.offer_answer_topic, text,
-            )
-        elif reply.offer_more_question and reply.offer_more_topic:
-            await _post_answer_offer(
-                message.channel,
-                "➕ Want to add another answer to this? (optional)",
-                reply.offer_more_topic, reply.offer_more_question, more=True,
-            )
+        outcome = await asyncio.to_thread(fn, proposal_id)
+    await _finish_fact(interaction, proposal_id, outcome)
 
 
 async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
@@ -199,7 +429,39 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         if not arg:
             await message.channel.send(f"⚠️ Use: `{cmd} <question>`")
             return True
-        await _answer_in_channel(message, arg, "owner" if cmd == "!ask" else "public")
+        await _answer_in_channel(message.channel, arg, "owner" if cmd == "!ask" else "public")
+        return True
+
+    if cmd in ("!facts", "!pending"):
+        try:
+            if cmd == "!facts":
+                text = await asyncio.to_thread(twin_write.cmd_facts, arg)
+            else:
+                guild_id = message.guild.id if message.guild else None
+                text = await asyncio.to_thread(twin_write.cmd_pending, guild_id)
+        except Exception as exc:
+            logger.exception("%s failed", cmd)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+        await _send_chunks(message.channel, text)
+        return True
+
+    if cmd in ("!delete", "!hide", "!share"):
+        if not arg:
+            await message.channel.send(f"⚠️ Use: `{cmd} <fact id>`. `!facts` shows the ids.")
+            return True
+        try:
+            if cmd == "!delete":
+                proposal, err = await asyncio.to_thread(twin_write.propose_delete, arg)
+            else:
+                visibility = "owner_only" if cmd == "!hide" else "public"
+                proposal, err = await asyncio.to_thread(twin_write.propose_visibility, arg, visibility)
+            if proposal is None:
+                await message.channel.send(f"⚠️ {err}")
+            else:
+                await _show_fact_card(message.channel, proposal)
+        except Exception as exc:
+            logger.exception("%s failed", cmd)
+            await message.channel.send(f"❌ Something went wrong: {type(exc).__name__}")
         return True
 
     if cmd == "!newchat":
@@ -376,6 +638,32 @@ async def on_interaction(interaction: discord.Interaction):
     else:
         action = parts[2] if len(parts) > 2 else ""
         rest = parts[3] if len(parts) > 3 else ""
+    if area == "ctl":  # control panel buttons
+        try:
+            await _handle_control_interaction(interaction, action)
+        except Exception as exc:
+            logger.exception("Control button %s failed", custom_id)
+            if interaction.response.is_done():
+                await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+        return
+
+    if _asleep:
+        await interaction.response.send_message(
+            "😴 I'm asleep. Press **Wake up** (or type `open bot panel`) first.", ephemeral=True)
+        return
+
+    if area in ("fact", "factm"):  # fact cards (step 5): buttons, topic menu, edit form
+        try:
+            await _handle_fact_interaction(interaction, area, action, rest)
+        except Exception as exc:
+            logger.exception("Fact card %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
+        return
+
     if area in ("cat", "catm"):  # 'Change category' button and its form
         try:
             fact_id = int(rest)
@@ -488,7 +776,16 @@ async def on_ready():
     print("✅ Digital Twin Bridge is ONLINE!")
     print(f"Logged in successfully as {client.user}")
 
-    global _review_task
+    global _review_task, _announced
+    if not _announced:  # once per process, not on every reconnect
+        _announced = True
+        channel = client.get_channel(CONSOLE_CHANNEL_ID)
+        if channel is not None:
+            try:
+                await channel.send("🟢 **Online.** Type `open bot panel` any time to sleep, restart or shut me down.",
+                                   view=_control_view(False))
+            except discord.HTTPException:
+                logger.warning("Could not post the online message")
     if _review_task is None or _review_task.done():  # on_ready can fire again after reconnects
         _review_task = asyncio.create_task(_review_loop())
 
@@ -505,8 +802,17 @@ async def on_message(message):
     content = message.content.strip()
     if not content:
         return  # attachments, stickers, etc.
+    if bot_control.parse(content) == bot_control.PANEL:  # "open bot panel", "bot panel", "!panel"
+        await _open_panel(message.channel)
+        return
+    if _asleep:
+        try:
+            await message.add_reaction("😴")  # asleep: acknowledge, do nothing else
+        except discord.HTTPException:
+            pass
+        return
     if not content.startswith("!"):
-        await _answer_in_channel(message, content[:1000], "owner")  # free chat, no command needed
+        await _chat(message.channel, content[:1000])  # free chat: questions, new facts, changes
         return
 
     cmd, _, arg = content.partition(" ")
@@ -673,3 +979,13 @@ if __name__ == "__main__":
             "(numeric Discord IDs). The bot refuses to start without them."
         )
     client.run(DISCORD_BOT_TOKEN)
+    if _restart_requested:
+        # Free the single-instance port first, or the new copy would refuse to start.
+        _instance_lock.close()
+        try:
+            flags = subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0
+            subprocess.Popen([sys.executable, str(Path(__file__).resolve())],
+                             cwd=str(Path(__file__).resolve().parent), creationflags=flags)
+            print("Restarting: a new copy was started.")
+        except Exception as exc:
+            print(f"Could not start a new copy ({type(exc).__name__}). Run `python main_bot.py` yourself.")

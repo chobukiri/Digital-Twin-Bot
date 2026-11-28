@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **planning only. Nothing in this plan is built yet.**
+Status: **Milestone 1 in progress. Steps 1–5 are built; see "Status" below.**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -143,7 +143,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **Several questions in one message (confirmed by the owner).** Every question is answered, in order, as short lines, with a short greeting back if the message opens with one. "The other one" refers to the earlier questions in the same message. The "add another" and "teach the answer" prompts only appear for a single clear question, so a long multi-question message is never saved as the "question".
 - **Filler never becomes a review word.** Connecting words and phrases ("then", "other than that", "by the way", "as well", "the other one") are ignored, and so is any word that already appears in a stored fact or category name (for example "ice cream", "cheese", "pizza"). Stored-fact words only suppress review; they don't widen the topics searched, except as a fallback when nothing else matched. Visitors only get the words of *public* facts.
 - **Public answers only what is asked (confirmed by the owner).** The public view answers when a visitor asks about a specific subject. It never volunteers or lists other facts or categories.
-- **Not in this step:** saving facts by simply stating them in chat ("my favourite colour is blue"). That is the write path with confirm buttons (step 5). Until then, such a message is treated as a question.
+- Saving facts by simply stating them in chat came in step 5 (below). `!ask` stays question-only.
 
 ### H. Categories: Genre › Sub-genre › Item (confirmed by the owner)
 
@@ -197,7 +197,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Answer quality (Q&A pairs, yes/no, several answers) | Done | 5333530, c258c37 |
 | Categories (Genre › Sub-genre › Item) | Done, backfilled. Facts #30 Dessert and #31 Pizza topping filed | b477ae3 |
 | 4 Channel chat (free chat, follow-ups, multi-question) | Done | 32f6db4, 18dfbef |
-| 5 Add / update / delete by chat | **Next. Needs Opus 5.5.** Draft below | — |
+| 5 Add / update / delete by chat | Built and tested against a fake database and a dry run with real Gemini. Real Discord clicks not yet confirmed | (this commit) |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
@@ -205,10 +205,33 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - `TWIN_REVIEW_CHANNEL_ID` in `.env` (cards post to `#twin-console` until set). Create `#twin-review` and restart the bot.
 - Rotate the keys printed earlier in the chat (Discord, GitHub, Supabase publishable key) and delete `config.py` if it still exists.
 - Test the review-card buttons, the topic menu, and "Write my own" in Discord. The fake-channel tests passed; real clicks are not yet confirmed.
+- Test the step 5 cards in Discord: state a fact, press Save (owner only) / Save (public) / Edit text / the topic menu / Cancel; try an update, a delete, `!hide`, `!share`, `!facts`, `!pending`.
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Step 5 draft: add, update, delete by chat (needs owner answers first)
+## Step 5: add, update, delete by chat (built, `twin_write.py`)
+
+**As built.** The draft below is what was planned; these points describe how it works now.
+
+- **Routing.** A message that is clearly a question (ends with `?` or starts with a question word, and contains no change word such as add, save, remember, update, change, delete, remove, forget, hide, share) or that is only small talk goes straight to the answer path, with no extra model call. Everything else goes to the classifier. If the model is unavailable or its reply is unusable, the message is answered as a question, which is the behaviour from before step 5, and nothing is written.
+- **Classifier.** The model sees the message and the active facts (id, topic, text). It returns up to 3 items (`add`, `update`, `delete`, `question`, `unclear`) with text, topic and target id. Code checks every field: an invalid topic is replaced by the keyword map's guess (else `personal`), an invented target id is ignored, empty or too-long text is refused. A message that mixes a fact and a question gets a card for the fact and an answer for the question.
+- **Visibility** in the model's reply is ignored. It is chosen only by the Save (owner only) / Save (public) buttons.
+- **Matching (section G).** An `add` that overlaps an active fact in the same topic by 60% or more becomes an update card. Such auto-detected update cards have an extra **Add as new instead** button, because 60% is still a guess. An `update` uses the model's target id if it is a real active fact, else the best match of 60% or more, else it becomes an add card with a note. A `delete` uses the same rule, else replies "I couldn't tell which fact to delete" and points to `!delete <id>`. An exact duplicate of an active fact is not proposed.
+- **Cards.** Add and update cards: **Save (owner only)**, **Save (public)**, **Edit text** (form pre-filled with the text), **Cancel**, and a **topic menu**. Each one carries the one-line public warning (decision 3). Update cards show the old and the new text. Delete cards: **Delete** / **Cancel**. `!hide` / `!share` cards: **Make owner only** / **Make public** / **Cancel**. Unclear cards: **It's a fact** / **It's a question**. All are `fact` proposals (no new SQL) and are auto-ignored after 48 hours like the other cards.
+- **Saving.** Add: inserts the fact and files its category automatically. Update: inserts the new row with `supersedes_id`, then marks the old row `superseded`. If the old row changed in the meantime, the new row is rejected again and nothing changes. The new row keeps the old row's category. Delete: `rejected`. A saved fact's card keeps one **Change category** button. Double clicks are harmless.
+- **Commands.** `!facts` (also `!facts public`, `!facts private`, `!facts <topic>`), `!pending` (every open card with a link), `!delete <id>`, `!hide <id>`, `!share <id>`.
+
+## Bot panel: sleep, restart, shut down (built before step 6, `bot_control.py`)
+
+- **Open it by typing the keyword `bot panel`** in the console, e.g. `open bot panel` (or `!panel`). The message must be short (8 words or fewer), so a long sentence that merely mentions it is treated as normal chat.
+- **The panel has three buttons: Sleep, Restart, Shut down.** Nothing runs from typed words. Each action runs only when its button is pressed. **Shut down** asks for a second confirm press.
+- **Sleep** keeps the bot online (shown as idle). While asleep, every message gets a 😴 reaction and nothing else happens: no answers, no commands, no card buttons, no review checks, and the 48-hour auto-ignore clock pauses.
+- **Waking:** typing `bot panel` while asleep wakes the bot and shows the panel. The panel's **Wake up** button also works. Sleep state is not saved, so a restart wakes the bot.
+- **Restart** closes the bot and starts a new copy in a new console window. No launcher script is needed. The panel also posts itself when the bot comes online.
+- **Shut down needs the PC to turn on again** (`python main_bot.py`), because nothing is running to hear Discord. Use Sleep to turn the bot back on from Discord.
+- Only the owner in the console channel can use any of this.
+
+## Step 5 draft (original plan)
 
 - **Trigger.** An owner message in the console that states a fact ("I also did a hackathon in May 2026") or asks for a change ("update my internship to April 2027", "delete the hackathon fact") starts the write path. Questions go to the answer path as before.
 - **Classification.** Gemini returns `{action: add | update | delete | question, text, topic, visibility, target_id}` as JSON. Code validates every field. If the action is unclear, the bot asks "Is that a fact to save, or a question?" with two buttons.

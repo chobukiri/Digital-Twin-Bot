@@ -469,6 +469,44 @@ def analyze(text: str, audience: str = "owner") -> Analysis:
 
 
 # ---------------------------------------------------------------------------
+# Overlap between two facts (PLAN.md section G)
+# ---------------------------------------------------------------------------
+OVERLAP_THRESHOLD = 0.6
+
+
+def meaningful_words(text: str, audience: str = "owner") -> set[str]:
+    """Words that carry meaning, after aliases and light plural handling.
+
+    Numbers count here ("May 2026" vs "May 2027" are different facts), unlike in questions.
+    """
+    aliases = load_aliases(audience)
+    out: set[str] = set()
+    for token in tokenize(text):
+        token = aliases.get(token) or aliases.get(_singular(token)) or token
+        if token.isdigit() or _is_meaningful(token):
+            out.add(_singular(token))
+    return out
+
+
+def overlap(a: str, b: str) -> float:
+    """Shared meaningful words / all distinct meaningful words across both texts."""
+    wa, wb = meaningful_words(a), meaningful_words(b)
+    if not wa or not wb:
+        return 0.0
+    return len(wa & wb) / len(wa | wb)
+
+
+def best_match(text: str, facts: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, float]:
+    """The fact with the highest overlap, and its score."""
+    best, score = None, 0.0
+    for fact in facts:
+        s = overlap(text, fact["text"])
+        if s > score:
+            best, score = fact, s
+    return best, score
+
+
+# ---------------------------------------------------------------------------
 # Not-understood queue (E) and its review cards (E2)
 # ---------------------------------------------------------------------------
 def record_unknown_terms(terms: list[str], question: str, source: str = "owner") -> None:

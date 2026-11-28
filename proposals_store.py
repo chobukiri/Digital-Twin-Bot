@@ -68,6 +68,24 @@ def set_message(proposal_id: int, channel_id: int, message_id: int) -> None:
     _client().table("proposals").update({"payload": payload}).eq("id", proposal_id).execute()
 
 
+def update_payload(proposal_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Replace a PENDING proposal's payload (Edit text, topic change). None if not pending."""
+    rows = (
+        _client().table("proposals").update({"payload": payload})
+        .eq("id", proposal_id).eq("status", "pending").execute().data
+    )
+    return rows[0] if rows else None
+
+
+def list_pending(limit: int = 50) -> list[dict[str, Any]]:
+    """Open proposals that have not expired yet, oldest first."""
+    now = datetime.now(timezone.utc).isoformat()
+    return (
+        _client().table("proposals").select("*").eq("status", "pending")
+        .gt("expires_at", now).order("id").limit(limit).execute().data or []
+    )
+
+
 def list_due() -> list[dict[str, Any]]:
     """Pending proposals whose 48 hours have passed."""
     now = datetime.now(timezone.utc).isoformat()
