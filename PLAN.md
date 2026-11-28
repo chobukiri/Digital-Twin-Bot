@@ -198,12 +198,13 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Categories (Genre › Sub-genre › Item) | Done, backfilled. Facts #30 Dessert and #31 Pizza topping filed | b477ae3 |
 | 4 Channel chat (free chat, follow-ups, multi-question) | Done | 32f6db4, 18dfbef |
 | 5 Add / update / delete by chat | Built and tested against a fake database and a dry run with real Gemini. Real Discord clicks not yet confirmed | 9daa25b |
-| Bot panel (sleep / restart / shut down / close) | Built, tested with fakes. Real Discord clicks not yet confirmed | 9daa25b … 777f864 |
+| Bot panel and power (sleep / turn off / quit / restart / close, background running, notifications, /bot) | Built, tested with fakes. Owner setup for /bot and real Discord clicks still open | 9daa25b … (this commit) |
 | 6 Interview mode | Built (review-and-confirm design) and tested against fakes. Not yet tried in Discord | 8ebf71e, redesigned in the next commit |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open (not confirmed in chat):**
+- Power setup: run `sql/07_bot_status.sql` and the Twin Power steps in "Bot panel and power" (for `/bot start` / `/bot status`).
 - `TWIN_REVIEW_CHANNEL_ID` in `.env` (cards post to `#twin-console` until set). Create `#twin-review` and restart the bot.
 - Rotate the keys printed earlier in the chat (Discord, GitHub, Supabase publishable key) and delete `config.py` if it still exists.
 - Test the review-card buttons, the topic menu, and "Write my own" in Discord. The fake-channel tests passed; real clicks are not yet confirmed.
@@ -239,16 +240,46 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **Answers** are split by the model into up to 3 short standalone first-person facts that keep every detail and add nothing. "lol nothing" gives no fact and the bot moves on. If the model is unavailable, the raw answer is kept as one `Q: ... | A: ...` fact.
 - **Visitors** can't reach any of this: it only runs for the owner in the console channel.
 
-## Bot panel: sleep, restart, shut down (built before step 6, `bot_control.py`)
+## Bot panel and power (built before step 7: `bot_control.py`, `power_events.py`, `status_store.py`)
 
-- **Open it by typing the keyword `bot panel`** in the console, e.g. `bot panel` (or `!panel`). The message must be short (8 words or fewer), so a long sentence that merely mentions it is treated as normal chat.
-- **The panel has four buttons: Sleep, Restart, Shut down, Close** (asleep: Wake up and Close). **Wake up** wakes the bot, turns the panel into the closed note, and posts a separate "Bot is awake" message. **Close** removes the buttons and shows "panel closed"; it does not change whether the bot is awake or asleep.
-- Nothing runs from typed words. Each action runs only when its button is pressed. **Shut down** asks for a second confirm press.
-- **Sleep** keeps the bot online (shown as idle). While asleep, every message gets a 😴 reaction and nothing else happens: no answers, no commands, no card buttons, no review checks, and the 48-hour auto-ignore clock pauses.
-- **Waking:** typing `bot panel` while asleep wakes the bot and shows the panel. The panel's **Wake up** button also works. Sleep state is not saved, so a restart wakes the bot.
-- **Restart** closes the bot and starts a new copy in a new console window. No launcher script is needed. Nothing is posted when the bot starts.
-- **Shut down needs the PC to turn on again** (`python main_bot.py`), because nothing is running to hear Discord. Use Sleep to turn the bot back on from Discord.
-- Only the owner in the console channel can use any of this.
+**Running without a window.** `python main_bot.py`, or double-clicking `start_bot.bat`, starts the bot **in the background** (pythonw, no window) and returns, so closing the terminal no longer stops it. Everything it prints goes to `bot.log` in the project folder (rotated at 1 MB). `python main_bot.py --foreground` keeps it in the terminal for debugging. A second start is refused while one copy is running. There is no auto-start; the owner starts it by hand.
+
+**The panel** (type `bot panel`, 8 words or fewer): **Sleep, Restart, Turn off, Close**. Every action runs only when its button is pressed.
+- **Sleep**: online but idle; every message gets 😴. `bot panel`, `start bot` or **Wake up** wakes it.
+- **Turn off** asks first, with two choices:
+  - **Turn off**: the bot looks offline (invisible) and ignores everything silently, but the program keeps running. Typing `start bot` or `bot panel`, or `/bot start` from any device, turns it back on.
+  - **Quit completely**: the program stops. Only the PC can start it again.
+- **Restart**: a fresh copy in the background (no window).
+- **Close**: removes the buttons; nothing else changes.
+
+**Notifications** in `#twin-console`. Power changes mention the owner so the phone gets a push:
+- 🟢 **Bot is on**: on every start, and when turned on from off.
+- 🔴 **Bot is off**: Turn off.
+- 🔌 **Bot quit**: Quit completely.
+- 💤 **The PC is going to sleep, so the bot turned off**, and 🔌 **The PC is shutting down, so the bot turned off**. A hidden window (`power_events.py`) gets Windows' sleep and shutdown messages a few seconds before they happen. As the owner asked, the bot then quits and does not come back by itself after the PC wakes.
+- 💤 **The PC was asleep (since …), so the bot turned itself off**. This is a backup for a sleep that was not announced: the bot notices the clock jumped and quits.
+- ⚠️ **Last time the bot stopped without warning (last seen …)**: posted on the next start after a crash, power loss or a killed process. The local file `.bot_running` exists only while the bot runs and is removed on every clean exit.
+- Sleep and wake are not power changes: "Bot is awake" without a ping.
+- A crash itself can't be announced (nothing is left running to do it). The next start reports it, and `/bot status` shows it meanwhile.
+
+**`/bot start` and `/bot status` from any device**, even when the PC is off:
+- The bot writes its state and `last_seen` to the Supabase table `bot_status` every 15 seconds (`sql/07_bot_status.sql`).
+- A Supabase Edge Function (`supabase/functions/power-switch`) answers the `/bot` command of a second, tiny Discord app called "Twin Power". It runs on Supabase, not on the PC.
+- If the bot was seen in the last 60 seconds, `/bot start` asks it to turn on, and the bot does within about 15 seconds. Otherwise it replies **"The PC is not on, so I'm unable to start the bot"**, or that the program was quit on the PC, with the last-seen time.
+- The main bot can't receive slash commands this way, because an Interactions Endpoint URL would move all of its buttons off the gateway. That's why a second app is needed.
+- Only the owner can use the command: it's hidden from non-admins, and the function checks the user ID.
+
+**One-time setup (owner)**
+1. Supabase SQL editor: run `sql/07_bot_status.sql`.
+2. Discord Developer Portal → **New Application** "Twin Power". Copy the **Application ID** and **Public Key** (General Information). Under **Bot**, press **Reset Token** and copy it.
+3. Add to `.env`: `POWER_APP_ID=...` and `POWER_BOT_TOKEN=...`.
+4. Invite it to the server: OAuth2 → URL Generator → scope **applications.commands** only → open the URL → choose the server.
+5. Supabase → Edge Functions → create a function named `power-switch` with the code from `supabase/functions/power-switch/index.ts`. Turn **Enforce JWT verification OFF**, because Discord signs requests itself. Under Edge Function **Secrets**, add `DISCORD_PUBLIC_KEY` (from step 2) and `OWNER_DISCORD_ID` (same as `.env`). With the Supabase CLI instead: `supabase functions deploy power-switch --no-verify-jwt`.
+6. Run `python tools/register_power_command.py`. It registers `/bot` and prints the endpoint URL.
+7. Developer Portal → Twin Power → General Information → **Interactions Endpoint URL** = that URL → Save. Discord tests it right away; it saves only if the function answers correctly.
+8. Restart the bot (panel → Restart), then try `/bot status`.
+
+**Not built (by choice):** auto-start with Windows (the owner starts it by hand for now). An always-on server instead of the PC is for later (see "Later").
 
 ## Step 5 draft (original plan)
 

@@ -1,0 +1,94 @@
+# status_store.py
+"""Is the bot running? Two records, so it can be checked from anywhere and crashes are noticed.
+
+1. Supabase `bot_status` (one row, sql/07): the bot writes its state and `last_seen` every few
+   seconds. The `/bot` command (supabase/functions/power-switch) reads it, so it can answer
+   "the PC is not on" even when the PC is off, and it sets `start_requested_at` to ask a running
+   (but turned off) bot to turn on.
+2. A local file `.bot_running`: written while the bot runs and removed on every clean exit. If it
+   is still there at the next start, the last run ended without warning (crash, power loss, the
+   process was killed), and the bot says so.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from database import supabase_admin
+
+logger = logging.getLogger(__name__)
+
+STATES = ("on", "sleep", "off", "quit")
+MARKER = Path(__file__).resolve().parent / ".bot_running"
+_warned = False
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _write(row: dict[str, Any]) -> None:
+    global _warned
+    if supabase_admin is None:
+        return
+    try:
+        supabase_admin.table("bot_status").upsert({"id": 1, **row, "updated_at": _now()}).execute()
+    except Exception as exc:
+        if not _warned:  # e.g. sql/07 not run yet: the bot still works, /bot just can't see it
+            logger.warning("Could not write bot_status (did you run sql/07_bot_status.sql?): %s", exc)
+            _warned = True
+
+
+def heartbeat(state: str) -> None:
+    if state not in STATES:
+        raise ValueError(f"Unknown state {state!r}.")
+    _write({"state": state, "last_seen": _now()})
+
+
+def mark_quit(note: str) -> None:
+    _write({"state": "quit", "last_seen": _now(), "note": note[:200]})
+
+
+def take_start_request() -> bool:
+    """True once for each `/bot start` press (clears the request so it is handled only once)."""
+    if supabase_admin is None:
+        return False
+    try:
+        rows = (
+            supabase_admin.table("bot_status").update({"start_requested_at": None})
+            .eq("id", 1).not_.is_("start_requested_at", "null").execute().data
+        )
+        return bool(rows)
+    except Exception as exc:
+        logger.debug("Could not check for a start request: %s", exc)
+        return False
+
+
+# --- local crash marker -----------------------------------------------------------------------
+def read_marker() -> dict[str, Any] | None:
+    """What the previous run left behind, if it did not exit cleanly."""
+    try:
+        return json.loads(MARKER.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except Exception:
+        return {"last_seen": None}  # unreadable, but it exists: still an unclean exit
+
+
+def write_marker(started: float, last_seen: float) -> None:
+    try:
+        MARKER.write_text(json.dumps({"pid": os.getpid(), "started": started, "last_seen": last_seen}),
+                          encoding="utf-8")
+    except OSError as exc:
+        logger.warning("Could not write %s: %s", MARKER.name, exc)
+
+
+def clear_marker() -> None:
+    try:
+        MARKER.unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("Could not remove %s: %s", MARKER.name, exc)

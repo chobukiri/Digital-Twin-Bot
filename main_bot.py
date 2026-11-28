@@ -1,9 +1,11 @@
 import asyncio
 import logging
+import os
 import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 import discord
@@ -14,8 +16,10 @@ import bot_control
 import categories_store
 import facts_store
 import interview
+import power_events
 import proposals_store
 import review_board
+import status_store
 import twin_core
 import twin_memory
 import twin_write
@@ -132,104 +136,220 @@ def _find_value(node, key: str = "term") -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Sleep / wake / restart / shut down (bot_control.py)
+# Power (bot_control.py): on / sleep / off, quit, restart, notifications, crash + PC sleep detection
 # ---------------------------------------------------------------------------
-_asleep = False
+_mode = "on"                 # on | sleep | off.  ("quit" means the program exits.)
 _restart_requested = False
 _announced = False
+_stopping = False
 _exit_task: asyncio.Task | None = None
+_status_task: asyncio.Task | None = None
+_main_loop: asyncio.AbstractEventLoop | None = None
+_started_at = time.time()
+_STATUS_EVERY_SEC = 15       # heartbeat to Supabase (for /bot) and the local crash marker
+_SLEEP_GAP_SEC = 90          # the clock jumped this much more than expected: the PC was asleep
 
 
-def _control_view(asleep: bool) -> discord.ui.View:
+def _control_view(mode: str) -> discord.ui.View:
     view = discord.ui.View(timeout=None)
 
     def button(label: str, style: discord.ButtonStyle, act: str) -> None:
         view.add_item(discord.ui.Button(label=label, style=style, custom_id=f"{_CID}:ctl:{act}:0"))
 
-    if asleep:
+    if mode == "sleep":
         button("Wake up", discord.ButtonStyle.success, "wake")
+    elif mode == "off":
+        button("Turn on", discord.ButtonStyle.success, "wake")
     else:
         button("Sleep", discord.ButtonStyle.primary, "sleep")
         button("Restart", discord.ButtonStyle.secondary, "restart")
-        button("Shut down", discord.ButtonStyle.danger, "shutdown")
+        button("Turn off", discord.ButtonStyle.danger, "off")
     button("Close", discord.ButtonStyle.secondary, "close")
     return view
 
 
-def _shutdown_confirm_view() -> discord.ui.View:
+def _off_confirm_view() -> discord.ui.View:
     view = discord.ui.View(timeout=None)
-    view.add_item(discord.ui.Button(
-        label="Yes, shut down", style=discord.ButtonStyle.danger, custom_id=f"{_CID}:ctl:shutdownyes:0"))
-    view.add_item(discord.ui.Button(
-        label="Cancel", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:ctl:cancel:0"))
+    for label, style, act in (
+        ("Turn off", discord.ButtonStyle.danger, "offyes"),
+        ("Quit completely", discord.ButtonStyle.danger, "quityes"),
+        ("Cancel", discord.ButtonStyle.secondary, "cancel"),
+    ):
+        view.add_item(discord.ui.Button(label=label, style=style, custom_id=f"{_CID}:ctl:{act}:0"))
     return view
 
 
-async def _set_asleep(asleep: bool) -> None:
-    global _asleep
-    _asleep = asleep
+def _panel_text() -> str:
+    return {"sleep": bot_control.PANEL_ASLEEP, "off": "🔴 **Bot panel** · off"}.get(_mode, bot_control.PANEL_ON)
+
+
+async def _notify(text: str, ping: bool = True, attempts: int = 1):
+    """Post in the console channel. ping=True mentions the owner, so the phone gets a notification."""
+    prefix = f"<@{OWNER_DISCORD_ID}> " if ping and OWNER_DISCORD_ID else ""
+    for attempt in range(attempts):
+        channel = client.get_channel(CONSOLE_CHANNEL_ID)
+        if channel is not None:
+            try:
+                return await channel.send(
+                    prefix + text, allowed_mentions=discord.AllowedMentions(users=True, everyone=False, roles=False))
+            except (discord.HTTPException, OSError) as exc:
+                logger.warning("Could not post a notice: %s", type(exc).__name__)
+        if attempt + 1 < attempts:
+            await asyncio.sleep(3)
+    return None
+
+
+async def _set_mode(mode: str) -> None:
+    global _mode
+    _mode = mode
     try:
-        if asleep:
+        if mode == "sleep":
             await client.change_presence(status=discord.Status.idle, activity=discord.Game("sleeping"))
+        elif mode == "off":
+            await client.change_presence(status=discord.Status.invisible)  # looks offline
         else:
             await client.change_presence(status=discord.Status.online, activity=None)
     except Exception:
         logger.warning("Could not update the bot's presence")
+    try:
+        await asyncio.to_thread(status_store.heartbeat, mode)
+    except Exception:
+        logger.warning("Could not record the bot's state")
 
 
-async def _exit_soon(restart: bool) -> None:
+async def _turn_on(channel=None, how: str = "") -> None:
+    """From sleep or off to on. Turning on from off is a power change, so it notifies."""
+    was = _mode
+    await _set_mode("on")
+    if was == "off":
+        await _notify(bot_control.MSG_ON + how)
+    elif was == "sleep" and channel is not None:
+        await channel.send(bot_control.MSG_WOKE)
+
+
+async def _exit_soon(restart: bool, delay: float = 1.5) -> None:
     """Close the connection a moment later, so the reply that triggered this is delivered first."""
     global _restart_requested
     _restart_requested = restart
-    await asyncio.sleep(1.5)
+    await asyncio.sleep(delay)
     await client.close()  # makes client.run() return; the restart (if any) happens after that
 
 
-def _schedule_exit(restart: bool) -> None:
+def _schedule_exit(restart: bool, delay: float = 1.5) -> None:
     global _exit_task
-    _exit_task = asyncio.create_task(_exit_soon(restart))
+    _exit_task = asyncio.create_task(_exit_soon(restart, delay))
+
+
+async def _quit(text: str, note: str, attempts: int = 1) -> None:
+    """The program stops: say why (with a ping), record it, then exit. Only the PC can start it again."""
+    global _stopping
+    if _stopping:
+        return
+    _stopping = True
+    try:
+        await asyncio.wait_for(_notify(text, attempts=attempts), timeout=5 + 3 * attempts)
+    except Exception:
+        logger.warning("The quit notice was not delivered")
+    try:
+        await asyncio.wait_for(asyncio.to_thread(status_store.mark_quit, note), timeout=4)
+    except Exception:
+        logger.warning("Could not record the quit")
+    status_store.clear_marker()
+    _schedule_exit(restart=False, delay=0.3)
+
+
+def _on_power_event(kind: str) -> None:
+    """Called by power_events in its own thread just before the PC sleeps or shuts down."""
+    loop = _main_loop
+    if loop is None or loop.is_closed() or _stopping:
+        return
+    text = bot_control.MSG_PC_SLEEP if kind == "sleep" else bot_control.MSG_PC_SHUTDOWN
+    future = asyncio.run_coroutine_threadsafe(_quit(text, f"PC {kind}"), loop)
+    try:
+        future.result(timeout=6)  # Windows waits only a few seconds
+    except Exception:
+        logger.warning("The %s notice did not finish in time", kind)
+
+
+async def _status_loop() -> None:
+    """Heartbeat for /bot, the crash marker, /bot start requests, and 'the PC was asleep' detection."""
+    last = time.time()
+    while not _stopping:
+        await asyncio.sleep(_STATUS_EVERY_SEC)
+        now = time.time()
+        if now - last > _STATUS_EVERY_SEC + _SLEEP_GAP_SEC:
+            # The PC slept without telling us first. The owner wants the bot off after a sleep.
+            await _quit(bot_control.msg_was_asleep(last), "PC was asleep", attempts=10)
+            return
+        last = now
+        status_store.write_marker(_started_at, now)
+        try:
+            await asyncio.to_thread(status_store.heartbeat, _mode)
+            if await asyncio.to_thread(status_store.take_start_request) and _mode != "on":
+                await _turn_on(how=" (turned on with `/bot start`)")
+        except Exception:
+            logger.exception("Status update failed")
 
 
 async def _open_panel(channel) -> None:
-    """The owner typed the keyword 'bot panel'. Opening the panel also wakes a sleeping bot."""
-    if _asleep:
-        await _set_asleep(False)
-        await channel.send(f"{bot_control.MSG_WOKE}\n{bot_control.PANEL_AWAKE}", view=_control_view(False))
+    """The owner typed 'bot panel'. Opening the panel also turns a sleeping or turned-off bot on."""
+    was = _mode
+    if was == "sleep":
+        await _set_mode("on")
+        await channel.send(f"{bot_control.MSG_WOKE}\n{bot_control.PANEL_ON}", view=_control_view("on"))
+        return
+    if was == "off":
+        await _turn_on()
+    await channel.send(bot_control.PANEL_ON, view=_control_view("on"))
+
+
+async def _start_typed(channel) -> None:
+    """The owner typed 'start bot'."""
+    if _mode == "on":
+        await channel.send(bot_control.MSG_ALREADY_ON)
     else:
-        await channel.send(bot_control.PANEL_AWAKE, view=_control_view(False))
+        await _turn_on(channel)
 
 
 async def _handle_control_interaction(interaction: discord.Interaction, action: str) -> None:
     await interaction.response.defer()
     message = interaction.message
+    action = {"shutdown": "off", "shutdownyes": "quityes"}.get(action, action)  # panels from older versions
     if action == "sleep":
-        await _set_asleep(True)
-        await message.edit(content=bot_control.PANEL_ASLEEP, view=_control_view(True))
+        await _set_mode("sleep")
+        await message.edit(content=bot_control.PANEL_ASLEEP, view=_control_view("sleep"))
     elif action == "wake":
-        await _set_asleep(False)
+        was = _mode
         await message.edit(content=bot_control.PANEL_CLOSED, view=None)  # the panel just closes
-        await interaction.channel.send(bot_control.MSG_WOKE)
+        if was == "off":
+            await _turn_on()
+        else:
+            await _set_mode("on")
+            await interaction.channel.send(bot_control.MSG_WOKE)
     elif action == "cancel":
-        await message.edit(content=bot_control.PANEL_ASLEEP if _asleep else bot_control.PANEL_AWAKE,
-                           view=_control_view(_asleep))
+        await message.edit(content=_panel_text(), view=_control_view(_mode))
     elif action == "restart":
         await message.edit(content=bot_control.MSG_RESTART, view=None)
         _schedule_exit(restart=True)
-    elif action == "close":  # only hides the panel; awake/asleep stays as it is
+    elif action == "close":  # only hides the panel; the mode stays as it is
         await message.edit(
-            content=bot_control.PANEL_CLOSED_ASLEEP if _asleep else bot_control.PANEL_CLOSED, view=None)
-    elif action == "shutdown":
-        await message.edit(content=bot_control.MSG_ASK_SHUTDOWN, view=_shutdown_confirm_view())
-    elif action == "shutdownyes":
-        await message.edit(content=bot_control.MSG_SHUTDOWN, view=None)
-        _schedule_exit(restart=False)
+            content=bot_control.PANEL_CLOSED_ASLEEP if _mode == "sleep" else bot_control.PANEL_CLOSED, view=None)
+    elif action == "off":
+        await message.edit(content=bot_control.MSG_ASK_OFF, view=_off_confirm_view())
+    elif action == "offyes":
+        await message.edit(content=bot_control.PANEL_CLOSED, view=None)
+        await _set_mode("off")
+        await _notify(bot_control.MSG_OFF)
+    elif action == "quityes":
+        await message.edit(content=bot_control.PANEL_CLOSED, view=None)
+        await _quit(bot_control.MSG_QUIT, "quit from Discord")
 
 
 async def _review_loop() -> None:
     """Posts new review cards by itself, so the owner only has to open the channel."""
     verify = True  # first pass also re-posts any card deleted while the bot was offline
     while True:
-        if not _asleep:  # asleep means asleep: no new cards, nothing expired
+        if _mode == "on":  # asleep or off means no new cards and nothing expired
             try:
                 await review_board.expire_due(client, REVIEW_CHANNEL_ID)  # 48h auto-ignore
                 await review_board.sync(client, REVIEW_CHANNEL_ID, verify=verify)
@@ -1019,9 +1139,9 @@ async def on_interaction(interaction: discord.Interaction):
                 await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
         return
 
-    if _asleep:
+    if _mode != "on":
         await interaction.response.send_message(
-            "😴 I'm asleep. Press **Wake up** (or type `bot panel`) first.", ephemeral=True)
+            bot_control.MSG_ASLEEP_REFUSE if _mode == "sleep" else bot_control.MSG_OFF_REFUSE, ephemeral=True)
         return
 
     if area in ("iv", "ivr", "ivfix"):  # interview buttons (step 6)
@@ -1158,18 +1278,25 @@ async def on_interaction(interaction: discord.Interaction):
 
 @client.event
 async def on_ready():
+    logger.info("Digital Twin Bridge is ONLINE as %s", client.user)
     print("✅ Digital Twin Bridge is ONLINE!")
-    print(f"Logged in successfully as {client.user}")
 
-    global _review_task, _announced
+    global _review_task, _announced, _main_loop, _status_task
+    _main_loop = asyncio.get_running_loop()
     if not _announced:  # once per start, not on every reconnect
         _announced = True
-        channel = client.get_channel(CONSOLE_CHANNEL_ID)
-        if channel is not None:
-            try:
-                await channel.send(bot_control.MSG_WOKE)  # "☀️ Bot is awake." (no panel buttons)
-            except discord.HTTPException:
-                logger.warning("Could not post the awake message")
+        previous = status_store.read_marker()  # still there = the last run ended without warning
+        status_store.write_marker(_started_at, time.time())
+        if previous is not None:
+            await _notify(bot_control.msg_unexpected(previous.get("last_seen")))
+        await _notify(bot_control.MSG_ON)
+        try:
+            await asyncio.to_thread(status_store.heartbeat, _mode)
+        except Exception:
+            logger.warning("Could not record the bot's state")
+        if power_events.start(_on_power_event):
+            logger.info("Watching for PC sleep and shutdown")
+        _status_task = asyncio.create_task(_status_loop())
     if _review_task is None or _review_task.done():  # on_ready can fire again after reconnects
         _review_task = asyncio.create_task(_review_loop())
 
@@ -1186,15 +1313,21 @@ async def on_message(message):
     content = message.content.strip()
     if not content:
         return  # attachments, stickers, etc.
-    if bot_control.parse(content) == bot_control.PANEL:  # "bot panel", "!panel"
+    keyword = bot_control.parse(content)  # "bot panel" / "!panel" / "start bot"
+    if keyword == bot_control.PANEL:
         await _open_panel(message.channel)
         return
-    if _asleep:
+    if keyword == bot_control.START:
+        await _start_typed(message.channel)
+        return
+    if _mode == "sleep":
         try:
             await message.add_reaction("😴")  # asleep: acknowledge, do nothing else
         except discord.HTTPException:
             pass
         return
+    if _mode == "off":
+        return  # turned off: silent until "start bot" / "bot panel" / /bot start
     if _interview is not None and _interview.idle:
         async with _chat_lock:
             await _interview_finish(message.channel, idle=True)
@@ -1355,9 +1488,72 @@ def _acquire_single_instance_lock() -> socket.socket | None:
         return None
 
 
+LOG_PATH = Path(__file__).resolve().parent / "bot.log"
+
+
+def _setup_logging() -> None:
+    """Everything goes to bot.log (rotated at 1 MB). With a console, it is shown there too."""
+    from logging.handlers import RotatingFileHandler
+
+    has_console = sys.stdout is not None and sys.stderr is not None
+    if not has_console:  # pythonw: print() and stray writes would otherwise fail or vanish
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    fmt = logging.Formatter("[%(asctime)s] [%(levelname)-7s] %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S")
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    for noisy in ("httpx", "httpcore", "hpack"):  # one line per database request otherwise
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    file_handler = RotatingFileHandler(LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    file_handler.setFormatter(fmt)
+    root.addHandler(file_handler)
+    if has_console:
+        console = logging.StreamHandler()
+        console.setFormatter(fmt)
+        root.addHandler(console)
+
+    def log_uncaught(exc_type, exc, tb):
+        logging.getLogger("main_bot").critical("Uncaught error", exc_info=(exc_type, exc, tb))
+    sys.excepthook = log_uncaught
+    threading.excepthook = lambda args: log_uncaught(args.exc_type, args.exc_value, args.exc_traceback)
+
+
+def _launch_background() -> bool:
+    """Start a copy of the bot with no window, independent of this terminal. True if it started."""
+    exe = Path(sys.executable)
+    pythonw = exe.with_name("pythonw.exe")
+    cmd = [str(pythonw if pythonw.exists() else exe), str(Path(__file__).resolve()), "--background"]
+    detached = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    for flags in (detached | 0x01000000, detached):  # first try to also leave the terminal's job
+        try:
+            subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parent), creationflags=flags,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             close_fds=True)
+            return True
+        except OSError:
+            continue
+    return False
+
+
 if __name__ == "__main__":
+    _setup_logging()
+    _args = sys.argv[1:]
+    if sys.platform == "win32" and "--background" not in _args and "--foreground" not in _args:
+        # Started from a terminal or by double-clicking start_bot.bat: move to the background, so
+        # closing the window does not stop the bot. (`python main_bot.py --foreground` stays here.)
+        _probe = _acquire_single_instance_lock()
+        if _probe is None:
+            print("The Discord bot is already running. Use the bot panel in Discord to restart or quit it.")
+            sys.exit(1)
+        _probe.close()
+        if _launch_background():
+            print("✅ The bot is starting in the background. You can close this window.")
+            print(f"   It will say 'Bot is on' in Discord. Log file: {LOG_PATH}")
+            sys.exit(0)
+        print("Could not start in the background, so it runs here (closing this window stops it).")
+
     _instance_lock = _acquire_single_instance_lock()
     if _instance_lock is None:
+        logger.error("The Discord bot is already running. Stop the other copy first, then start again.")
         print("The Discord bot is already running. Stop the other copy first, then start again.")
         sys.exit(1)
 
@@ -1368,14 +1564,16 @@ if __name__ == "__main__":
             "OWNER_DISCORD_ID and TWIN_CONSOLE_CHANNEL_ID must be set in .env "
             "(numeric Discord IDs). The bot refuses to start without them."
         )
-    client.run(DISCORD_BOT_TOKEN)
+    logger.info("Starting the bot (pid %s)", os.getpid())
+    client.run(DISCORD_BOT_TOKEN, log_handler=None)  # returns after client.close() or Ctrl+C
+    status_store.clear_marker()  # a clean exit: the next start must not report a crash
+    if not _stopping and not _restart_requested:
+        status_store.mark_quit("stopped on the PC")  # e.g. Ctrl+C in --foreground mode
     if _restart_requested:
         # Free the single-instance port first, or the new copy would refuse to start.
         _instance_lock.close()
-        try:
-            flags = subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve())],
-                             cwd=str(Path(__file__).resolve().parent), creationflags=flags)
-            print("Restarting: a new copy was started.")
-        except Exception as exc:
-            print(f"Could not start a new copy ({type(exc).__name__}). Run `python main_bot.py` yourself.")
+        if _launch_background():
+            logger.info("Restarting: a new copy was started in the background.")
+        else:
+            logger.error("Could not start a new copy. Run start_bot.bat yourself.")
+    logger.info("The bot has stopped.")
