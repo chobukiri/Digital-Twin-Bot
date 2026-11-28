@@ -36,6 +36,8 @@ class TwinReply:
     used_fact_ids: list[int] = field(default_factory=list)
     topics: list[str] = field(default_factory=list)
     unknown_terms: list[str] = field(default_factory=list)
+    # Set for owner questions that no stored fact answered: the topic to file a new answer under.
+    offer_answer_topic: str | None = None
 
     def render(self) -> str:
         return f"**{self.label}**\n{self.text}" if self.label else self.text
@@ -132,6 +134,7 @@ def answer_question(
             "no_info",
             f"I don't have any information about {', '.join(topics)} yet.{tail}",
             topics=topics,
+            offer_answer_topic=topics[0] if audience == "owner" else None,
         )
 
     # 4. Answer from the selected facts only.
@@ -171,6 +174,7 @@ def answer_question(
         return TwinReply(
             "answer", parsed["reply"].strip(),
             label=_label_for(used), used_fact_ids=[f["id"] for f in used], topics=topics,
+            offer_answer_topic=topics[0] if audience == "owner" and not used else None,
         )
 
     # Unparseable JSON: keep the text, label conservatively from every fact supplied.

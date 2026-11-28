@@ -155,6 +155,11 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         await _send_chunks(message.channel, prefix + reply.render())
         if reply.kind == "not_understood" and reply.unknown_terms:
             await review_board.sync(client, REVIEW_CHANNEL_ID)  # card appears right away
+        if reply.offer_answer_topic:
+            await message.channel.send(
+                "💡 No stored fact answered that. Want to teach the answer? (optional)",
+                view=_answer_view(reply.offer_answer_topic),
+            )
         return True
 
     if cmd == "!alias":
