@@ -41,7 +41,12 @@ A private Discord text channel where the owner chats with a bot that stores the 
 3. **Split long replies.** Discord limits messages to 2,000 characters; longer answers are split across messages.
 4. **Lower temperature for factual answers.** Currently 0.75. Target about 0.2–0.3 so answers stick to the facts.
 5. **Fixed topic list and one fact per row**, so facts are easy to review and to make public or private individually.
-6. **Open decision:** the existing `!log`, `!journal`, `!vault` and `!github` commands are kept, restricted to the owner, because they feed the public site's tabs. `!teach` and `twin_memory.json` overlap with the new facts system and are planned for retirement, with useful entries imported as facts. **Not yet confirmed by the owner.**
+6. **Retire `!teach` and `twin_memory.json`.** Confirmed by the owner. They overlap with the new facts system. Useful entries in `twin_memory.json` are imported as facts first (Milestone 1, step 2), then the file and the `!teach` command are deleted. The existing `!log`, `!journal`, `!vault` and `!github` commands are kept, restricted to the owner, because they feed the public site's tabs.
+
+## Working notes
+
+- Build one milestone per session, and use `/clear` between steps so context doesn't grow.
+- Use a cheaper model for routine work (test lists, data import, small edits) and a stronger model only for design-heavy steps (model wrapper, confirm flow, leak test).
 
 ## Build order
 
