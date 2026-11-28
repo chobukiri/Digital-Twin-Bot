@@ -27,6 +27,7 @@ LABEL_PRIVATE = get_setting("LABEL_PRIVATE") or "From your private notes:"
 ANSWER_TEMPERATURE = 0.5
 MAX_FACTS_IN_PROMPT = 30
 MESSAGE_LIMIT = 1900
+HISTORY_TURNS = 6  # most recent messages kept for follow-up questions
 
 
 @dataclass
@@ -110,16 +111,65 @@ def _human_list(items: list[str]) -> str:
     return ", ".join(quoted[:-1]) + " and " + quoted[-1]
 
 
+_FOLLOW_UP_CUES = frozenset({
+    "it", "that", "them", "those", "this", "these", "other", "another", "else", "more",
+    "also", "too", "again", "same", "and", "then", "so", "one", "ones", "either",
+})
+
+
+def _is_follow_up(question: str) -> bool:
+    """A short message that leans on the previous one ('what about the other one?')."""
+    tokens = vocab.tokenize(question)
+    lowered = question.lower()
+    return len(tokens) <= 8 and (
+        any(t in _FOLLOW_UP_CUES for t in tokens)
+        or "what about" in lowered or "how about" in lowered
+    )
+
+
+def _previous_topics(history: list[dict[str, str]], audience: str) -> set[str]:
+    """Topics of the most recent earlier question that had any."""
+    for msg in reversed(history):
+        if msg.get("role") == "user":
+            topics = vocab.analyze(msg.get("content", ""), audience).topics
+            if topics:
+                return topics
+    return set()
+
+
+def _history_messages(history: list[dict[str, str]] | None) -> list[dict[str, str]]:
+    """Recent turns for the model (bounded, so a long chat can't grow the prompt)."""
+    out = []
+    for msg in (history or [])[-HISTORY_TURNS:]:
+        content = (msg.get("content") or "").strip()[:500]
+        if content and msg.get("role") in ("user", "assistant"):
+            out.append({"role": msg["role"], "content": content})
+    return out
+
+
 def answer_question(
     question: str,
     audience: str = "owner",
     record_unknown: bool = True,
     source: str = "owner",
+    history: list[dict[str, str]] | None = None,
 ) -> TwinReply:
+    """`history` = recent chat turns [{"role": "user"|"assistant", "content": ...}] for follow-ups."""
     if audience not in AUDIENCES:
         raise ValueError(f"Unknown audience {audience!r}")
+    if audience != "owner":
+        history = None  # the owner's private chat must never reach a public answer
     analysis = vocab.analyze(question, audience)
     unknown_source = "owner" if audience == "owner" else "visitor"
+
+    # A short follow-up ("what about the other one?") inherits the previous question's topics,
+    # and its leftover words are not treated as unknown.
+    if history and not analysis.small_talk and not analysis.topics and _is_follow_up(question):
+        inherited = _previous_topics(history, audience)
+        if inherited:
+            analysis.topics = inherited
+            analysis.unknown = []
+
     if analysis.unknown and record_unknown:
         vocab.record_unknown_terms(analysis.unknown, question, unknown_source)
 
@@ -202,7 +252,7 @@ def answer_question(
         f"Facts:\n{fact_lines}"
     )
     result = llm.generate(
-        system, [{"role": "user", "content": question}],
+        system, _history_messages(history) + [{"role": "user", "content": question}],
         temperature=ANSWER_TEMPERATURE, max_tokens=1024, json_mode=True,
     )
     by_id = {f["id"]: f for f in facts}

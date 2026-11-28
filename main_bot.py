@@ -3,6 +3,7 @@ import logging
 import re
 import socket
 import sys
+import time
 import discord
 import requests
 
@@ -138,29 +139,51 @@ async def _review_loop() -> None:
         await asyncio.sleep(_REVIEW_POLL_SEC)
 
 
-async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
-    """Returns True if the command was a Digital Twin command."""
-    if cmd in ("!ask", "!askpublic"):
-        if not arg:
-            await message.channel.send(f"⚠️ Use: `{cmd} <question>`")
-            return True
-        audience = "owner" if cmd == "!ask" else "public"
+# --- Chat memory: follow-up questions ("what about dessert?") need the last few turns -------
+_chat_lock = asyncio.Lock()  # replies stay in order even if messages arrive quickly
+_chat_history: list[dict[str, str]] = []
+_CHAT_IDLE_SEC = 30 * 60  # a chat idle for 30 minutes starts fresh
+_chat_last_used = 0.0
+
+
+def _recent_history() -> list[dict[str, str]]:
+    if _chat_history and time.monotonic() - _chat_last_used > _CHAT_IDLE_SEC:
+        _chat_history.clear()
+    return list(_chat_history)
+
+
+def _remember(question: str, reply_text: str) -> None:
+    global _chat_last_used
+    _chat_history.extend([
+        {"role": "user", "content": question},
+        {"role": "assistant", "content": reply_text},
+    ])
+    del _chat_history[:-twin_core.HISTORY_TURNS * 2]  # bounded
+    _chat_last_used = time.monotonic()
+
+
+async def _answer_in_channel(message: discord.Message, text: str, audience: str) -> None:
+    """Answer one chat message (free chat or !ask) and post any follow-up prompts."""
+    async with _chat_lock:
+        history = _recent_history() if audience == "owner" else None
         try:
             async with message.channel.typing():
-                reply = await asyncio.to_thread(twin_core.answer_question, arg, audience)
+                reply = await asyncio.to_thread(twin_core.answer_question, text, audience, history=history)
         except Exception as exc:
             logger.exception("answer_question failed")
             await message.channel.send(f"❌ Something went wrong: {type(exc).__name__}")
-            return True
+            return
         prefix = "" if audience == "owner" else "👀 _Preview: what a visitor would see_\n"
         await _send_chunks(message.channel, prefix + reply.render())
+        if audience == "owner":
+            _remember(text, reply.text)
         if reply.kind == "not_understood" and reply.unknown_terms:
             await review_board.sync(client, REVIEW_CHANNEL_ID)  # card appears right away
         if reply.offer_answer_topic:
             await _post_answer_offer(
                 message.channel,
                 "💡 No stored fact answered that. Want to teach the answer? (optional)",
-                reply.offer_answer_topic, arg,
+                reply.offer_answer_topic, text,
             )
         elif reply.offer_more_question and reply.offer_more_topic:
             await _post_answer_offer(
@@ -168,6 +191,20 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
                 "➕ Want to add another answer to this? (optional)",
                 reply.offer_more_topic, reply.offer_more_question, more=True,
             )
+
+
+async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
+    """Returns True if the command was a Digital Twin command."""
+    if cmd in ("!ask", "!askpublic"):
+        if not arg:
+            await message.channel.send(f"⚠️ Use: `{cmd} <question>`")
+            return True
+        await _answer_in_channel(message, arg, "owner" if cmd == "!ask" else "public")
+        return True
+
+    if cmd == "!newchat":
+        _chat_history.clear()
+        await message.channel.send("🧹 Fresh start. I've forgotten the last few messages.")
         return True
 
     if cmd == "!alias":
@@ -466,7 +503,10 @@ async def on_message(message):
         return
 
     content = message.content.strip()
+    if not content:
+        return  # attachments, stickers, etc.
     if not content.startswith("!"):
+        await _answer_in_channel(message, content[:1000], "owner")  # free chat, no command needed
         return
 
     cmd, _, arg = content.partition(" ")

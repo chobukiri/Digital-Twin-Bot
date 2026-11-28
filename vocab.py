@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import categories_store
+import facts_store
 from database import supabase, supabase_admin
 from facts_store import TOPICS
 
@@ -95,7 +97,7 @@ will would shall should may might must i me my mine we us our you your yours he 
 his she her hers it its they them their this that these those there here what which
 who whom whose when where why how any some all each every no not only own same so
 than too very just also please tell know want wanna gonna give show let lets
-think thinks say says
+think thinks say says mean means meant use uses used using
 gui shi jun gui's anything something thing things much many more most really
 """.split())
 
@@ -122,11 +124,13 @@ def normalize_term(text: str) -> str:
 _CACHE_TTL_SEC = 60
 _alias_cache: dict[str, tuple[float, dict[str, str]]] = {}
 _custom_cache: dict[str, tuple[float, dict[str, str]]] = {}
+_category_cache: dict[str, tuple[float, dict[str, set[str]]]] = {}
 
 
 def invalidate_caches() -> None:
     _alias_cache.clear()
     _custom_cache.clear()
+    _category_cache.clear()
 
 
 # Backwards-compatible name used by earlier code.
@@ -177,11 +181,46 @@ def load_custom_keywords(audience: str = "owner") -> dict[str, str]:
     return mapping
 
 
+def load_category_keywords(audience: str = "owner") -> dict[str, set[str]]:
+    """Category names (at every level) as known words, mapped to the topics of the facts under them.
+
+    The public audience only learns names on the path of PUBLIC facts, so a category that
+    holds only owner-only facts is never recognised (or revealed) for visitors.
+    """
+    cached = _category_cache.get(audience)
+    if cached and time.monotonic() - cached[0] < _CACHE_TTL_SEC:
+        return cached[1]
+    result: dict[str, set[str]] = {}
+    try:
+        by_id = categories_store.load()
+        if by_id:
+            facts = facts_store.list_facts() if audience == "owner" else facts_store.list_public_facts()
+            for fact in facts:
+                cat_id, seen = fact.get("category_id"), set()
+                while cat_id in by_id and cat_id not in seen:
+                    seen.add(cat_id)
+                    raw = by_id[cat_id]["name"]
+                    # "Food & Drink" is known as a whole AND as "food" and "drink" separately.
+                    pieces = [raw] + re.split(r"\s*(?:&|\band\b|,|/)\s*", raw)
+                    for piece in pieces:
+                        name = normalize_term(piece)
+                        words = name.split()
+                        if name and len(words) <= MAX_PHRASE_WORDS and not all(w in STOPWORDS for w in words):
+                            result.setdefault(name, set()).add(fact["topic"])
+                    cat_id = by_id[cat_id]["parent_id"]
+    except Exception as exc:  # no admin key / tables missing: just no category words
+        logger.warning("Could not load category words: %s", type(exc).__name__)
+    _category_cache[audience] = (time.monotonic(), result)
+    return result
+
+
 def keyword_topics(audience: str = "owner") -> dict[str, set[str]]:
     """Built-in keywords plus the owner's custom keywords."""
     merged = dict(BUILTIN_KEYWORD_TOPICS)
     for keyword, topic in load_custom_keywords(audience).items():
         merged[keyword] = merged.get(keyword, set()) | {topic}
+    for keyword, topics in load_category_keywords(audience).items():
+        merged[keyword] = merged.get(keyword, set()) | topics
     return merged
 
 
@@ -269,6 +308,15 @@ class Analysis:
     small_talk: bool = False
 
 
+def _singular(word: str) -> str:
+    """Very light plural handling: 'drinks' -> 'drink', 'toppings' -> 'topping', 'berries' -> 'berry'."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word
+
+
 def _is_meaningful(word: str) -> bool:
     return (
         word not in STOPWORDS
@@ -305,9 +353,14 @@ def analyze(text: str, audience: str = "owner") -> Analysis:
         matched_here = False
         for n in range(min(MAX_PHRASE_WORDS, len(tokens) - i), 0, -1):
             phrase = " ".join(tokens[i:i + n])
-            canonical = aliases.get(phrase)
-            if canonical is None and phrase in index:
-                canonical = phrase
+            # Also try the singular of the last word, so "drinks" matches the word "drink".
+            singular = " ".join(tokens[i:i + n - 1] + [_singular(tokens[i + n - 1])])
+            canonical = aliases.get(phrase) or aliases.get(singular)
+            if canonical is None:
+                if phrase in index:
+                    canonical = phrase
+                elif singular in index:
+                    canonical = singular
             if canonical is not None:
                 topics = set(index.get(canonical, set()))
                 if topics:
@@ -427,3 +480,6 @@ def list_expired_unknown(hours: int = 48) -> list[dict[str, Any]]:
         supabase_admin.table("unknown_terms").select("*").eq("status", "pending")
         .lte("updated_at", cutoff).limit(50).execute().data or []
     )
+
+
+categories_store.add_listener(invalidate_caches)

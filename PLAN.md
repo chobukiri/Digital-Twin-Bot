@@ -134,6 +134,14 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **48-hour auto-ignore (confirmed by the owner).** Review cards, answer prompts and `!alias` proposals that nobody decides within 48 hours are auto-ignored. The message stays, gains a "⌛ 48 hours passed … auto-ignored" line, and loses its buttons. For review words the clock restarts whenever the word is seen again. An auto-ignored word is asked about again if it comes back.
 - **Not done:** "Write my own" on `!alias` proposals. There the owner already types both sides, so it adds nothing yet. It becomes useful once the bot proposes aliases itself.
 
+### Step 4: channel chat
+
+- **Free chat.** Any message the owner types in `#twin-console` is answered, no `!` needed. Commands still work, and `!ask` is the same as free chat. Review prompts, "teach the answer" and "add another" behave exactly as before.
+- **Follow-ups.** The last 6 messages are kept (cleared after 30 minutes idle, or with `!newchat`). A short message that leans on the previous one ("what about dessert?", "and the other one?") inherits the previous question's topics and its leftover words are not queued for review. Replies are handled one at a time so they stay in order.
+- **Owner only.** The history belongs to the owner chat. `answer_question` ignores history for the public audience, so private chat can never reach a public answer.
+- **Category names are known words.** Every category name (and the parts of "Food & Drink") is recognised, mapped to the topics of the facts filed under it, with simple plural matching ("drinks" = "drink"). For the public audience only categories on the path of public facts count.
+- **Not in this step:** saving facts by simply stating them in chat ("my favourite colour is blue"). That is the write path with confirm buttons (step 5). Until then, such a message is treated as a question.
+
 ### H. Categories: Genre › Sub-genre › Item (confirmed by the owner)
 
 - **A tree, up to 3 levels**, for example `Food & Drink › Food › Dessert` and `Food & Drink › Food › Pizza topping`. It lives in the `categories` table; each fact has an optional `category_id` (usually the deepest level).

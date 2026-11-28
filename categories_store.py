@@ -20,6 +20,21 @@ from database import supabase_admin
 
 logger = logging.getLogger(__name__)
 
+_listeners: list = []
+
+
+def add_listener(fn) -> None:
+    """Call fn() whenever the tree or a fact's category changes (used to refresh cached words)."""
+    _listeners.append(fn)
+
+
+def _changed() -> None:
+    for fn in list(_listeners):
+        try:
+            fn()
+        except Exception:
+            logger.exception("categories listener failed")
+
 MAX_DEPTH = 3
 MAX_NAME = 40
 SEP = " › "
@@ -147,6 +162,7 @@ def ensure_path(names: list[str]) -> int:
     """Return the id of the deepest category on this path, creating any missing levels."""
     by_id = load()
     parent: int | None = None
+    created = False
     for name in names:
         existing = _child_named(by_id, parent, name)
         if existing is None:
@@ -155,8 +171,11 @@ def ensure_path(names: list[str]) -> int:
             ).execute().data[0]
             by_id[row["id"]] = row
             existing = row["id"]
+            created = True
         parent = existing
     assert parent is not None
+    if created:
+        _changed()
     return parent
 
 
@@ -176,6 +195,7 @@ def rename(cat_id: int, new_name: str) -> tuple[bool, str]:
     old = format_path(names_for(by_id, cat_id))
     _client().table("categories").update({"name": new_name}).eq("id", cat_id).execute()
     by_id[cat_id]["name"] = new_name
+    _changed()
     return True, f"✅ Renamed **{old}** → **{format_path(names_for(by_id, cat_id))}**."
 
 
@@ -198,6 +218,7 @@ def move(cat_id: int, new_parent_id: int | None) -> tuple[bool, str]:
     old = format_path(names_for(by_id, cat_id))
     _client().table("categories").update({"parent_id": new_parent_id}).eq("id", cat_id).execute()
     by_id[cat_id]["parent_id"] = new_parent_id
+    _changed()
     return True, f"✅ Moved **{old}** → **{format_path(names_for(by_id, cat_id))}**."
 
 
@@ -206,6 +227,7 @@ def move(cat_id: int, new_parent_id: int | None) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 def set_fact_category(fact_id: int, cat_id: int | None) -> None:
     _client().table("facts").update({"category_id": cat_id}).eq("id", fact_id).execute()
+    _changed()
 
 
 def assign_by_text(fact_id: int, text: str) -> tuple[bool, str, str | None]:
