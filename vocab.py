@@ -338,8 +338,9 @@ def analyze(text: str, audience: str = "owner") -> Analysis:
         result.small_talk = True
         return result
 
-    if not result.topics:
-        result.unknown = _group_unknown_phrases(runs)
+    # Unknown phrases are queued even when the question matched a topic, so every
+    # word the bot can't place reaches review (PLAN.md E). Stopwords already filter noise.
+    result.unknown = _group_unknown_phrases(runs)
     return result
 
 

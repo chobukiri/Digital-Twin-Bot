@@ -90,6 +90,9 @@ def answer_question(
     if audience not in AUDIENCES:
         raise ValueError(f"Unknown audience {audience!r}")
     analysis = vocab.analyze(question, audience)
+    unknown_source = "owner" if audience == "owner" else "visitor"
+    if analysis.unknown and record_unknown:
+        vocab.record_unknown_terms(analysis.unknown, question, unknown_source)
 
     # 1. Small talk: friendly, no facts, never queued.
     if analysis.small_talk:
@@ -108,8 +111,6 @@ def answer_question(
     # 2. Nothing understood: queue the words for owner review, no model call.
     if not analysis.topics:
         if analysis.unknown:
-            if record_unknown:
-                vocab.record_unknown_terms(analysis.unknown, question, source)
             where = (
                 "I've added it to your review list."
                 if audience == "owner" else "I've passed it on for review."
