@@ -902,9 +902,8 @@ async def _handle_fact_interaction(interaction: discord.Interaction, area: str, 
 
 async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
     """Returns True if the command was a Digital Twin command."""
-    if cmd in command_menu.HELP_COMMANDS:
+    if cmd in command_menu.HELP_COMMANDS:  # the list only; `action` opens the buttons
         await _send_chunks(message.channel, command_menu.commands_text())
-        await _send_menu(message.channel)
         return True
 
     if cmd in ("!ask", "!askpublic"):
@@ -1124,6 +1123,10 @@ def _menu_view() -> discord.ui.View:
     ))
     for row, keys in enumerate(command_menu.ROWS, start=1):
         for key in keys:
+            if key == command_menu.CLOSE:
+                view.add_item(discord.ui.Button(label="Close", style=discord.ButtonStyle.danger, row=row,
+                                                custom_id=f"{_CID}:cmd:{key}:0"))
+                continue
             c = command_menu.BY_KEY[key]
             style = discord.ButtonStyle.secondary if c.fields else discord.ButtonStyle.primary
             view.add_item(discord.ui.Button(label=c.label, style=style, row=row,
@@ -1164,6 +1167,11 @@ async def _handle_menu(interaction: discord.Interaction, area: str, action: str)
         await interaction.response.defer()
         topic = (data.get("values") or [""])[0]
         await _run_as_typed(interaction, f"!interview {topic}")
+        return
+    if area == "cmd" and action == command_menu.CLOSE:
+        await interaction.response.defer()
+        if interaction.message is not None:
+            await interaction.message.edit(content=command_menu.MENU_CLOSED, view=None)
         return
     if command is None:
         await interaction.response.send_message("That button is from an older version.", ephemeral=True)

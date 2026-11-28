@@ -1,8 +1,8 @@
 # command_menu.py
 """Every console command as a button, so nothing has to be memorised. No Discord code here.
 
-    action          (typed alone)  -> a menu of buttons
-    !commands/!help                -> the list of commands with what they do, plus the same buttons
+    action          (typed alone)  -> the action panel: a button for every command, and Close
+    !commands/!help                -> the list of commands with what they do (text only)
 
 A button runs exactly the same command as typing it (main_bot feeds the command text through the
 normal message path), so the rules, checks and confirm steps are identical. Commands that need
@@ -74,7 +74,6 @@ COMMANDS: tuple[Command, ...] = (
             "{question}", "!askpublic <question>"),
     Command("newchat", "!newchat", "New chat", "forget the last few messages"),
     Command("unknown", "!unknown", "Unknown words", "words waiting for review"),
-    Command("panel", "!panel", "Bot panel", "sleep, restart, turn off"),
     # site and system
     Command("status", "!status", "Status", "is the bot and the database connected"),
     Command("log", "!log", "Log…", "add a note to the analytics log",
@@ -98,7 +97,7 @@ BY_KEY = {c.key: c for c in COMMANDS}
 ROWS: tuple[tuple[str, ...], ...] = (
     ("facts", "pending", "delete", "hide", "share"),
     ("categories", "setcat", "movecat", "renamecat", "alias"),
-    ("ask", "askpublic", "newchat", "unknown", "panel"),
+    ("ask", "askpublic", "newchat", "unknown", "close"),  # "close" is the panel's own Close button
     ("status", "log", "journal", "vault", "github"),
 )
 INTERVIEW_TOPICS = facts_store.TOPICS
@@ -124,7 +123,9 @@ def build(command: Command, values: dict[str, str]) -> tuple[str | None, str]:
     return f"{command.cmd} {command.join.format(**clean)}".strip(), ""
 
 
-MENU_TEXT = "🧰 **Actions** · tap one to run it. (`!commands` lists them all with what they do.)"
+CLOSE = "close"
+MENU_TEXT = "🧰 **Action panel** · tap one to run it. (`!commands` lists them all with what they do.)"
+MENU_CLOSED = "🔒 **Action panel** · closed. Type `action` to open it again."
 
 
 def commands_text() -> str:
@@ -135,7 +136,7 @@ def commands_text() -> str:
         ("Chat", ("ask", "askpublic", "newchat", "unknown")),
         ("Site and system", ("status", "log", "journal", "vault", "github")),
     )
-    lines = ["📖 **Commands** · tap a button below to run one, or type it."]
+    lines = ["📖 **Commands** · type one, or type `action` for the action panel (a button for each)."]
     lines.append("\n**Interview**\n`!interview <topic>` · ask me questions and review the answers "
                  f"(topics: {', '.join(INTERVIEW_TOPICS)}) · `!stop` ends one")
     for title, keys in groups:
@@ -143,7 +144,7 @@ def commands_text() -> str:
         for key in keys:
             c = BY_KEY[key]
             lines.append(f"`{c.usage or c.cmd}` · {c.about}")
-    lines.append("\n**Typed words**\n`action` · this menu of buttons · `bot panel` · sleep, restart, turn off · "
-                 "`start bot` · turn a sleeping or turned-off bot on")
+    lines.append("\n**Typed words**\n`action` · the action panel (buttons) · `bot panel` · sleep, restart, turn off · "
+                 "`start bot` · turn a sleeping or turned-off bot on · `/bot start` · the same, from any device")
     lines.append("Anything else you type is chat: questions are answered, and facts you state become cards to save.")
     return "\n".join(lines)

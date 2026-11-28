@@ -302,8 +302,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Command menu (`command_menu.py`)
 
-- **Typing `action`** (alone) shows a menu of buttons: an **interview topic** dropdown, then Facts, Pending, Delete / Hide / Share a fact, Categories, File a fact, Move / Rename category, Teach a word, Ask, Ask as visitor, New chat, Unknown words, Bot panel, Status, Log, Journal, Vault and GitHub sync.
-- **`!commands`** (or `!help`) lists every command with what it does and how to type it, followed by the same buttons.
+- **Typing `action`** (alone) opens the **action panel**: an **interview topic** dropdown, then Facts, Pending, Delete / Hide / Share a fact, Categories, File a fact, Move / Rename category, Teach a word, Ask, Ask as visitor, New chat, Unknown words, Status, Log, Journal, Vault, GitHub sync, and **Close** (removes the buttons). The panel is full (5 rows of 5), so the bot panel is opened by typing `bot panel`, not from here.
+- **`!commands`** (or `!help`) only lists every command with what it does and how to type it. No buttons: only `action` opens the panel.
 - **Buttons that need input** (a fact number, a question, a category path) open a small form. Code checks the input; a fact number must be a number, for example.
 - **A button runs exactly the command you would type.** The text goes through the normal message path, so every rule stays the same. Delete, Hide and Share still show their confirm card, and the menu itself never changes anything.
 - `action` also works during an interview without being taken as an answer, and menu commands during an interview are not answers either.
