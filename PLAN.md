@@ -134,6 +134,21 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **48-hour auto-ignore (confirmed by the owner).** Review cards, answer prompts and `!alias` proposals that nobody decides within 48 hours are auto-ignored. The message stays, gains a "⌛ 48 hours passed … auto-ignored" line, and loses its buttons. For review words the clock restarts whenever the word is seen again. An auto-ignored word is asked about again if it comes back.
 - **Not done:** "Write my own" on `!alias` proposals. There the owner already types both sides, so it adds nothing yet. It becomes useful once the bot proposes aliases itself.
 
+### H. Categories: Genre › Sub-genre › Item (confirmed by the owner)
+
+- **A tree, up to 3 levels**, for example `Food & Drink › Food › Dessert` and `Food & Drink › Food › Pizza topping`. It lives in the `categories` table; each fact has an optional `category_id` (usually the deepest level).
+- **Automatic filing.** When an answer is saved, the model proposes a path. It sees the existing tree and is told to reuse it; code validates the path (levels, length) and creates only the missing levels. A failure never stops the answer from being saved.
+- **The owner can always change it.**
+  - **Change category** button on every saved answer (opens a form: `Genre > Sub-genre > Item`).
+  - `!categories` shows the tree with each fact's id.
+  - `!setcat <fact id> = <path>` files a fact; `!movecat <category> = <new parent | top>` moves a category with everything under it; `!renamecat <category> = <new name>`.
+  - Rules enforced in code: max 3 levels, names up to 40 characters, no duplicate names under one parent, a category can't be moved inside itself.
+  - Category edits apply immediately (no confirm step). They are metadata, easy to undo, and don't change what a fact says. This is an exception to "always confirm".
+- **Used when answering.** Each fact is shown to the model with its category path, so a question about a genre or sub-genre ("food", "food and drink") covers everything filed under it.
+- **Privacy.** `categories` has no public access. The public view only receives the category path of facts that are themselves public, so a category that holds only owner-only facts is never revealed.
+- **Known gap for Milestone 2:** the Streamlit public site has no admin key, so it can't read category names. It will need a public-safe view (category paths for public facts only) before it can use categories.
+- **Backfill:** `python tools/categorize_facts.py` previews, `--apply` files existing taught answers.
+
 ### F. Reply style
 
 - Replies can be conversational and creative, to help the owner and visitors understand the answer. The model may rephrase and explain facts in its own words.

@@ -7,6 +7,7 @@ import discord
 import requests
 
 from database import get_setting, supabase_admin as supabase
+import categories_store
 import facts_store
 import proposals_store
 import review_board
@@ -185,6 +186,21 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         await asyncio.to_thread(proposals_store.set_message, proposal["id"], message.channel.id, sent.id)
         return True
 
+    if cmd in ("!categories", "!setcat", "!movecat", "!renamecat"):
+        fn = {
+            "!categories": lambda: twin_core.cmd_categories(),
+            "!setcat": lambda: twin_core.cmd_setcat(arg),
+            "!movecat": lambda: twin_core.cmd_movecat(arg),
+            "!renamecat": lambda: twin_core.cmd_renamecat(arg),
+        }[cmd]
+        try:
+            text = await asyncio.to_thread(fn)
+        except Exception as exc:
+            logger.exception("%s failed", cmd)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+        await _send_chunks(message.channel, text)
+        return True
+
     if cmd == "!unknown":
         count = await review_board.sync(client, REVIEW_CHANNEL_ID, verify=True)
         if count == 0:
@@ -266,8 +282,29 @@ async def _finish_unknown(interaction: discord.Interaction, term_id: int, ok: bo
         )
 
 
-async def _finish_answer(interaction: discord.Interaction, ok: bool, msg: str) -> None:
-    """Show the outcome on the prompt itself: resolved/ignored removes the buttons."""
+def _category_view(fact_id: int) -> discord.ui.View:
+    """One button on a saved answer, so a wrong category can be fixed right away."""
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(
+        label="Change category", style=discord.ButtonStyle.secondary,
+        custom_id=f"{_CID}:cat:change:{fact_id}"))
+    return view
+
+
+class _CategoryModal(discord.ui.Modal):
+    def __init__(self, fact_id: int):
+        super().__init__(title="Change category", custom_id=f"{_CID}:catm:change:{fact_id}")
+        self.add_item(discord.ui.TextInput(
+            label="Genre > Sub-genre > Item", custom_id="path", max_length=130,
+            placeholder="e.g. Food & Drink > Food > Dessert",
+        ))
+
+
+async def _finish_answer(
+    interaction: discord.Interaction, ok: bool, msg: str, fact_id: int | None = None
+) -> None:
+    """Show the outcome on the prompt itself. Resolved/ignored removes the answer buttons;
+    a saved answer keeps one 'Change category' button."""
     if not ok and msg.startswith("⌛"):  # it expired while the buttons were still showing
         original = interaction.message.content if interaction.message else ""
         await interaction.message.edit(content=f"{original}\n\n{msg}", view=None)
@@ -276,7 +313,8 @@ async def _finish_answer(interaction: discord.Interaction, ok: bool, msg: str) -
         await interaction.followup.send(msg, ephemeral=True)
         return
     original = interaction.message.content if interaction.message else ""
-    await interaction.message.edit(content=f"{original}\n\n{msg}", view=None)
+    view = _category_view(fact_id) if fact_id else None
+    await interaction.message.edit(content=f"{original}\n\n{msg}", view=view)
 
 
 @client.event
@@ -301,6 +339,31 @@ async def on_interaction(interaction: discord.Interaction):
     else:
         action = parts[2] if len(parts) > 2 else ""
         rest = parts[3] if len(parts) > 3 else ""
+    if area in ("cat", "catm"):  # 'Change category' button and its form
+        try:
+            fact_id = int(rest)
+        except ValueError:
+            return
+        try:
+            if area == "cat":
+                await interaction.response.send_modal(_CategoryModal(fact_id))
+            else:
+                await interaction.response.defer(ephemeral=True)
+                typed = _find_value(data.get("components") or [], "path") or ""
+                ok, msg, _path = await asyncio.to_thread(categories_store.assign_by_text, fact_id, typed)
+                await interaction.followup.send(msg, ephemeral=True)
+                if ok and interaction.message is not None:
+                    await interaction.message.edit(
+                        content=f"{interaction.message.content}\n📂 Category changed: **{_path}**")
+        except Exception as exc:
+            logger.exception("Category change %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
+        return
+
     if area in ("ans", "ansm"):  # 'teach the answer' prompt: buttons and form
         try:
             proposal_id = int(rest)
@@ -319,9 +382,9 @@ async def on_interaction(interaction: discord.Interaction):
             elif area == "ansm":
                 await interaction.response.defer(ephemeral=True)
                 answer = _find_value(data.get("components") or [], "answer") or ""
-                ok, msg = await asyncio.to_thread(
+                ok, msg, fact_id = await asyncio.to_thread(
                     twin_core.resolve_answer_offer, proposal_id, action, answer)
-                await _finish_answer(interaction, ok, msg)
+                await _finish_answer(interaction, ok, msg, fact_id)
         except Exception as exc:
             logger.exception("Answer prompt %s failed", custom_id)
             text = f"❌ Something went wrong: {type(exc).__name__}"

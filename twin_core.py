@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+import categories_store
 import facts_store
 import llm
 import proposals_store
@@ -61,13 +62,36 @@ def _label_for(facts: list[dict[str, Any]]) -> str | None:
     return LABEL_PUBLIC
 
 
+def _attach_paths(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Add 'category_path' to each fact. Only paths of the facts passed in are revealed,
+    so the public view never sees categories that hold only owner-only facts."""
+    if not any(r.get("category_id") for r in rows):
+        return rows
+    try:
+        paths = categories_store.all_paths()
+    except Exception as exc:  # table missing until sql/06 is run: answer without categories
+        logger.warning("Categories unavailable: %s", type(exc).__name__)
+        return rows
+    for r in rows:
+        r["category_path"] = paths.get(r.get("category_id"))
+    return rows
+
+
 def _facts_for(audience: str, topics: set[str]) -> list[dict[str, Any]]:
     if audience == "owner":
         rows = facts_store.list_facts(status="active")
     else:
         # Public view: publishable key + RLS. Never touches owner_only rows.
         rows = [dict(r, visibility="public") for r in facts_store.list_public_facts()]
-    return [r for r in rows if r.get("topic") in topics][:MAX_FACTS_IN_PROMPT]
+    selected = [r for r in rows if r.get("topic") in topics][:MAX_FACTS_IN_PROMPT]
+    return _attach_paths(selected)
+
+
+def _fact_line(f: dict[str, Any]) -> str:
+    where = f["topic"]
+    if f.get("category_path"):
+        where += f"; category: {f['category_path']}"
+    return f"[{f['id']}] ({where}) {f['text']}"
 
 
 def _parse_json_reply(text: str) -> dict[str, Any] | None:
@@ -141,7 +165,7 @@ def answer_question(
         )
 
     # 4. Answer from the selected facts only.
-    fact_lines = "\n".join(f"[{f['id']}] ({f['topic']}) {f['text']}" for f in facts)
+    fact_lines = "\n".join(_fact_line(f) for f in facts)
     system = (
         "You are the Digital Twin assistant for Gui Shi Jun. " + _audience_line(audience) + "\n"
         "Answer the message using ONLY the facts listed below.\n\n"
@@ -154,6 +178,9 @@ def answer_question(
         "- Match meaning, not exact wording: ignore case, plurals and small spelling differences.\n"
         "- Use common knowledge to connect subjects: a dessert, a pizza topping or a drink are all kinds of "
         "food, so 'what food do I like?' can draw on all of them.\n"
+        "- A fact may carry a category path such as 'Food & Drink › Food › Dessert' "
+        "(Genre › Sub-genre › Item). Use it to relate subjects: a question about a genre or sub-genre "
+        "('food', 'food and drink') covers everything filed under it.\n"
         "- You may restate a fact in the obvious natural way "
         "('favourite pizza topping: chicken peperoni' -> 'you like chicken peperoni pizza'), "
         "but never add anything the facts don't support: no new projects, dates, numbers or opinions.\n\n"
@@ -452,21 +479,124 @@ def format_qa(question: str | None, answer: str) -> str:
     return f"Q: {question} | A: {answer}"
 
 
-def save_answer(text: str, topic: str, visibility: str, question: str | None = None) -> str:
-    """Store the owner's answer (with its question) as an active fact. Returns a user-facing message."""
+@dataclass
+class SavedAnswer:
+    ok: bool
+    message: str
+    fact_id: int | None = None
+    category: str | None = None
+
+
+def suggest_category_path(fact_text: str) -> list[str] | None:
+    """Ask the model which category a fact belongs in. Returns names (1-3 levels) or None.
+
+    The model sees the existing tree and is told to reuse it; code validates the result.
+    """
+    if not llm.is_configured():
+        return None
+    system = (
+        "You file facts about a person into a category tree: Genre > Sub-genre > Item (at most 3 levels).\n"
+        f"Existing tree:\n{categories_store.outline()}\n\n"
+        "Rules:\n"
+        "- Reuse existing nodes whenever they fit, with exactly the same wording. "
+        "Create a new node only when nothing fits.\n"
+        "- File the fact at the most specific level that makes sense.\n"
+        "- Names are short, in sentence case (for example 'Pizza topping'), max 40 characters.\n"
+        "Examples: favourite dessert -> [\"Food & Drink\", \"Food\", \"Dessert\"]; "
+        "favourite pizza topping -> [\"Food & Drink\", \"Food\", \"Pizza topping\"]; "
+        "favourite drink -> [\"Food & Drink\", \"Drink\"]; favourite game -> [\"Entertainment\", \"Games\"].\n"
+        'Return JSON only: {"path": ["Genre", "Sub-genre", "Item"]}, or {"path": null} if no category fits.'
+    )
+    result = llm.generate(
+        system, [{"role": "user", "content": f"Fact: {fact_text}"}],
+        temperature=0.2, max_tokens=120, json_mode=True,
+    )
+    if not result.ok:
+        return None
+    parsed = _parse_json_reply(result.text)
+    path = parsed.get("path") if parsed else None
+    if not isinstance(path, list) or not path or not all(isinstance(n, str) for n in path):
+        return None
+    names, err = categories_store.parse_path(categories_store.SEP.join(path))
+    return names if names and not err else None
+
+
+def _auto_categorize(fact_id: int, fact_text: str) -> str | None:
+    """Best effort: a failure here must never stop the answer from being saved."""
+    try:
+        names = suggest_category_path(fact_text)
+        if not names:
+            return None
+        cat_id = categories_store.ensure_path(names)
+        categories_store.set_fact_category(fact_id, cat_id)
+        return categories_store.format_path(categories_store.names_for(categories_store.load(), cat_id))
+    except Exception as exc:
+        logger.warning("Auto-categorising fact %s failed: %s", fact_id, type(exc).__name__)
+        return None
+
+
+def save_answer(text: str, topic: str, visibility: str, question: str | None = None) -> SavedAnswer:
+    """Store the owner's answer (with its question) as an active fact and file it in a category."""
     try:
         fact_text = format_qa(question, text)
         existing = {facts_store.clean_text(f["text"]).lower() for f in facts_store.list_facts()}
         if fact_text and fact_text.lower() in existing:
-            return "ℹ️ That answer is already saved, so nothing was added."
-        facts_store.add_fact(fact_text, topic, visibility=visibility, source="owner")
+            return SavedAnswer(True, "ℹ️ That answer is already saved, so nothing was added.")
+        fact = facts_store.add_fact(fact_text, topic, visibility=visibility, source="owner")
     except ValueError as exc:
-        return f"❌ Couldn't save the answer: {exc}"
+        return SavedAnswer(False, f"❌ Couldn't save the answer: {exc}")
     except Exception as exc:
         logger.exception("Saving answer failed")
-        return f"❌ Couldn't save the answer ({type(exc).__name__})."
+        return SavedAnswer(False, f"❌ Couldn't save the answer ({type(exc).__name__}).")
     where = "owner only" if visibility == "owner_only" else "public"
-    return f"✅ Saved the answer ({where}, topic: {topic}). Ask me again to test it."
+    category = _auto_categorize(fact["id"], fact_text)
+    message = f"✅ Saved the answer #{fact['id']} ({where}, topic: {topic})."
+    if category:
+        message += f"\n📂 Filed under **{category}**. Wrong? Press **Change category**."
+    else:
+        message += " Ask me again to test it."
+    return SavedAnswer(True, message, fact_id=fact["id"], category=category)
+
+
+# ---------------------------------------------------------------------------
+# Category commands (owner edits the tree)
+# ---------------------------------------------------------------------------
+def cmd_categories() -> str:
+    return categories_store.render_tree(facts_store.list_facts())
+
+
+def cmd_setcat(arg: str) -> str:
+    left, sep, right = arg.partition("=")
+    fact_text = left.strip().lstrip("#")
+    if not sep or not fact_text.isdigit() or not right.strip():
+        return "⚠️ Use: `!setcat <fact id> = Genre > Sub-genre > Item`  e.g. `!setcat 30 = Food & Drink > Food > Dessert`"
+    return categories_store.assign_by_text(int(fact_text), right)[1]
+
+
+def cmd_movecat(arg: str) -> str:
+    left, sep, right = arg.partition("=")
+    if not sep or not left.strip() or not right.strip():
+        return ("⚠️ Use: `!movecat <category> = <new parent>`  e.g. `!movecat Dessert = Food & Drink > Food`. "
+                "Use `top` to make it a top-level genre.")
+    source, err = categories_store.resolve(left)
+    if source is None:
+        return f"⚠️ {err}"
+    new_parent: int | None = None
+    if right.strip().lower() not in ("top", "none", "root"):
+        new_parent, err = categories_store.resolve(right)
+        if new_parent is None:
+            return f"⚠️ {err}"
+    return categories_store.move(source, new_parent)[1]
+
+
+def cmd_renamecat(arg: str) -> str:
+    left, sep, right = arg.partition("=")
+    if not sep or not left.strip() or not right.strip():
+        return "⚠️ Use: `!renamecat <category> = <new name>`  e.g. `!renamecat Pizza topping = Pizza toppings`"
+    source, err = categories_store.resolve(left)
+    if source is None:
+        return f"⚠️ {err}"
+    return categories_store.rename(source, right)[1]
 
 
 
@@ -490,18 +620,18 @@ def _open_answer_offer(proposal_id: int) -> tuple[dict[str, Any] | None, str]:
     return row, ""
 
 
-def resolve_answer_offer(proposal_id: int, visibility: str, text: str) -> tuple[bool, str]:
-    """Save the owner's answer and mark the prompt resolved. (ok, message)."""
+def resolve_answer_offer(proposal_id: int, visibility: str, text: str) -> tuple[bool, str, int | None]:
+    """Save the owner's answer and mark the prompt resolved. Returns (ok, message, fact_id)."""
     row, err = _open_answer_offer(proposal_id)
     if row is None:
-        return False, err
+        return False, err, None
     if not proposals_store.claim(proposal_id, "approved"):
-        return False, "This prompt was already handled."
-    result = save_answer(text, row["payload"]["topic"], visibility, row["payload"].get("question"))
-    if result.startswith("❌"):
+        return False, "This prompt was already handled.", None
+    saved = save_answer(text, row["payload"]["topic"], visibility, row["payload"].get("question"))
+    if not saved.ok:
         proposals_store.reopen(proposal_id)  # let the owner try again
-        return False, result
-    return True, result
+        return False, saved.message, None
+    return True, saved.message, saved.fact_id
 
 
 def ignore_answer_offer(proposal_id: int) -> tuple[bool, str]:

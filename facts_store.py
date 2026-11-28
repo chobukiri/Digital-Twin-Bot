@@ -85,12 +85,18 @@ def list_public_facts(topic: str | None = None) -> list[dict[str, Any]]:
     """Public view (publishable client). Never returns owner_only or non-active rows."""
     if supabase is None:
         return []
-    query = (
-        supabase.table("facts")
-        .select("id, text, topic, created_at")
-        .eq("visibility", "public")
-        .eq("status", "active")
-    )
-    if topic:
-        query = query.eq("topic", topic)
-    return query.order("id").execute().data or []
+
+    def run(columns: str) -> list[dict[str, Any]]:
+        query = (
+            supabase.table("facts").select(columns)
+            .eq("visibility", "public").eq("status", "active")
+        )
+        if topic:
+            query = query.eq("topic", topic)
+        return query.order("id").execute().data or []
+
+    try:
+        return run("id, text, topic, created_at, category_id")
+    except Exception:
+        # category_id doesn't exist until sql/06 has been run; the public view must keep working.
+        return run("id, text, topic, created_at")
