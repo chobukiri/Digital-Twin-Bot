@@ -219,10 +219,10 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **Category edits** stay immediate, as decided in section H (exception to the confirm rule).
 - **Public side.** Visitors can never trigger any of this. Their text only goes to the pending queue (Milestone 2).
 
-**Open questions for the owner (answer before step 5):**
-1. Should plain statements like "I also did a hackathon" always create a proposal card, or only when you start with a word such as `add:` or `remember:`? Recommended: always a proposal card, since nothing is saved without a button press.
-2. Should every delete require a button, even for facts you just added? Recommended: yes.
-3. Should the **Save (public)** button also show a warning that the fact will be visible to visitors? Recommended: yes, one line on the card.
+**Decisions confirmed by the owner (step 5):**
+1. **Plain statements always create a proposal card.** No command prefix is needed, for example "I also did a hackathon in May 2026" produces a card. Nothing is saved without a button press.
+2. **Every delete needs a button press**, including facts added just before. The card names the fact (id and text) and waits for confirmation.
+3. **Save (public) shows a warning** on the card: one line saying visitors will be able to see this fact.
 
 ## Build order
 
