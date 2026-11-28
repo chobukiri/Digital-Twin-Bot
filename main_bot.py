@@ -135,7 +135,6 @@ def _find_value(node, key: str = "term") -> str | None:
 # ---------------------------------------------------------------------------
 _asleep = False
 _restart_requested = False
-_announced = False
 _exit_task: asyncio.Task | None = None
 
 
@@ -204,9 +203,11 @@ async def _handle_control_interaction(interaction: discord.Interaction, action: 
     if action == "sleep":
         await _set_asleep(True)
         await message.edit(content=bot_control.PANEL_ASLEEP, view=_control_view(True))
-    elif action in ("wake", "cancel"):
-        if action == "wake":
-            await _set_asleep(False)
+    elif action == "wake":
+        await _set_asleep(False)
+        await message.edit(content=bot_control.PANEL_CLOSED, view=None)  # the panel just closes
+        await interaction.channel.send(bot_control.MSG_WOKE)
+    elif action == "cancel":
         await message.edit(content=bot_control.PANEL_ASLEEP if _asleep else bot_control.PANEL_AWAKE,
                            view=_control_view(_asleep))
     elif action == "restart":
@@ -653,7 +654,7 @@ async def on_interaction(interaction: discord.Interaction):
 
     if _asleep:
         await interaction.response.send_message(
-            "😴 I'm asleep. Press **Wake up** (or type `open bot panel`) first.", ephemeral=True)
+            "😴 I'm asleep. Press **Wake up** (or type `bot panel`) first.", ephemeral=True)
         return
 
     if area in ("fact", "factm"):  # fact cards (step 5): buttons, topic menu, edit form
@@ -780,16 +781,7 @@ async def on_ready():
     print("✅ Digital Twin Bridge is ONLINE!")
     print(f"Logged in successfully as {client.user}")
 
-    global _review_task, _announced
-    if not _announced:  # once per process, not on every reconnect
-        _announced = True
-        channel = client.get_channel(CONSOLE_CHANNEL_ID)
-        if channel is not None:
-            try:
-                await channel.send("🟢 **Online.** Type `open bot panel` any time to sleep, restart or shut me down.",
-                                   view=_control_view(False))
-            except discord.HTTPException:
-                logger.warning("Could not post the online message")
+    global _review_task
     if _review_task is None or _review_task.done():  # on_ready can fire again after reconnects
         _review_task = asyncio.create_task(_review_loop())
 
@@ -806,7 +798,7 @@ async def on_message(message):
     content = message.content.strip()
     if not content:
         return  # attachments, stickers, etc.
-    if bot_control.parse(content) == bot_control.PANEL:  # "open bot panel", "bot panel", "!panel"
+    if bot_control.parse(content) == bot_control.PANEL:  # "bot panel", "bot panel", "!panel"
         await _open_panel(message.channel)
         return
     if _asleep:

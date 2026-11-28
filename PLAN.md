@@ -223,12 +223,12 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Bot panel: sleep, restart, shut down (built before step 6, `bot_control.py`)
 
-- **Open it by typing the keyword `bot panel`** in the console, e.g. `open bot panel` (or `!panel`). The message must be short (8 words or fewer), so a long sentence that merely mentions it is treated as normal chat.
-- **The panel has four buttons: Sleep, Restart, Shut down, Close** (asleep: Wake up and Close). **Close** removes the buttons and shows "panel closed"; it does not change whether the bot is awake or asleep.
+- **Open it by typing the keyword `bot panel`** in the console, e.g. `bot panel` (or `!panel`). The message must be short (8 words or fewer), so a long sentence that merely mentions it is treated as normal chat.
+- **The panel has four buttons: Sleep, Restart, Shut down, Close** (asleep: Wake up and Close). **Wake up** wakes the bot, turns the panel into the closed note, and posts a separate "Bot is awake" message. **Close** removes the buttons and shows "panel closed"; it does not change whether the bot is awake or asleep.
 - Nothing runs from typed words. Each action runs only when its button is pressed. **Shut down** asks for a second confirm press.
 - **Sleep** keeps the bot online (shown as idle). While asleep, every message gets a 😴 reaction and nothing else happens: no answers, no commands, no card buttons, no review checks, and the 48-hour auto-ignore clock pauses.
 - **Waking:** typing `bot panel` while asleep wakes the bot and shows the panel. The panel's **Wake up** button also works. Sleep state is not saved, so a restart wakes the bot.
-- **Restart** closes the bot and starts a new copy in a new console window. No launcher script is needed. The panel also posts itself when the bot comes online.
+- **Restart** closes the bot and starts a new copy in a new console window. No launcher script is needed. Nothing is posted when the bot starts.
 - **Shut down needs the PC to turn on again** (`python main_bot.py`), because nothing is running to hear Discord. Use Sleep to turn the bot back on from Discord.
 - Only the owner in the console channel can use any of this.
 
