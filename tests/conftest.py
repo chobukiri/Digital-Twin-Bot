@@ -120,26 +120,38 @@ def llm(monkeypatch):
     return scripted
 
 
+CONSOLE_MODULES = ("console_power", "console_chat", "console_interview", "console_cards",
+                   "console_review", "console_menu", "console_commands", "launcher")
+
+
 @pytest.fixture
 def bot(monkeypatch, tmp_path):
-    """main_bot with a fake Discord client, fresh state, and the crash marker in a temp folder."""
+    """The bot with a fake Discord client, fresh state, and the crash marker in a temp folder.
+
+    bot.on_message / bot.on_interaction are the real event handlers; bot.state is console_state;
+    bot.console_power, bot.console_chat, ... are the modules; bot.console / bot.review are channels.
+    """
+    import importlib
+    from types import SimpleNamespace
+
+    import console_state as state
     import main_bot
     import review_board
     import status_store
     from fakes.discord_fake import FakeChannel, FakeClient as FakeDiscord
 
     console, review = FakeChannel(CONSOLE_ID), FakeChannel(REVIEW_ID)
-    monkeypatch.setattr(main_bot, "client", FakeDiscord(console, review))
-    monkeypatch.setattr(main_bot, "_mode", "on")
-    monkeypatch.setattr(main_bot, "_interview", None)
-    monkeypatch.setattr(main_bot, "_stopping", False)
-    monkeypatch.setattr(main_bot, "_restart_requested", False)
-    for name, value in (("_db_failures", 0), ("_db_down_since", None), ("_db_notified", False)):
-        monkeypatch.setattr(main_bot, name, value)  # database-health notices (B8)
-    monkeypatch.setattr(main_bot, "_chat_lock", asyncio.Lock())
+    fake = FakeDiscord(console, review)
+    fresh = {"client": fake, "mode": "on", "interview": None, "stopping": False, "restart_requested": False,
+             "db_failures": 0, "db_down_since": None, "db_notified": False,  # database-health notices (B8)
+             "chat_lock": asyncio.Lock(), "chat_history": [], "chat_last_used": 0.0,
+             "confirming": set(), "card_text": {}}
+    for name, value in fresh.items():
+        monkeypatch.setattr(state, name, value)
     monkeypatch.setattr(review_board, "_lock", asyncio.Lock())
     monkeypatch.setattr(status_store, "MARKER", tmp_path / ".bot_running")
-    main_bot._chat_history.clear()
-    main_bot.console, main_bot.review = console, review  # handy references for tests
-    yield main_bot
-    main_bot._chat_history.clear()
+    yield SimpleNamespace(
+        on_message=main_bot.on_message, on_interaction=main_bot.on_interaction,
+        console=console, review=review, client=fake, state=state,
+        **{name: importlib.import_module(name) for name in CONSOLE_MODULES},
+    )

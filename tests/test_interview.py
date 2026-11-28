@@ -35,8 +35,8 @@ def start(bot, llm, facts_per_answer):
 
 def finish(bot):
     """Press Done under the current question. Returns (summary message, review item messages)."""
-    question = bot._interview.message
-    _press(bot, f"tw:iv:done:{len(bot._interview.asked)}", question)
+    question = bot.state.interview.message
+    _press(bot, f"tw:iv:done:{len(bot.state.interview.asked)}", question)
     summary = next(m for m in bot.console.sent if "Review your answers" in m.content)
     return summary, _with_ids(bot, "tw:ivr:own:")
 
@@ -103,15 +103,15 @@ def test_b3_a_second_confirm_reports_nothing(bot, db, llm):
 def test_stop_with_answers_asks_first_then_discards(bot, db, llm):
     start(bot, llm, TWO_ANSWERS)
     _say(bot, "stop")
-    question = bot._interview.message
+    question = bot.state.interview.message
     assert "Stop and discard your 2 answer(s)" in question.content
     keep = next(c for c in custom_ids(question.view) if ":resume:" in c)
     _press(bot, keep, question)
-    assert bot._interview is not None  # Keep going
+    assert bot.state.interview is not None  # Keep going
     _say(bot, "stop")
     yes = next(c for c in custom_ids(question.view) if ":stopyes:" in c)
     _press(bot, yes, question)
-    assert bot._interview is None
+    assert bot.state.interview is None
     assert "Interview stopped" in bot.console.texts[-1]
     assert db.rows("proposals") == [] and db.rows("facts") == []
 
@@ -119,7 +119,7 @@ def test_stop_with_answers_asks_first_then_discards(bot, db, llm):
 def test_stop_with_no_answers_stops_at_once(bot, db, llm):
     start(bot, llm, [])
     _say(bot, "stop")
-    assert bot._interview is None and "Interview stopped" in bot.console.texts[-1]
+    assert bot.state.interview is None and "Interview stopped" in bot.console.texts[-1]
 
 
 def test_skip_and_an_answer_without_a_fact(bot, db, llm):
@@ -128,7 +128,7 @@ def test_skip_and_an_answer_without_a_fact(bot, db, llm):
     llm.on(EXTRACT, {"facts": []})
     _say(bot, "skip")
     _say(bot, "lol nothing")
-    session = bot._interview
+    session = bot.state.interview
     assert session.skipped == 2 and session.answered == 0
     assert any("couldn't find a fact" in m.content for m in bot.console.sent)
 
@@ -136,7 +136,7 @@ def test_skip_and_an_answer_without_a_fact(bot, db, llm):
 def test_typed_done_goes_to_the_review(bot, db, llm):
     start(bot, llm, TWO_ANSWERS)
     _say(bot, "done")
-    assert bot._interview is None
+    assert bot.state.interview is None
     assert len(_with_ids(bot, "tw:ivr:own:")) == 2
 
 
@@ -173,8 +173,8 @@ def test_a_known_fact_is_left_out_of_the_review(bot, db, llm):
 
 def test_old_question_buttons_after_the_interview_are_harmless(bot, db, llm):
     start(bot, llm, TWO_ANSWERS)
-    question = bot._interview.message
-    n = len(bot._interview.asked)
+    question = bot.state.interview.message
+    n = len(bot.state.interview.asked)
     finish(bot)
     late = _press(bot, f"tw:iv:skip:{n}", question)
     assert "already handled" in late.replies[0]
@@ -184,7 +184,7 @@ def test_the_review_survives_a_restart(bot, db, llm):
     """The review lives in the database: buttons still work with no interview in memory."""
     start(bot, llm, TWO_ANSWERS)
     summary, items = finish(bot)
-    bot._interview = None
+    bot.state.interview = None
     choose_all(bot, items)
     _press(bot, confirm_id(summary), summary)
     assert len(db.rows("facts")) == 2

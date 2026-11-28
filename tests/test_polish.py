@@ -59,7 +59,7 @@ def test_b13_category_changes_replace_their_line(bot, db):
 
 
 def test_b13_long_cards_stay_under_the_limit(bot):
-    assert len(bot._with_category_line("x" * 2500, "A > B > C")) <= 2000
+    assert len(bot.console_chat.with_category_line("x" * 2500, "A > B > C")) <= 2000
 
 
 # --- B16: a failed update leaves no duplicate --------------------------------------------------
@@ -88,7 +88,7 @@ def test_p10_channel_privacy_check(bot, visible, warned):
     for channel in (bot.console, bot.review):
         channel.guild = guild
         channel.permissions_for = lambda role, v=visible: SimpleNamespace(view_channel=v)
-    assert bool(bot._visible_to_everyone()) is warned
+    assert bool(bot.console_power.visible_to_everyone()) is warned
 
 
 # --- !status does a real check -------------------------------------------------------------------

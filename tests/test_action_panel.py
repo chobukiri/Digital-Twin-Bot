@@ -41,14 +41,14 @@ def test_the_topic_menu_starts_an_interview(bot, llm):
     llm.on(INTERVIEW_QUESTION, {"question": "Which programming languages are you strongest in?"})
     panel = _panel(bot)
     press(bot, "tw:cmd:interview:0", panel, values=["skills"])
-    assert bot._interview is not None and bot._interview.topic == "skills"
+    assert bot.state.interview is not None and bot.state.interview.topic == "skills"
 
 
 def test_action_during_an_interview_is_not_an_answer(bot, llm):
     llm.on(INTERVIEW_QUESTION, {"question": "Which programming languages are you strongest in?"})
     say(bot, "!interview skills")
     say(bot, "action")
-    assert bot._interview.answers == [] and bot._interview.answered == 0
+    assert bot.state.interview.answers == [] and bot.state.interview.answered == 0
     assert bot.console.sent[-1].content.startswith("🧰 **Action panel**")
 
 

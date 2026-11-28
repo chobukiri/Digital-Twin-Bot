@@ -229,7 +229,7 @@ def test_expiry_marks_the_card_and_removes_its_buttons(bot, db, llm):
     say(bot, "I like durian")
     card = bot.console.sent[-1]
     db.rows("proposals")[0]["expires_at"] = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
-    assert run(review_board.expire_due(bot.client, bot.REVIEW_CHANNEL_ID)) == 1
+    assert run(review_board.expire_due(bot.state.client, bot.state.REVIEW_CHANNEL_ID)) == 1
     assert card.view is None and "48 hours passed" in card.content
 
 

@@ -30,7 +30,7 @@ def _check_view(view):
 
 
 def test_action_panel_fits(bot):
-    view = bot._menu_view()
+    view = bot.console_menu.menu_view()
     _check_view(view)
     assert len(_rows(view)) <= 5
 
@@ -39,7 +39,7 @@ def test_every_command_form_fits(bot):
     for command in command_menu.COMMANDS:
         if not command.fields:
             continue
-        modal = bot._CommandModal(command)
+        modal = bot.console_menu.CommandModal(command)
         assert len(modal.title) <= 45
         assert len(modal.children) <= 5
         for item in modal.children:
@@ -55,7 +55,7 @@ def test_every_command_form_fits(bot):
     {"action": "unclear", "message": "x"},
 ])
 def test_fact_cards_fit(bot, payload):
-    _check_view(bot._fact_view(99999999, payload))
+    _check_view(bot.console_cards.fact_view(99999999, payload))
     longest = dict(payload)
     for key in ("text", "target_text", "message"):
         if key in longest:
@@ -68,13 +68,13 @@ def test_interview_review_items_fit(bot):
                "question": "q" * 200, "index": 15, "total": 15, "choice": "public", "review": True}
     assert len(twin_write.review_text(payload)) <= 2000
     assert len(twin_write.review_text(payload, final="✅ Saved as fact #123456 (public).")) <= 2000
-    _check_view(bot._review_view(99999999, payload))
+    _check_view(bot.console_interview.review_view(99999999, payload))
 
 
 def test_review_card_and_topic_picker_fit(bot):
     import review_board
     _check_view(review_board.unknown_view({"id": 99999999, "suggestion": "internship"}))
-    _check_view(bot._topic_picker_view(99999999, "w" * 60))
+    _check_view(bot.console_review.topic_picker_view(99999999, "w" * 60))
 
 
 @pytest.mark.parametrize("command", [c for c in command_menu.COMMANDS if c.fields], ids=lambda c: c.key)

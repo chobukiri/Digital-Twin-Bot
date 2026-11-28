@@ -30,14 +30,14 @@ def test_buttons_refuse_other_people(bot, db):
     inter = FakeInteraction(OTHER_ID, bot.console, "tw:ctl:sleep:0")
     run(bot.on_interaction(inter))
     assert inter.replies == ["Only the owner can use these controls."]
-    assert bot._mode == "on"
+    assert bot.state.mode == "on"
 
 
 def test_buttons_refuse_the_owner_in_another_channel(bot):
     inter = FakeInteraction(OWNER_ID, FakeChannel(444_444), "tw:ctl:sleep:0")
     run(bot.on_interaction(inter))
     assert inter.replies == ["Only the owner can use these controls."]
-    assert bot._mode == "on"
+    assert bot.state.mode == "on"
 
 
 def test_foreign_buttons_are_left_alone(bot):

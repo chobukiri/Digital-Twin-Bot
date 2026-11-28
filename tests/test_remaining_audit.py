@@ -19,16 +19,16 @@ def test_p10_only_warns_when_someone_else_is_in_the_server(bot, members, warned)
     for channel in (bot.console, bot.review):
         channel.guild = guild
         channel.permissions_for = lambda role: SimpleNamespace(view_channel=True)
-    assert bool(bot._visible_to_everyone()) is warned
+    assert bool(bot.console_power.visible_to_everyone()) is warned
 
 
 # --- B8: database outages are announced once, and so is the recovery ---------------------------
 def test_b8_one_notice_after_three_failures_and_one_on_recovery(bot):
     async def go():
         for _ in range(5):
-            await bot._db_health(False, "status updates fail")
-        await bot._db_health(True)
-        await bot._db_health(True)
+            await bot.console_power.db_health(False, "status updates fail")
+        await bot.console_power.db_health(True)
+        await bot.console_power.db_health(True)
     run(go())
     texts = bot.console.texts
     assert sum("can't reach the database" in t for t in texts) == 1
@@ -37,9 +37,9 @@ def test_b8_one_notice_after_three_failures_and_one_on_recovery(bot):
 
 def test_b8_a_short_blip_is_not_announced(bot):
     async def go():
-        await bot._db_health(False)
-        await bot._db_health(False)
-        await bot._db_health(True)
+        await bot.console_power.db_health(False)
+        await bot.console_power.db_health(False)
+        await bot.console_power.db_health(True)
     run(go())
     assert bot.console.texts == []
 
@@ -53,16 +53,16 @@ def test_b8_heartbeat_reports_whether_it_was_written(db):
 
 def test_b8_the_status_loop_announces_an_outage(bot, db, monkeypatch):
     import asyncio
-    monkeypatch.setattr(bot, "_STATUS_EVERY_SEC", 0.01)
+    monkeypatch.setattr(bot.state, "STATUS_EVERY_SEC", 0.01)
     db.fail = lambda role, table, op: table == "bot_status"
 
     async def until_notice():
-        task = asyncio.create_task(bot._status_loop())
+        task = asyncio.create_task(bot.console_power.status_loop())
         for _ in range(300):
             await asyncio.sleep(0.01)
             if any("can't reach the database" in t for t in bot.console.texts):
                 break
-        bot._stopping = True
+        bot.state.stopping = True
         await asyncio.wait_for(task, 2)
     run(until_notice())
     assert any("can't reach the database" in t for t in bot.console.texts)
@@ -96,29 +96,29 @@ def test_b14_an_idle_interview_goes_to_the_review_by_itself(bot, db, llm, monkey
     import interview
     _interview_with_one_answer(bot, llm)
     monkeypatch.setattr(interview, "IDLE_SEC", -1)  # 30 minutes have passed
-    run(bot._finish_idle_interview())
-    assert bot._interview is None
+    run(bot.console_interview.finish_idle_interview())
+    assert bot.state.interview is None
     assert any("no reply for 30 minutes" in t for t in bot.console.texts)
     assert len(with_button(bot, "tw:ivr:own:")) == 1 and len(db.rows("proposals")) == 1  # stored
 
 
 def test_b14_restart_saves_the_interview_first(bot, db, llm, monkeypatch):
     exits = []
-    monkeypatch.setattr(bot, "_schedule_exit", lambda restart, delay=1.5: exits.append(restart))
+    monkeypatch.setattr(bot.console_power, "schedule_exit", lambda restart, delay=1.5: exits.append(restart))
     _interview_with_one_answer(bot, llm)
     say(bot, "bot panel")
     panel = bot.console.sent[-1]
     press(bot, "tw:ctl:restart:0", panel)
-    assert exits == [True] and bot._interview is None
+    assert exits == [True] and bot.state.interview is None
     assert any("because the bot is stopping" in t for t in bot.console.texts)
     assert len(db.rows("proposals")) == 1  # the review is in the database, so it survives
 
 
 def test_b14_an_interview_with_no_answers_is_simply_dropped(bot, db, llm, monkeypatch):
-    monkeypatch.setattr(bot, "_schedule_exit", lambda restart, delay=1.5: None)
+    monkeypatch.setattr(bot.console_power, "schedule_exit", lambda restart, delay=1.5: None)
     llm.on(INTERVIEW_QUESTION, {"question": QUESTIONS[0]})
     say(bot, "!interview personal")
-    run(bot._save_interview_before_exit())
+    run(bot.console_interview.save_interview_before_exit())
     assert db.rows("proposals") == []
 
 
@@ -127,9 +127,9 @@ def test_b10_wait_until_running_sees_a_held_port(bot, monkeypatch):
     holder = socket.socket()
     holder.bind(("127.0.0.1", 0))
     holder.listen(1)
-    monkeypatch.setattr(bot, "_INSTANCE_LOCK_PORT", holder.getsockname()[1])
+    monkeypatch.setattr(bot.launcher, "INSTANCE_LOCK_PORT", holder.getsockname()[1])
     try:
-        assert bot._wait_until_running(timeout=2) is True
+        assert bot.launcher.wait_until_running(timeout=2) is True
     finally:
         holder.close()
 
@@ -139,16 +139,16 @@ def test_b10_wait_until_running_gives_up(bot, monkeypatch):
     free.bind(("127.0.0.1", 0))
     port = free.getsockname()[1]
     free.close()  # nothing listens here now
-    monkeypatch.setattr(bot, "_INSTANCE_LOCK_PORT", port)
-    assert bot._wait_until_running(timeout=0.6) is False
+    monkeypatch.setattr(bot.launcher, "INSTANCE_LOCK_PORT", port)
+    assert bot.launcher.wait_until_running(timeout=0.6) is False
 
 
 def test_b10_the_startup_error_is_shown(bot, monkeypatch, tmp_path):
     err = tmp_path / "bot.err"
     err.write_text("Traceback (most recent call last):\nModuleNotFoundError: No module named 'discord'\n",
                    encoding="utf-8")
-    monkeypatch.setattr(bot, "ERR_PATH", err)
-    assert "No module named 'discord'" in bot._startup_error()
+    monkeypatch.setattr(bot.launcher, "ERR_PATH", err)
+    assert "No module named 'discord'" in bot.launcher.startup_error()
 
 
 # --- P3: the public site never holds the service key --------------------------------------------
@@ -211,7 +211,7 @@ def test_b11_alias_command_still_posts_its_card(bot, db):
 def test_review_card_still_posts_after_b11(bot, db, llm):
     import review_board
     db.seed("unknown_terms", {"term": "flibbertigibbet", "example_question": "what is a flibbertigibbet?"})
-    assert run(review_board.sync(bot.client, bot.REVIEW_CHANNEL_ID)) == 1
+    assert run(review_board.sync(bot.state.client, bot.state.REVIEW_CHANNEL_ID)) == 1
     assert "flibbertigibbet" in bot.review.texts[-1]
 
 
