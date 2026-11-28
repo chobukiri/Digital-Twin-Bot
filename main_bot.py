@@ -135,6 +135,7 @@ def _find_value(node, key: str = "term") -> str | None:
 # ---------------------------------------------------------------------------
 _asleep = False
 _restart_requested = False
+_announced = False
 _exit_task: asyncio.Task | None = None
 
 
@@ -781,7 +782,15 @@ async def on_ready():
     print("✅ Digital Twin Bridge is ONLINE!")
     print(f"Logged in successfully as {client.user}")
 
-    global _review_task
+    global _review_task, _announced
+    if not _announced:  # once per start, not on every reconnect
+        _announced = True
+        channel = client.get_channel(CONSOLE_CHANNEL_ID)
+        if channel is not None:
+            try:
+                await channel.send(bot_control.MSG_WOKE)  # "☀️ Bot is awake." (no panel buttons)
+            except discord.HTTPException:
+                logger.warning("Could not post the awake message")
     if _review_task is None or _review_task.done():  # on_ready can fire again after reconnects
         _review_task = asyncio.create_task(_review_loop())
 
