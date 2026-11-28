@@ -41,7 +41,26 @@ A private Discord text channel where the owner chats with a bot that stores the 
 3. **Split long replies.** Discord limits messages to 2,000 characters; longer answers are split across messages.
 4. **Lower temperature for factual answers.** Currently 0.75. Target about 0.2–0.3 so answers stick to the facts.
 5. **Fixed topic list and one fact per row**, so facts are easy to review and to make public or private individually.
-6. **Retire `!teach` and `twin_memory.json`.** Confirmed by the owner. They overlap with the new facts system. Useful entries in `twin_memory.json` are imported as facts first (Milestone 1, step 2), then the file and the `!teach` command are deleted. The existing `!log`, `!journal`, `!vault` and `!github` commands are kept, restricted to the owner, because they feed the public site's tabs.
+6. **Retire `!teach` and `twin_memory.json`.** Confirmed by the owner. They overlap with the new facts system. Useful entries in `twin_memory.json` are imported as facts during step 2, but the file and the `!teach` command are deleted only after everything is built (see "Cleanup after everything is built"). The existing `!log`, `!journal`, `!vault` and `!github` commands are kept, restricted to the owner, because they feed the public site's tabs.
+
+## Which model to use for each step
+
+Switch with `/model` before starting each step. The assistant should state the recommended model at the start of every milestone and step.
+
+| Step | Model | Why |
+|---|---|---|
+| 1. Secure the basics | Sonnet 5.5 | Routine config and access-check work |
+| 2. Facts table and bulk seed | Sonnet 5.5 | Schema plus an import script |
+| 3. Model wrapper | **Opus 5.5** | Design-heavy; every later step depends on it |
+| 4. Channel chat | Sonnet 5.5 | Straightforward once the wrapper exists |
+| 5. Write path with buttons | **Opus 5.5** | Confirm flow and state handling are easy to get subtly wrong |
+| 6. Interview mode | Sonnet 5.5 | Conversation loop on top of step 5 |
+| 7. Tests | Haiku 5.5 for the question list, Sonnet 5.5 for the leak test | Cheap model for writing questions, stronger for the safety check |
+| Milestone 2 (steps 8–11) | Sonnet 5.5, Opus 5.5 for step 9 and 10 reviews | Untrusted input and permission flows deserve a careful pass |
+
+## Cleanup after everything is built
+
+`!teach`, `twin_memory.py` and `twin_memory.json` are deleted only after all of Milestone 1 and 2 are built and working, not before.
 
 ## Working notes
 

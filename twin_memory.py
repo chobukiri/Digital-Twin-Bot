@@ -5,7 +5,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
-from database import supabase
+from database import supabase, supabase_admin
 
 logger = logging.getLogger(__name__)
 
@@ -134,10 +134,11 @@ def load_memory() -> dict[str, list[Any]]:
 
 
 def _sync_to_supabase(phase: str, concept: str, learning: str) -> None:
-    if supabase is None:
+    # Writes need the admin client; on the public site (no service key) RLS blocks them.
+    if supabase_admin is None:
         return
     try:
-        supabase.table("engineering_journal").insert({
+        supabase_admin.table("engineering_journal").insert({
             "development_phase": phase,
             "core_concept": concept[:120],
             "key_learnings": learning[:500],

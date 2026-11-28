@@ -4,7 +4,7 @@ import re
 import discord
 import requests
 
-from database import get_setting, supabase
+from database import get_setting, supabase_admin as supabase
 import twin_memory
 
 logger = logging.getLogger(__name__)
@@ -12,6 +12,25 @@ logger = logging.getLogger(__name__)
 DISCORD_BOT_TOKEN = get_setting("DISCORD_BOT_TOKEN")
 GITHUB_TOKEN = get_setting("GITHUB_TOKEN")
 GITHUB_USERNAME = get_setting("GITHUB_USERNAME") or "chobukiri"
+
+
+def _parse_id(name: str) -> int | None:
+    raw = get_setting(name)
+    if raw and raw.isdigit():
+        return int(raw)
+    return None
+
+
+# Only this Discord user, speaking in this one channel, can use the bot.
+OWNER_DISCORD_ID = _parse_id("OWNER_DISCORD_ID")
+CONSOLE_CHANNEL_ID = _parse_id("TWIN_CONSOLE_CHANNEL_ID")
+
+
+def _is_authorized(message: discord.Message) -> bool:
+    """Fail closed: unset IDs mean nobody is authorized."""
+    if OWNER_DISCORD_ID is None or CONSOLE_CHANNEL_ID is None:
+        return False
+    return message.author.id == OWNER_DISCORD_ID and message.channel.id == CONSOLE_CHANNEL_ID
 
 VALID_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
@@ -44,7 +63,11 @@ async def on_ready():
 
 @client.event
 async def on_message(message):
-    if message.author == client.user:
+    if message.author.bot:
+        return
+
+    if not _is_authorized(message):
+        # Silently ignore everyone except the owner in the console channel.
         return
 
     content = message.content.strip()
@@ -182,5 +205,10 @@ async def on_message(message):
 
 if __name__ == "__main__":
     if not DISCORD_BOT_TOKEN:
-        raise RuntimeError("DISCORD_BOT_TOKEN is not set in .env or config.py.")
+        raise RuntimeError("DISCORD_BOT_TOKEN is not set in .env.")
+    if OWNER_DISCORD_ID is None or CONSOLE_CHANNEL_ID is None:
+        raise RuntimeError(
+            "OWNER_DISCORD_ID and TWIN_CONSOLE_CHANNEL_ID must be set in .env "
+            "(numeric Discord IDs). The bot refuses to start without them."
+        )
     client.run(DISCORD_BOT_TOKEN)
