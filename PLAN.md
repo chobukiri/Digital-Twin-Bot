@@ -198,17 +198,35 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Categories (Genre › Sub-genre › Item) | Done, backfilled. Facts #30 Dessert and #31 Pizza topping filed | b477ae3 |
 | 4 Channel chat (free chat, follow-ups, multi-question) | Done | 32f6db4, 18dfbef |
 | 5 Add / update / delete by chat | Built and tested against a fake database and a dry run with real Gemini. Real Discord clicks not yet confirmed | 9daa25b |
-| Bot panel and power (sleep / turn off / quit / restart / close, background running, notifications, /bot) | Built, tested with fakes. Owner setup for /bot and real Discord clicks still open | 9daa25b … (this commit) |
-| 6 Interview mode | Built (review-and-confirm design) and tested against fakes. Not yet tried in Discord | 8ebf71e, redesigned in the next commit |
+| Bot panel and power (sleep / turn off / quit / restart / close, background running, notifications, /bot) | Done. Twin Power app and edge function set up; `/bot start` confirmed working in Discord | 9daa25b, e7a72d7, 4a75c2c, 777f864, 20f3a40 |
+| 6 Interview mode | Built (review-and-confirm design) and tested against fakes. Not yet tried in Discord | 8ebf71e, f5ad3a2 |
+| Improvement audit (before step 7) | **Next.** Opus reviews the whole bot and returns a prioritized list; items are then done one per session (see "Next steps") | — |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open (not confirmed in chat):**
-- Power setup: run `sql/07_bot_status.sql` and the Twin Power steps in "Bot panel and power" (for `/bot start` / `/bot status`).
+- Try `!interview projects` in Discord: answer a few questions, press Done, choose Owner only / Public for each answer, Confirm. (The first try failed only because an old copy of the bot was running.)
+- Try the panel's Restart and Quit completely, and a PC sleep, to confirm the notices arrive on the phone.
 - `TWIN_REVIEW_CHANNEL_ID` in `.env` (cards post to `#twin-console` until set). Create `#twin-review` and restart the bot.
-- Rotate the keys printed earlier in the chat (Discord, GitHub, Supabase publishable key) and delete `config.py` if it still exists.
+- Rotate the keys printed earlier in the chat (Discord, GitHub, Supabase publishable key) and delete `config.py` if it still exists. The Twin Power token (`POWER_BOT_TOKEN`) is only needed again to re-register `/bot`.
 - Test the review-card buttons, the topic menu, and "Write my own" in Discord. The fake-channel tests passed; real clicks are not yet confirmed.
 - Test the step 5 cards in Discord: state a fact, press Save (owner only) / Save (public) / Edit text / the topic menu / Cancel; try an update, a delete, `!hide`, `!share`, `!facts`, `!pending`.
+
+## Next steps (recommended order, as of 2026-11-29)
+
+1. **Improvement audit (Opus, fresh session).** Review only, no code changes: privacy leaks, writes without a button press, races between buttons / chat / background loops, state lost on restart, Discord limits, splitting the very large `main_bot.py`, dead code. Output a prioritized list with sizes and the model each item needs.
+2. **Do the chosen audit items**, one per session (Sonnet for most, Haiku for small mechanical edits), each with a test run and its own commit.
+3. **Make the tests permanent.** So far every test was a throwaway script outside the repo (a fake Supabase, a fake Discord channel and a scripted model). Add a `tests/` folder with those fakes and the main flows (answers, step 5 cards, interview review, panel and power), so they can be re-run after every change. This is also the base for step 7.
+4. **Step 7: tests** (the 15–20 question list, and the leak test that proves no owner-only fact can reach a public prompt). Haiku for the question list, Sonnet for the leak test.
+5. **Milestone 2: public side** (steps 8–11). Before going live, read the "Known limits" below again.
+
+## Known limits (accepted for now)
+
+- **Crashes can't be announced.** Nothing is left running to do it. The next start posts "stopped without warning", and `/bot status` shows the last-seen time meanwhile.
+- **An interview in progress is held in memory.** A restart during the questions loses those answers. Once the review is posted it is stored and survives restarts.
+- **Sleep detection depends on Windows.** The sleep notice relies on Windows sending its suspend message. Some laptops with "Modern Standby" may not, and then the clock-jump check reports it after waking instead.
+- **The bot runs on the PC.** With the PC off, only `/bot status` and `/bot start` (Supabase) answer. Always-on hosting is listed under "Later".
+- **`/bot` belongs to a second app ("Twin Power")** because the main bot can't use an Interactions Endpoint URL without moving all its buttons off the gateway.
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
