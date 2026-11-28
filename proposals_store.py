@@ -11,7 +11,7 @@ from typing import Any
 
 from database import supabase_admin
 
-KINDS = ("alias", "fact")
+KINDS = ("alias", "fact", "answer")
 
 
 def _client():
