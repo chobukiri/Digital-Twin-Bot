@@ -26,6 +26,7 @@ Payload of a 'fact' proposal:
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -59,19 +60,39 @@ hide share record store replace rename
 """.split())
 
 
+_SENTENCE_RE = re.compile(r"[^.!?\n]+[.!?]*")
+
+
+def _is_small_talk(tokens: list[str]) -> bool:
+    return all(t in vocab.SMALL_TALK or t in vocab.STOPWORDS for t in tokens)
+
+
+def _is_question_sentence(sentence: str, tokens: list[str]) -> bool:
+    rest = tokens
+    while rest and rest[0] in vocab.SMALL_TALK:  # "hi, what is ..."
+        rest = rest[1:]
+    return sentence.rstrip().endswith("?") or bool(rest and rest[0] in _QUESTION_STARTS)
+
+
 def looks_like_question(text: str) -> bool:
-    """True when the message is clearly a question or small talk, so no write can be meant."""
+    """True when the message is clearly a question or small talk, so no write can be meant.
+
+    Every sentence must be a question or small talk. "I did a hackathon in May 2026. What are my
+    skills?" has a statement in it, so it goes to the classifier, which gives the fact a card and
+    answers the question (it used to count as a question only, and the fact was lost).
+    """
     tokens = vocab.tokenize(text)
     if not tokens:
         return True
     if any(t in _WRITE_WORDS for t in tokens):
         return False
-    if all(t in vocab.SMALL_TALK or t in vocab.STOPWORDS for t in tokens):
+    if _is_small_talk(tokens):
         return True  # "hi", "thanks", "ok cool"
-    rest = tokens
-    while rest and rest[0] in vocab.SMALL_TALK:  # "hi, what is ..."
-        rest = rest[1:]
-    return text.rstrip().endswith("?") or bool(rest and rest[0] in _QUESTION_STARTS)
+    for sentence in _SENTENCE_RE.findall(text):
+        words = vocab.tokenize(sentence)
+        if words and not _is_small_talk(words) and not _is_question_sentence(sentence, words):
+            return False
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -607,11 +628,24 @@ def _do_update(p: dict[str, Any], visibility: str) -> Outcome:
                               "Nothing was saved. Send the change again if you still want it.", final=True)
     new = facts_store.add_fact(p["text"], p["topic"], visibility=visibility, source="owner",
                                supersedes_id=old["id"])
-    if not facts_store.set_status(old["id"], "superseded", expected="active"):
+    try:
+        replaced = facts_store.set_status(old["id"], "superseded", expected="active")
+    except Exception:
+        _withdraw(new["id"])  # audit B16: the card reopens, so a retry must not make a duplicate
+        raise
+    if not replaced:
         facts_store.set_status(new["id"], "rejected", expected="active")  # undo: the old one changed meanwhile
         return Outcome(False, f"Fact #{old['id']} changed while saving. Nothing was saved.", final=True)
     category = _file_category(new["id"], new["text"], old.get("category_id"))
     return Outcome(True, _saved_message(new, "Updated: saved", category, old["id"]), final=True, fact_id=new["id"])
+
+
+def _withdraw(fact_id: int) -> None:
+    """Best effort: take back a row inserted by a change that then failed."""
+    try:
+        facts_store.set_status(fact_id, "rejected", expected="active")
+    except Exception:
+        logger.exception("Could not withdraw fact %s after a failed update", fact_id)
 
 
 def _do_delete(p: dict[str, Any]) -> Outcome:

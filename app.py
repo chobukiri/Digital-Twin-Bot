@@ -321,10 +321,13 @@ with st.popover("🤖"):
     st.markdown("### Digital Twin")
     has_key = bool(ai_service.get_gemini_api_key())
     active_model = st.session_state.gemini_model_cache.get("model")
-    status_text = (
-        f"🟢 Gemini Live ({active_model})" if active_model
-        else ("🟢 Gemini Ready" if has_key else "🟡 Offline Synthesis (no .env key)")
-    )
+    if ai_service.site_owner_mode():  # model names and .env hints are for the owner only (audit P7)
+        status_text = (
+            f"🟢 Gemini Live ({active_model})" if active_model
+            else ("🟢 Gemini Ready" if has_key else "🟡 Offline Synthesis (no .env key)")
+        )
+    else:
+        status_text = "🟢 Online" if has_key else "🟡 Offline mode"
     st.caption(status_text)
 
     chat_box = st.container(height=320, border=False)
@@ -346,7 +349,7 @@ with st.popover("🤖"):
 
     st.pills(
         "Quick prompts",
-        ["4 GitHub repos", "AR iOS car app", "FPS-Mutation", "Feb 2027 internship"],
+        ["4 GitHub repos", "AR iOS car app", "FPS-Mutation", "Apr 2027 internship"],
         key="floating_quick_q",
         on_change=_queue_quick_prompt,
     )

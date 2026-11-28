@@ -29,6 +29,10 @@ def _classify(llm, *items):
     ("I also did a hackathon in May 2026", False),
     ("what should I add about my internship?", False),  # a change word always goes to the classifier
     ("remember that I like durian", False),
+    ("Thanks! What are my skills?", True),                       # small talk + question
+    ("What are my skills? And where am I based?", True),         # two questions
+    ("I did a hackathon in May 2026. What are my skills?", False),  # a statement + a question
+    ("what are my skills? I also learned Godot last month", False),
 ])
 def test_obvious_questions_skip_the_classifier(text, is_question):
     assert twin_write.looks_like_question(text) is is_question
@@ -129,9 +133,7 @@ def test_a_double_click_saves_once(bot, db, llm):
 def test_a_fact_and_a_question_in_one_message(bot, db, llm):
     _classify(llm, _item("add", "I also did a hackathon in May 2026."),
               _item("question", "what are my skills?", topic="skills"))
-    # Note: ending the message with "?" would skip the classifier (routing rule in PLAN.md step 5),
-    # so the fact in "I did a hackathon. what are my skills?" gets no card. Reported to the owner.
-    say(bot, "I did a hackathon in May 2026 and also list my skills")
+    say(bot, "I did a hackathon in May 2026. What are my skills?")
     texts = bot.console.texts
     assert any("Save this fact?" in t for t in texts)
     assert any("I don't have any information about skills" in t for t in texts)

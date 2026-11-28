@@ -195,7 +195,8 @@ def _history_messages(history: list[dict[str, str]] | None) -> list[dict[str, st
 # which words the owner has taught (audit P6).
 PUBLIC_NO_INFO = (
     "I don't have information about that yet. You're welcome to ask about Gui's projects, "
-    "skills, education or availability."
+    "skills, education or availability, or see Gui's work at "
+    f"https://github.com/{get_setting('GITHUB_USERNAME') or 'chobukiri'}."
 )
 
 

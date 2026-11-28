@@ -136,6 +136,51 @@ def _find_value(node, key: str = "term") -> str | None:
     return None
 
 
+def _with_category_line(content: str, path: str | None) -> str:
+    """The message with ONE 'Category changed' line (audit B13: it used to grow with every change)."""
+    kept = [line for line in (content or "").splitlines() if not line.startswith("📂 Category changed:")]
+    tail = f"\n📂 Category changed: **{path}**"
+    return "\n".join(kept)[: 2000 - len(tail)] + tail
+
+
+def _visible_to_everyone() -> list[str]:
+    """Console / review channels that @everyone can view (audit P10). Unknown = not reported."""
+    exposed = []
+    for channel_id in sorted(_ALLOWED_CHANNELS):
+        channel = client.get_channel(channel_id)
+        guild = getattr(channel, "guild", None)
+        if channel is None or guild is None:
+            continue
+        try:
+            if channel.permissions_for(guild.default_role).view_channel:
+                exposed.append(f"<#{channel_id}>")
+        except Exception:
+            logger.warning("Could not check who can see channel %s", channel_id)
+    return exposed
+
+
+def _status_report() -> str:
+    """!status: a real check of each part, not just 'a client object exists'."""
+    import llm
+    lines = [f"🤖 **Status** · bot is {_mode}, running since <t:{int(_started_at)}:R>"]
+    try:
+        facts = facts_store.list_facts(status="active")
+        public = sum(1 for f in facts if f["visibility"] == "public")
+        lines.append(f"🗄️ Database: ✅ {len(facts)} active facts ({public} public, {len(facts) - public} owner only)")
+    except Exception as exc:
+        lines.append(f"🗄️ Database: ❌ {type(exc).__name__}")
+    try:
+        lines.append(f"⏳ Waiting for a decision: {len(proposals_store.list_pending())} card(s), "
+                     f"{len(vocab.list_pending_unknown(25))} word(s)")
+    except Exception as exc:
+        lines.append(f"⏳ Pending: ❌ {type(exc).__name__}")
+    lines.append(f"🧠 Language model: {'✅ key set' if llm.is_configured() else '❌ no GEMINI_API_KEY'}"
+                 f" ({llm.provider_name()})")
+    review = "this channel" if REVIEW_CHANNEL_ID == CONSOLE_CHANNEL_ID else f"<#{REVIEW_CHANNEL_ID}>"
+    lines.append(f"📝 Review cards go to {review}.")
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------------------
 # Power (bot_control.py): on / sleep / off, quit, restart, notifications, crash + PC sleep detection
 # ---------------------------------------------------------------------------
@@ -1326,8 +1371,7 @@ async def on_interaction(interaction: discord.Interaction):
                 ok, msg, _path = await asyncio.to_thread(categories_store.assign_by_text, fact_id, typed)
                 await interaction.followup.send(msg, ephemeral=True)
                 if ok and interaction.message is not None:
-                    await interaction.message.edit(
-                        content=f"{interaction.message.content}\n📂 Category changed: **{_path}**")
+                    await interaction.message.edit(content=_with_category_line(interaction.message.content, _path))
         except Exception as exc:
             logger.exception("Category change %s failed", custom_id)
             text = f"❌ Something went wrong: {type(exc).__name__}"
@@ -1433,6 +1477,11 @@ async def on_ready():
         if previous is not None:
             await _notify(bot_control.msg_unexpected(previous.get("last_seen")))
         await _notify(bot_control.MSG_ON)
+        exposed = _visible_to_everyone()
+        if exposed:
+            await _notify(f"⚠️ **Privacy check:** {', '.join(exposed)} can be seen by everyone in the server, "
+                          "so owner-only facts shown there are not private. In Discord: channel settings → "
+                          "Permissions → @everyone → turn off **View Channel**.")
         try:
             await asyncio.to_thread(status_store.heartbeat, _mode)
         except Exception:
@@ -1492,8 +1541,7 @@ async def on_message(message):
 
     # 1. Status Command
     if cmd == "!status":
-        db_state = "Supabase Connected" if supabase is not None else "Supabase Disconnected"
-        await message.channel.send(f"🟢 System Online. {db_state}.")
+        await message.channel.send(await asyncio.to_thread(_status_report))
 
     # 2. Log Command
     elif cmd == "!log":
@@ -1698,7 +1746,16 @@ if __name__ == "__main__":
             "(numeric Discord IDs). The bot refuses to start without them."
         )
     logger.info("Starting the bot (pid %s)", os.getpid())
-    client.run(DISCORD_BOT_TOKEN, log_handler=None)  # returns after client.close() or Ctrl+C
+    try:
+        client.run(DISCORD_BOT_TOKEN, log_handler=None)  # returns after client.close() or Ctrl+C
+    except (discord.LoginFailure, discord.ConnectionClosed) as exc:
+        if isinstance(exc, discord.ConnectionClosed) and exc.code != 4004:
+            raise  # any other disconnect: a real crash, reported on the next start
+        # Audit B9: a rejected token is not a crash. Say so plainly and record a clean stop.
+        logger.error("Discord rejected DISCORD_BOT_TOKEN. Put the current token in .env, then start again.")
+        status_store.clear_marker()
+        status_store.mark_quit("Discord rejected the bot token")
+        sys.exit(1)
     status_store.clear_marker()  # a clean exit: the next start must not report a crash
     if not _stopping and not _restart_requested:
         status_store.mark_quit("stopped on the PC")  # e.g. Ctrl+C in --foreground mode

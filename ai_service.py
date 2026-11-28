@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 PORTFOLIO_CONTEXT = """
 Owner: Gui Shi Jun (Malaysia)
 Role: Final-semester student focusing on Interactive Game Development, AR/VR Engineering, and iOS / Full-Stack development.
-Internship Availability: Seeking a 12-week to 6-month internship starting February 2027.
+Internship Availability: Seeking an internship of 12 weeks or longer, starting April 2027.
 GitHub Profile: https://github.com/chobukiri
 
 Core Projects:
@@ -318,6 +318,8 @@ def _synthesized_reply(
     err_detail: str = "",
 ) -> str:
     """Fallback reply when Gemini API is unavailable."""
+    if not site_owner_mode():
+        err_detail = ""  # visitors never see API errors, model names or .env hints (audit P7)
     q = question.strip()
     ql = q.lower()
     words = ql.strip("!?., ").split()
@@ -344,9 +346,9 @@ def _synthesized_reply(
         highlights.append(
             "**Expenses-Tracker-** is a Flutter/Dart app backed by local SQLite (`sqflite`) and OpenStreetMap (`flutter_map`)."
         )
-    if any(w in ql for w in ["intern", "feb", "2027", "hire"]):
+    if any(w in ql for w in ["intern", "apr", "2027", "hire", "available", "availability"]):
         highlights.append(
-            "He is available for a **February 2027 internship** (12 weeks to 6 months)."
+            "Gui is available for an internship of **12 weeks or longer, starting April 2027**."
         )
     if any(w in ql for w in ["github", "repo", "repository", "portfolio", "project", "projects", "summary"]):
         if github_context:

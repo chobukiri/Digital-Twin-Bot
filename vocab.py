@@ -189,6 +189,7 @@ def load_aliases(audience: str = "owner") -> dict[str, str]:
             mapping = {normalize_term(r["alias"]): normalize_term(r["canonical"]) for r in rows}
         except Exception as exc:
             logger.warning("Could not load term_aliases (did you run sql/03?): %s", exc)
+            mapping = cached[1] if cached else {}  # audit B7: keep the last good copy
     _alias_cache[audience] = (time.monotonic(), mapping)
     return mapping
 
@@ -209,6 +210,7 @@ def load_custom_keywords(audience: str = "owner") -> dict[str, str]:
             mapping = {normalize_term(r["keyword"]): r["topic"] for r in rows}
         except Exception as exc:
             logger.warning("Could not load custom_keywords (did you run sql/04?): %s", exc)
+            mapping = cached[1] if cached else {}  # audit B7: keep the last good copy
     _custom_cache[audience] = (time.monotonic(), mapping)
     return mapping
 
@@ -246,6 +248,7 @@ def load_category_keywords(audience: str = "owner") -> dict[str, set[str]]:
                     cat_id = by_id[cat_id]["parent_id"]
     except Exception as exc:  # no admin key / tables missing: just no category words
         logger.warning("Could not load category words: %s", type(exc).__name__)
+        result = cached[1] if cached else {}  # audit B7: keep the last good copy
     _category_cache[audience] = (time.monotonic(), result)
     return result
 
@@ -269,6 +272,7 @@ def load_fact_words(audience: str = "owner") -> dict[str, set[str]]:
                         result.setdefault(form, set()).add(fact["topic"])
     except Exception as exc:
         logger.warning("Could not load fact words: %s", type(exc).__name__)
+        result = cached[1] if cached else {}  # audit B7: keep the last good copy
     _fact_word_cache[audience] = (time.monotonic(), result)
     return result
 

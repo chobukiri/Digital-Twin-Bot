@@ -1,0 +1,119 @@
+"""Fixes made after the live checks: P7 (site), P10, B7, B9-style status, B13, B16, and the
+public 'no information' reply pointing to GitHub."""
+from types import SimpleNamespace
+
+import pytest
+
+import twin_core
+import twin_write
+from fakes.llm_fake import ANSWER
+from helpers import add_fact, press, run, say
+
+
+# --- the public "no information" reply ----------------------------------------------------------
+def test_public_no_info_points_to_github_and_stays_identical(db, llm):
+    replies = {twin_core.answer_question(q, audience="public", record_unknown=False).text
+               for q in ("flibbertigibbet?", "what are your skills?")}
+    assert len(replies) == 1  # still one reply for every case (P6)
+    assert "https://github.com/test-user" in replies.pop()
+
+
+# --- P7: the site shows visitors no internals ----------------------------------------------------
+def test_p7_site_fallback_hides_api_errors_from_visitors(settings):
+    import ai_service
+    reply = ai_service._synthesized_reply("hi", "", "", "HTTP 403 for gemini-x")
+    assert "403" not in reply and "Gemini API notice" not in reply
+    settings["SITE_OWNER_MODE"] = "1"
+    assert "HTTP 403" in ai_service._synthesized_reply("hi", "", "", "HTTP 403 for gemini-x")
+
+
+def test_site_says_april_2027(monkeypatch, tmp_path):
+    import twin_memory
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    assert not at.exception
+    page = " ".join(str(getattr(e, "value", "")) for e in at.markdown) + " ".join(
+        str(c.value) for c in at.caption)
+    assert "Feb 2027" not in page and "February 2027" not in page
+    assert any(c.value == "🟢 Online" for c in at.caption)  # no model name for visitors
+
+
+# --- B7: a database blip keeps the learned words -----------------------------------------------
+def test_b7_a_failed_reload_keeps_the_last_good_aliases(db, monkeypatch):
+    import vocab
+    db.seed("term_aliases", {"alias": "placement", "canonical": "internship"})
+    assert vocab.load_aliases("owner") == {"placement": "internship"}
+    monkeypatch.setattr(vocab, "_CACHE_TTL_SEC", -1)  # force a reload
+    db.fail = lambda role, table, op: table == "term_aliases"
+    assert vocab.load_aliases("owner") == {"placement": "internship"}
+
+
+# --- B13: one category line, however often it changes ------------------------------------------
+def test_b13_category_changes_replace_their_line(bot, db):
+    fact = add_fact(db, "I like durian.", visibility="owner_only")
+    card = run(bot.console.send("✅ Saved fact #1"))
+    for i in range(60):
+        press(bot, f"tw:catm:change:{fact['id']}", card, fields={"path": f"Food & Drink > Fruit {i}"})
+    assert card.content.count("📂 Category changed:") == 1 and "Fruit 59" in card.content
+
+
+def test_b13_long_cards_stay_under_the_limit(bot):
+    assert len(bot._with_category_line("x" * 2500, "A > B > C")) <= 2000
+
+
+# --- B16: a failed update leaves no duplicate --------------------------------------------------
+def test_b16_failed_update_withdraws_the_new_row(db, monkeypatch):
+    import facts_store
+    old = add_fact(db, "I won the Kuala Lumpur game jam in May 2026.", topic="experience")
+    pid = twin_write.create_proposal({"action": "update", "text": "I won it in June 2026.",
+                                      "topic": "experience", **twin_write._snapshot(old)})["id"]
+    real = facts_store.set_status
+
+    def flaky(fact_id, new_status, expected="active"):
+        if new_status == "superseded":
+            raise ConnectionError("network dropped")
+        return real(fact_id, new_status, expected)
+    monkeypatch.setattr(facts_store, "set_status", flaky)
+    out = twin_write.apply(pid, "owner_only")
+    assert not out.ok and "still open" in out.message
+    assert [f["status"] for f in db.rows("facts")] == ["active", "rejected"]  # old kept, new withdrawn
+    assert db.rows("proposals")[0]["status"] == "pending"  # the card can be retried
+
+
+# --- P10: warn when the console can be seen by everyone ----------------------------------------
+@pytest.mark.parametrize("visible, warned", [(True, True), (False, False)])
+def test_p10_channel_privacy_check(bot, visible, warned):
+    guild = SimpleNamespace(default_role="everyone")
+    for channel in (bot.console, bot.review):
+        channel.guild = guild
+        channel.permissions_for = lambda role, v=visible: SimpleNamespace(view_channel=v)
+    assert bool(bot._visible_to_everyone()) is warned
+
+
+# --- !status does a real check -------------------------------------------------------------------
+def test_status_reports_each_part(bot, db):
+    add_fact(db, "I like durian.", visibility="owner_only")
+    add_fact(db, "Gui is based in Malaysia.", visibility="public")
+    say(bot, "!status")
+    text = bot.console.texts[-1]
+    assert "2 active facts (1 public, 1 owner only)" in text and "key set" in text
+
+
+def test_status_shows_a_database_failure(bot, db):
+    db.fail = lambda role, table, op: True
+    say(bot, "!status")
+    assert "Database: ❌" in bot.console.texts[-1]
+
+
+# --- the "?" routing: a statement plus a question ---------------------------------------------
+def test_a_statement_with_a_question_gets_a_card_and_an_answer(bot, db, llm):
+    from fakes.llm_fake import CLASSIFY
+    llm.on(CLASSIFY, {"items": [
+        {"action": "add", "text": "I did a hackathon in May 2026.", "topic": "experience", "target_id": None},
+        {"action": "question", "text": "What are my skills?", "topic": "skills", "target_id": None}]})
+    llm.on(ANSWER, {"reply": "unused", "used_fact_ids": []})
+    say(bot, "I did a hackathon in May 2026. What are my skills?")
+    texts = bot.console.texts
+    assert any("Save this fact?" in t for t in texts)
+    assert any("skills" in t for t in texts)

@@ -1,10 +1,10 @@
 # Digital Twin Bot & Portfolio — Project Context
 
-> **Current work:** the private Discord console plan lives in [PLAN.md](PLAN.md). Read it before changing the bot. Status: Milestone 1 steps 1–6 are built, plus the bot panel / power controls (see the Status table in PLAN.md). Next: an improvement audit (prompt in `docs/AUDIT_PROMPT.md`), then step 7 (tests). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
+> **Current work:** the private Discord console plan lives in [PLAN.md](PLAN.md). Read it before changing the bot. Status: Milestone 1 steps 1–6 are built, plus the bot panel / power controls and the audit fixes (sessions 1–4 and a polish round; see the Status table in PLAN.md). Tests: `python -m pytest` (no network). Next: step 7 (question list, then the leak test). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
 
 ## Owner & Goal
 - **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)
-- **Primary Objective:** Build and refine an interactive **Digital Twin** portfolio hub and AI assistant for **February 2027 internship applications** (12 weeks to 6 months), while establishing a foundation for future interactive/mini-game sections.
+- **Primary Objective:** Build and refine an interactive **Digital Twin** portfolio hub and AI assistant for **internship applications for a start in April 2027** (12 weeks or longer; confirmed by the owner on 2026-11-29), while establishing a foundation for future interactive/mini-game sections.
 - **Active Environment:** Developing in **Claude Code** (moved from Google Antigravity), running Streamlit locally (`app.py`) with secrets stored in `.env` / `config.py` (ignored via `.gitignore`).
 
 ## Visual & UX Direction

@@ -398,7 +398,7 @@ def render_hero():
     st.html(
         f"""
         <div class="hero-wrap">
-            <div class="status-pill">🟢 Digital Twin Online · Open for Feb 2027 Internships</div>
+            <div class="status-pill">🟢 Digital Twin Online · Open for Apr 2027 Internships</div>
             <h1 class="main-header">Gui Shi Jun</h1>
             <p class="sub-header">Interactive Game Development · AR/VR Engineer · iOS &amp; Full-Stack</p>
             <p class="hero-desc">
@@ -417,7 +417,7 @@ def render_stat_row(repo_count: int, lang_count: int, phase: str):
     for col, num, label in [
         (c1, str(repo_count), "GitHub Repos"),
         (c2, str(lang_count), "Core Languages"),
-        (c3, "Feb 2027", "Available From"),
+        (c3, "Apr 2027", "Available From"),
         (c4, phase, "Dev Progress"),
     ]:
         with col:
