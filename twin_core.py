@@ -25,7 +25,7 @@ AUDIENCES = ("owner", "public")
 LABEL_PUBLIC = get_setting("LABEL_PUBLIC") or "Public info:"
 LABEL_PRIVATE = get_setting("LABEL_PRIVATE") or "From your private notes:"
 ANSWER_TEMPERATURE = 0.5
-MAX_FACTS_IN_PROMPT = 30
+MAX_FACTS_IN_PROMPT = 40  # the most related facts are chosen first (_rank)
 MESSAGE_LIMIT = 1900
 HISTORY_TURNS = 6  # most recent messages kept for follow-up questions
 
@@ -78,14 +78,32 @@ def _attach_paths(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
-def _facts_for(audience: str, topics: set[str]) -> list[dict[str, Any]]:
+def _rank(rows: list[dict[str, Any]], question: str, limit: int) -> list[dict[str, Any]]:
+    """The `limit` facts most related to the question (audit B6), shown in id order.
+
+    Score = meaningful words shared with the question (fact text plus category path). Ties go to
+    the newest fact, so a busy topic never hides what was added last.
+    """
+    if len(rows) <= limit:
+        return rows
+    asked = vocab.meaningful_words(question)
+
+    def score(row: dict[str, Any]) -> tuple[int, int]:
+        words = vocab.meaningful_words(f"{row.get('text', '')} {row.get('category_path') or ''}")
+        return len(asked & words), row.get("id", 0)
+
+    chosen = sorted(rows, key=score, reverse=True)[:limit]
+    return sorted(chosen, key=lambda r: r.get("id", 0))
+
+
+def _facts_for(audience: str, topics: set[str], question: str = "") -> list[dict[str, Any]]:
     if audience == "owner":
         rows = facts_store.list_facts(status="active")
     else:
         # Public view: publishable key + RLS. Never touches owner_only rows.
         rows = [dict(r, visibility="public") for r in facts_store.list_public_facts()]
-    selected = [r for r in rows if r.get("topic") in topics][:MAX_FACTS_IN_PROMPT]
-    return _attach_paths(selected)
+    in_topics = _attach_paths([r for r in rows if r.get("topic") in topics])
+    return _rank(in_topics, question, MAX_FACTS_IN_PROMPT)
 
 
 def _fact_line(f: dict[str, Any]) -> str:
@@ -96,12 +114,32 @@ def _fact_line(f: dict[str, Any]) -> str:
 
 
 def _parse_json_reply(text: str) -> dict[str, Any] | None:
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
-    try:
-        data = json.loads(cleaned)
-        return data if isinstance(data, dict) else None
-    except json.JSONDecodeError:
+    data = llm.parse_json(text)
+    return data if isinstance(data, dict) else None
+
+
+_REPLY_FIELD_RE = re.compile(r'"reply"\s*:\s*"((?:[^"\\]|\\.)*)')
+
+
+def _salvage_reply(text: str) -> str | None:
+    """The 'reply' text from JSON that could not be parsed (e.g. cut off by the token limit).
+    Plain prose (the model ignored JSON mode) is used as it is. Anything else gives None."""
+    stripped = (text or "").strip()
+    if stripped and not stripped.startswith(("{", "[", "`")):
+        return stripped
+    match = _REPLY_FIELD_RE.search(stripped)
+    if not match:
         return None
+    raw = match.group(1).rstrip("\\")
+    try:
+        salvaged = json.loads(f'"{raw}"')
+    except json.JSONDecodeError:
+        salvaged = raw.replace('\\"', '"').replace("\\n", "\n")
+    salvaged = salvaged.strip()
+    if not salvaged:
+        return None
+    closed = stripped[match.end():match.end() + 1] == '"'
+    return salvaged if closed else salvaged + "…"  # cut off mid-sentence: say so
 
 
 def _human_list(items: list[str]) -> str:
@@ -235,7 +273,7 @@ def answer_question(
     topics = sorted(analysis.topics)
 
     # 3. Understood, but no facts stored: say so, no model call.
-    facts = _facts_for(audience, analysis.topics)
+    facts = _facts_for(audience, analysis.topics, question)
     if not facts:
         return TwinReply(
             "no_info",
@@ -330,10 +368,16 @@ def answer_question(
             offer_more_question=more_question, offer_more_topic=more_topic,
         )
 
-    # Unparseable JSON: keep the text, label conservatively from every fact supplied.
-    logger.warning("Answer was not valid JSON; using raw text.")
+    # Unparseable JSON (audit B5): never post it raw. Use the reply text if it can be recovered,
+    # otherwise the stored facts as they are. Either way, label from every fact supplied.
+    salvaged = _salvage_reply(result.text)
+    logger.warning("Answer was not valid JSON; %s.", "recovered the reply" if salvaged else "listing the facts")
+    if salvaged:
+        return TwinReply("answer", salvaged, label=_label_for(facts), used_fact_ids=[], topics=topics)
+    listing = "\n".join(f"- {f['text']}" for f in facts)
     return TwinReply(
-        "answer", result.text.strip(),
+        "unavailable",
+        f"I couldn't read the language model's reply, so here are the matching facts as stored:\n{listing}",
         label=_label_for(facts), used_fact_ids=list(by_id), topics=topics,
     )
 

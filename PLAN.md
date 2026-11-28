@@ -202,8 +202,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | 6 Interview mode | Done (review-and-confirm design). Confirmed in Discord by the owner | 8ebf71e, f5ad3a2 |
 | Command menu (`action` panel with Close, `!commands` list) | Done. Confirmed in Discord by the owner | 8199608, 2ac82a0 |
 | Keys rotated (after a screenshot exposed them) | Done 2026-11-29: Supabase secret, Discord, Twin Power, GitHub and Gemini replaced and checked | — |
-| Improvement audit (before step 7) | Done 2026-11-29. Sessions 1 (permanent tests) and 2 (privacy fixes P1, P2, P4, P5, P6 cheap part, P7 in `twin_core`, P8, B15) done. **Next: session 3** (B1, B3, B5, B6) | — |
-| Permanent tests (`tests/`, `python -m pytest`) | Done. Fake Supabase with the RLS rules, fake Discord, scripted model, no network. B5 and B6 are expected failures until session 3 | — |
+| Improvement audit (before step 7) | Done 2026-11-29. Sessions 1 (permanent tests), 2 (privacy fixes P1, P2, P4, P5, P6 cheap part, P7 in `twin_core`, P8, B15) and 3 (B1 status loop, B3 double Confirm, B5 malformed JSON, B6 busy topics) done. **Next: session 4** (flow tests, B2, B4) | — |
+| Permanent tests (`tests/`, `python -m pytest`) | Done. Fake Supabase with the RLS rules, fake Discord, scripted model, no network. B5 and B6 fixed in session 3 | — |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 

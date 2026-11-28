@@ -14,7 +14,9 @@ Message format (provider-neutral):
 """
 from __future__ import annotations
 
+import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -70,6 +72,33 @@ def generate(
     except Exception as exc:  # defensive: callers rely on "never raises"
         logger.exception("LLM provider crashed")
         return LLMResult(None, error=f"{type(exc).__name__}")
+
+
+_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$")
+
+
+def parse_json(text: str | None) -> Any:
+    """The JSON value in a model reply, or None. Never raises.
+
+    Accepts a bare value, one wrapped in ``` fences, or one with a few words around it
+    ("Here you go: {...}"). Anything that still isn't valid JSON (for example a reply cut off
+    by the token limit) gives None, so callers fall back instead of showing raw text.
+    """
+    cleaned = _FENCE_RE.sub("", (text or "").strip())
+    if not cleaned:
+        return None
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError:
+        pass
+    for opener, closer in (("{", "}"), ("[", "]")):
+        start, end = cleaned.find(opener), cleaned.rfind(closer)
+        if 0 <= start < end:
+            try:
+                return json.loads(cleaned[start:end + 1])
+            except json.JSONDecodeError:
+                continue
+    return None
 
 
 # ===========================================================================

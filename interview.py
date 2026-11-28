@@ -12,7 +12,6 @@ Code decides everything that matters:
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
 import time
@@ -134,11 +133,7 @@ def parse_topic(arg: str) -> str | None:
 
 
 def _json(text: str) -> Any:
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        return None
+    return llm.parse_json(text)
 
 
 # ---------------------------------------------------------------------------

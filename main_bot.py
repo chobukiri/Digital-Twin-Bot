@@ -149,6 +149,7 @@ _main_loop: asyncio.AbstractEventLoop | None = None
 _started_at = time.time()
 _STATUS_EVERY_SEC = 15       # heartbeat to Supabase (for /bot) and the local crash marker
 _SLEEP_GAP_SEC = 90          # the clock jumped this much more than expected: the PC was asleep
+_DB_TIMEOUT_SEC = 10         # give up on one status write rather than wait for the client's 120 s
 
 
 def _control_view(mode: str) -> discord.ui.View:
@@ -213,7 +214,7 @@ async def _set_mode(mode: str) -> None:
     except Exception:
         logger.warning("Could not update the bot's presence")
     try:
-        await asyncio.to_thread(status_store.heartbeat, mode)
+        await asyncio.wait_for(asyncio.to_thread(status_store.heartbeat, mode), _DB_TIMEOUT_SEC)
     except Exception:
         logger.warning("Could not record the bot's state")
 
@@ -272,22 +273,37 @@ def _on_power_event(kind: str) -> None:
         logger.warning("The %s notice did not finish in time", kind)
 
 
+def _wall_clock() -> float:
+    return time.time()  # its own function so tests can move the clock
+
+
+def _slept(before: float, after: float) -> bool:
+    """Did the clock jump across one asyncio.sleep(_STATUS_EVERY_SEC)? Then the PC was asleep."""
+    return after - before > _STATUS_EVERY_SEC + _SLEEP_GAP_SEC
+
+
 async def _status_loop() -> None:
-    """Heartbeat for /bot, the crash marker, /bot start requests, and 'the PC was asleep' detection."""
-    last = time.time()
+    """Heartbeat for /bot, the crash marker, /bot start requests, and 'the PC was asleep' detection.
+
+    Only the sleep itself is timed (audit B1). A slow or hanging database call must never look like
+    a clock jump: it used to count too, so a Wi-Fi drop made the bot quit with "the PC was asleep".
+    """
     while not _stopping:
+        before = _wall_clock()
         await asyncio.sleep(_STATUS_EVERY_SEC)
-        now = time.time()
-        if now - last > _STATUS_EVERY_SEC + _SLEEP_GAP_SEC:
+        now = _wall_clock()
+        if _slept(before, now):
             # The PC slept without telling us first. The owner wants the bot off after a sleep.
-            await _quit(bot_control.msg_was_asleep(last), "PC was asleep", attempts=10)
+            await _quit(bot_control.msg_was_asleep(before), "PC was asleep", attempts=10)
             return
-        last = now
         status_store.write_marker(_started_at, now)
         try:
-            await asyncio.to_thread(status_store.heartbeat, _mode)
-            if await asyncio.to_thread(status_store.take_start_request) and _mode != "on":
+            await asyncio.wait_for(asyncio.to_thread(status_store.heartbeat, _mode), _DB_TIMEOUT_SEC)
+            asked = await asyncio.wait_for(asyncio.to_thread(status_store.take_start_request), _DB_TIMEOUT_SEC)
+            if asked and _mode != "on" and not _stopping:
                 await _turn_on(how=" (turned on with `/bot start`)")
+        except asyncio.TimeoutError:
+            logger.warning("The database did not answer the status update within %s s", _DB_TIMEOUT_SEC)
         except Exception:
             logger.exception("Status update failed")
 
@@ -462,6 +478,7 @@ async def _chat(channel, text: str) -> None:
 # ends they go to a REVIEW: each answer gets Owner only / Public / Don't save, then Confirm saves.
 # Stop interview discards this round's answers (with a confirm); Done keeps them for the review.
 _interview: interview.Session | None = None
+_confirming: set[int] = set()  # interview reviews whose Confirm is running right now
 
 
 def _interview_view(n: int) -> discord.ui.View:
@@ -757,41 +774,54 @@ async def _handle_review(interaction: discord.Interaction, action: str, rest: st
         return
 
     if action == "confirm":
-        counts = await asyncio.to_thread(twin_write.review_counts, token)
-        if counts["unresolved"]:
-            await interaction.followup.send(
-                f"Choose Owner only, Public or Don't save for every answer first "
-                f"({counts['unresolved']} left).", ephemeral=True)
+        # A double click must not run Confirm twice: the second run would report every answer the
+        # first one saved as "already handled" and overwrite the ✅ messages (audit B3).
+        if token in _confirming:
+            await interaction.followup.send("⏳ Already saving these answers.", ephemeral=True)
             return
-        await message.edit(content="⏳ Saving your answers…", view=None)
-        async with interaction.channel.typing():
-            result = await asyncio.to_thread(twin_write.review_confirm, token)
-        if result["error"]:
-            await message.edit(content=result["error"])
-            return
-        for item in result["saved"]:
-            where = "owner only" if item["visibility"] == "owner_only" else "public"
-            if item.get("channel_id") and item.get("message_id"):
-                await review_board.replace_message(
-                    client, int(item["channel_id"]), int(item["message_id"]),
-                    twin_write.review_text(item["payload"], final=f"✅ Saved as fact #{item['fact_id']} ({where})."),
-                    _saved_answer_view(item["fact_id"], item["visibility"]))
-        for item in result["skipped"] + result["failed"]:
-            failed = item in result["failed"]
-            if item.get("channel_id") and item.get("message_id"):
-                note = f"⚠️ Not saved: {item.get('reason', '')}" if failed else (
-                    "ℹ️ " + item["reason"] if item.get("reason") else "🗑️ Not saved.")
-                await review_board.replace_message(
-                    client, int(item["channel_id"]), int(item["message_id"]),
-                    twin_write.review_text(item["payload"], final=note), None)
-        lines = [f"✅ **Saved {len(result['saved'])} answer(s).**"]
-        if result["skipped"]:
-            lines.append(f"🗑️ {len(result['skipped'])} not saved.")
-        if result["failed"]:
-            lines.append(f"⚠️ {len(result['failed'])} could not be saved (see their messages).")
-        lines.append("You can change any of them later: the buttons on each answer (visibility, category), "
-                     "`!facts`, `!hide`, `!share`, `!delete`, or just tell me the new version.")
-        await message.edit(content="\n".join(lines))
+        _confirming.add(token)
+        try:
+            await _confirm_review(interaction, message, token)
+        finally:
+            _confirming.discard(token)
+
+
+async def _confirm_review(interaction: discord.Interaction, message, token: int) -> None:
+    counts = await asyncio.to_thread(twin_write.review_counts, token)
+    if counts["unresolved"]:
+        await interaction.followup.send(
+            f"Choose Owner only, Public or Don't save for every answer first "
+            f"({counts['unresolved']} left).", ephemeral=True)
+        return
+    await message.edit(content="⏳ Saving your answers…", view=None)
+    async with interaction.channel.typing():
+        result = await asyncio.to_thread(twin_write.review_confirm, token)
+    if result["error"]:
+        await message.edit(content=result["error"])
+        return
+    for item in result["saved"]:
+        where = "owner only" if item["visibility"] == "owner_only" else "public"
+        if item.get("channel_id") and item.get("message_id"):
+            await review_board.replace_message(
+                client, int(item["channel_id"]), int(item["message_id"]),
+                twin_write.review_text(item["payload"], final=f"✅ Saved as fact #{item['fact_id']} ({where})."),
+                _saved_answer_view(item["fact_id"], item["visibility"]))
+    for item in result["skipped"] + result["failed"]:
+        failed = item in result["failed"]
+        if item.get("channel_id") and item.get("message_id"):
+            note = f"⚠️ Not saved: {item.get('reason', '')}" if failed else (
+                "ℹ️ " + item["reason"] if item.get("reason") else "🗑️ Not saved.")
+            await review_board.replace_message(
+                client, int(item["channel_id"]), int(item["message_id"]),
+                twin_write.review_text(item["payload"], final=note), None)
+    lines = [f"✅ **Saved {len(result['saved'])} answer(s).**"]
+    if result["skipped"]:
+        lines.append(f"🗑️ {len(result['skipped'])} not saved.")
+    if result["failed"]:
+        lines.append(f"⚠️ {len(result['failed'])} could not be saved (see their messages).")
+    lines.append("You can change any of them later: the buttons on each answer (visibility, category), "
+                 "`!facts`, `!hide`, `!share`, `!delete`, or just tell me the new version.")
+    await message.edit(content="\n".join(lines))
 
 
 async def _handle_fix(interaction: discord.Interaction, action: str, rest: str) -> None:

@@ -84,20 +84,56 @@ def test_model_down_lists_the_stored_facts(db, llm):
     assert reply.label == twin_core.LABEL_PRIVATE
 
 
-@pytest.mark.xfail(strict=True, reason="Audit B5 (session 3): malformed JSON is shown raw.")
-def test_malformed_json_is_never_shown_raw(db, llm):
-    add_fact(db, "Q: what is my favourite dessert | A: Ice Cream", visibility="public")
-    llm.on(ANSWER, '{"reply": "Ice cr')  # cut off mid-way
+# --- B5: malformed model JSON ------------------------------------------------------------------
+@pytest.mark.parametrize("raw, expected", [
+    ('{"reply": "You like ice cr', "You like ice cr…"),                         # cut off mid-sentence
+    ('{"reply": "Mango sticky rice.", "used_fact_ids": [1', "Mango sticky rice."),  # cut off after it
+    ('Sure! {"reply": "Mango.", "used_fact_ids": []} Hope that helps', "Mango."),   # words around it
+    ('```json\n{"reply": "Mango."}\n```', "Mango."),                             # fenced
+    ("You like mango sticky rice.", "You like mango sticky rice."),              # plain prose
+])
+def test_malformed_json_is_never_shown_raw(db, llm, raw, expected):
+    add_fact(db, "Q: what is my favourite dessert | A: Mango sticky rice", visibility="owner_only")
+    llm.on(ANSWER, raw)
     reply = twin_core.answer_question(DESSERT_Q, audience="owner")
-    assert not reply.text.lstrip().startswith("{")
+    assert reply.text == expected
+    assert reply.label == twin_core.LABEL_PRIVATE
 
 
-@pytest.mark.xfail(strict=True, reason="Audit B6 (session 3): only the oldest 30 facts per topic are used.")
+def test_unrecoverable_json_lists_the_facts_instead(db, llm):
+    fact = add_fact(db, "Q: what is my favourite dessert | A: Mango sticky rice", visibility="public")
+    llm.on(ANSWER, '{"used_fact_ids": [1], "rep')
+    reply = twin_core.answer_question(DESSERT_Q, audience="public")
+    assert reply.kind == "unavailable" and fact["text"] in reply.text
+    assert "{" not in reply.text
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ('{"a": 1}', {"a": 1}), ("[1, 2]", [1, 2]), ('```json\n{"a": 1}\n```', {"a": 1}),
+    ('ok: {"a": [1, 2]} done', {"a": [1, 2]}), ('{"a": ', None), ("", None), (None, None),
+])
+def test_shared_json_parser(raw, expected):
+    import llm as llm_module
+    assert llm_module.parse_json(raw) == expected
+
+
+# --- B6: busy topics -----------------------------------------------------------------------------
 def test_newest_fact_reaches_the_model_in_a_busy_topic(db, llm):
-    for i in range(35):
+    for i in range(60):
         add_fact(db, f"Q: what is my hobby number {i} | A: hobby {i}", visibility="public")
     newest = add_fact(db, "Q: what is my favourite dessert | A: Mango sticky rice", visibility="public")
     llm.on(ANSWER, {"reply": "Mango sticky rice.", "used_fact_ids": [newest["id"]]})
+    twin_core.answer_question(DESSERT_Q, audience="owner")
+    system = llm.calls_for(ANSWER)[0]["system"]
+    assert "Mango sticky rice" in system
+    assert system.count("hobby number") == twin_core.MAX_FACTS_IN_PROMPT - 1  # the cap still holds
+
+
+def test_a_related_old_fact_beats_newer_unrelated_ones(db, llm):
+    dessert = add_fact(db, "Q: what is my favourite dessert | A: Mango sticky rice", visibility="public")
+    for i in range(60):
+        add_fact(db, f"Q: what is my hobby number {i} | A: hobby {i}", visibility="public")
+    llm.on(ANSWER, {"reply": "Mango sticky rice.", "used_fact_ids": [dessert["id"]]})
     twin_core.answer_question(DESSERT_Q, audience="owner")
     assert "Mango sticky rice" in llm.calls_for(ANSWER)[0]["system"]
 

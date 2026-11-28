@@ -25,9 +25,7 @@ Payload of a 'fact' proposal:
 """
 from __future__ import annotations
 
-import json
 import logging
-import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -128,11 +126,7 @@ def _int_or_none(value: Any) -> int | None:
 
 def _parse_items(text: str) -> list[Any] | None:
     """Accept {"items": [...]}, a bare [...] list, or a single {...} item."""
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
-    try:
-        data = json.loads(cleaned)
-    except json.JSONDecodeError:
-        return None
+    data = llm.parse_json(text)
     if isinstance(data, dict):
         data = data.get("items") if "items" in data else [data]
     return data if isinstance(data, list) else None
@@ -409,6 +403,8 @@ def review_confirm(token: int) -> dict[str, Any]:
 
     Refuses (error set) while any answer still has no choice. Each save goes through `apply`, so
     a fact changed meanwhile, or an answer already saved, is reported instead of duplicated.
+    Only answers THIS call claimed are reported: one another click already handled is left out,
+    so a second Confirm can never overwrite what the first one reported (audit B3).
     """
     rows = _review_rows(token)
     result: dict[str, Any] = {"saved": [], "skipped": [], "failed": [], "error": ""}
@@ -420,10 +416,12 @@ def review_confirm(token: int) -> dict[str, Any]:
         ref = {"payload": payload, "channel_id": payload.get("channel_id"), "message_id": payload.get("message_id")}
         choice = payload["choice"]
         if choice == "skip":
-            proposals_store.claim(row["id"], "cancelled")
-            result["skipped"].append(ref)
+            if proposals_store.claim(row["id"], "cancelled"):
+                result["skipped"].append(ref)
             continue
         out = apply(row["id"], choice)
+        if out.already_handled:
+            continue
         if out.ok and out.fact_id:
             result["saved"].append({**ref, "fact_id": out.fact_id, "visibility": choice})
         elif out.ok:  # e.g. an identical fact was saved meanwhile
@@ -555,6 +553,7 @@ class Outcome:
     fact_id: int | None = None         # a saved fact (gets a "Change category" button)
     payload: dict[str, Any] | None = None  # the card changed: re-render it with this
     question: str | None = None        # answer this as a question
+    already_handled: bool = False      # another click got there first: nothing to report here
 
 
 def _open(proposal_id: int) -> tuple[dict[str, Any] | None, Outcome | None]:
@@ -562,7 +561,7 @@ def _open(proposal_id: int) -> tuple[dict[str, Any] | None, Outcome | None]:
     if row is None or row["kind"] != "fact":
         return None, Outcome(False, "That proposal no longer exists.", final=True)
     if row["status"] != "pending":
-        return None, Outcome(False, f"This proposal was already {row['status']}.")
+        return None, Outcome(False, f"This proposal was already {row['status']}.", already_handled=True)
     if proposals_store.is_expired(row):
         proposals_store.claim(proposal_id, "expired")
         return None, Outcome(False, "⌛ 48 hours passed with no decision, so this proposal was auto-ignored.",
@@ -644,7 +643,7 @@ def apply(proposal_id: int, choice: str) -> Outcome:
     if action not in ("add", "update", "delete", "visibility"):
         return Outcome(False, "Answer the question on this card first.")
     if not proposals_store.claim(proposal_id, "approved"):
-        return Outcome(False, "This proposal was already handled.")
+        return Outcome(False, "This proposal was already handled.", already_handled=True)
     try:
         if action == "add":
             return _do_add(p, choice)
