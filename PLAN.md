@@ -38,7 +38,7 @@ A private Discord text channel where the owner chats with a bot that stores the 
 ## Design choices
 
 1. **Buttons for confirming facts.** The proposal message has buttons: **Save (owner only)**, **Save (public)**, **Edit**, **Cancel**. No typed replies needed.
-2. **Proposals stored in the database**, not in bot memory, so a restart doesn't lose them. Unanswered proposals expire after 24 hours.
+2. **Proposals stored in the database**, not in bot memory, so a restart doesn't lose them. Unanswered proposals expire after 48 hours.
 3. **Split long replies.** Discord limits messages to 2,000 characters; longer answers are split across messages.
 4. **Lower temperature for factual answers.** Currently 0.75. Target about 0.2–0.3 so answers stick to the facts.
 5. **Fixed topic list and one fact per row**, so facts are easy to review and to make public or private individually.
@@ -75,9 +75,12 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 ### A. Answering a question
 
 1. **Pick the audience first, in code.** Owner chat in `#twin-console` → active facts of both visibilities. Public site → `list_public_facts()` only. The audience is never chosen by the model.
-2. **Retrieve facts deterministically.** Select active facts whose topic matches the question (keyword map, e.g. "internship" → availability, "project" → projects). If nothing matches, go to step 4.
+2. **Retrieve facts deterministically.**
+   - Normalise each word in the question through the learned alias table (section D), e.g. "job" → "internship".
+   - Map the words to topics with the keyword map (e.g. "internship" → availability, "project" → projects).
+   - Select active facts in those topics. If no topic matches, the question goes to section E (not understood), not to Gemini.
 3. **Call Gemini only with the selected facts.** Gemini receives the question plus those facts and nothing else. Temperature 0.2. Its system prompt says: answer only from the facts provided; if they don't cover the question, say so.
-4. **No matching facts → canned reply, no model call.** "I don't have information about <topic>. Want to add it?" For owner chat this also opens an interview prompt. Gemini is never asked to guess.
+4. **Topic found but no matching facts → short "no information" reply, no model call.** For example: "I don't have information about availability yet. Want to add it?" Gemini is never asked to guess.
 5. **Label from the facts used, in code.**
    - Every cited fact `public` → "Public info:"
    - Any cited fact `owner_only` → "From your private notes:"
@@ -92,7 +95,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
    - Overlap ≥ **0.6** → proposed **update**: the new row gets `supersedes_id` pointing at the old one, and the old one is set to `superseded`.
    - Otherwise → proposed **add**.
    - Start with 0.6 and tune it with the test list.
-4. **Always confirm.** The bot posts the proposal with buttons: Save (owner only), Save (public), Edit, Cancel. Proposals expire after 24 hours. Nothing is written until a button is pressed.
+4. **Always confirm.** The bot posts the proposal with buttons: Save (owner only), Save (public), Edit, Cancel. Proposals expire after 48 hours. Nothing is written until a button is pressed. The wording of the proposal message itself is free-form (see section F).
 5. **Delete = reject.** Removing a fact sets its status to `rejected`. Rows are never physically deleted, so `!history` can work later.
 6. **Visibility changes are separate.** `!hide <id>` and `!share <id>` change visibility on an existing fact, with a confirm step.
 
@@ -102,13 +105,45 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 2. Never used in answers until the owner approves it, which sets it to `active` and picks its visibility.
 3. Visitor text is data only. It cannot trigger the write path in section B.
 
+### D. Learning words (aliases)
+
+- **Storage:** a table `term_aliases` with `alias` (the word the owner or visitor uses), `canonical` (the fixed term or topic it means), `created_by` (owner or visitor), `status` (active or pending), and `created_at`.
+- **Lookup:** case-insensitive, whole-word, applied before retrieval (A.2). Visitor-created aliases stay pending and are ignored until the owner approves them.
+- **Learning from the owner:** when the owner says a word means a specific term (e.g. "industrial training means internship"), the bot proposes the alias and waits for a button press, like any other write.
+- **Similar words:** the bot also uses the alias table when matching facts in section B.3, so a reworded fact that uses a known alias counts as the same subject.
+- **Examples:** "job", "placement", "industrial training", "attachment" → internship. "app" → project, only if the owner confirms it.
+
+### E. Not-understood terms
+
+- If a question contains no known word and no keyword maps to a topic, the bot replies that it doesn't understand the term yet. Example: "I don't understand 'X' yet. I've sent it to the owner for review."
+- The term goes into an `unknown_terms` table with the question, a count of how often it was seen, and a status: pending, mapped, or ignored.
+- The owner reviews pending terms with `!unknown`. Each term gets buttons: **Map to <topic or term>** (creates the alias in D), **Ignore**, or **Type a term**.
+- Visitor questions that hit unknown terms are queued the same way. They never create aliases directly.
+
+### F. Reply style
+
+- Replies can be conversational and creative, to help the owner and visitors understand the answer. The model may rephrase and explain facts in its own words.
+- Two things stay in code, not in the model: the source label (A.5) and the list of facts used, so the label can't be dropped or changed by the model.
+- Replies may not add facts, opinions, or details that aren't in the selected facts.
+- Confirm messages and "not understood" messages may also be free-form, as long as they include the proposal's buttons or review action.
+
+### G. Overlap threshold (60%)
+
+- Score = shared meaningful words ÷ all distinct meaningful words across the two facts (after removing small words and applying the alias table).
+- At or above 60% → proposed update. Below → proposed add.
+- 60% is a starting guess. Tune it with the test list in step 7. Lower values merge unrelated facts; higher values save duplicates.
+
 ## Build order
 
 ### Milestone 1 — private bot that knows the owner
 
 1. **Secure the basics.** Move keys from `config.py` to `.env` and rotate any keys that were printed during planning. Turn on row-level security. Add owner-ID and channel-ID checks to `main_bot.py`.
 2. **Facts table and bulk seed.** Create the `facts` table. Import from `CONTEXT.md`, the README, the résumé and GitHub READMEs. The owner picks visibility for each fact during import.
-3. **Model wrapper.** One function for all model calls, with provider and model name from `.env`.
+3. **Model wrapper and retrieval.** One function for all model calls, with provider and model name from `.env`. Retrieval uses the topic keyword map (A.2) as the starting point. Also build:
+   - alias learning (D): `term_aliases` table, owner confirms each new alias;
+   - not-understood queue (E): `unknown_terms` table and `!unknown` review;
+   - free-form reply style (F), with the label and fact list kept in code.
+   The learning is a first version. It will improve as the owner reviews terms.
 4. **Channel chat.** Answers from owner facts with labels and the "I don't have information" rule.
 5. **Write path.** Add, update and delete, each with the confirm step and buttons. Commands: `!pending`, `!facts`, `!hide <id>`, `!share <id>`.
 6. **Interview mode.** `!interview <topic>`: the bot asks one question at a time and proposes a fact from each answer.
