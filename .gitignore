@@ -8,3 +8,4 @@ bot.log
 bot.log.*
 .bot_running
 .pytest_cache/
+bot.err

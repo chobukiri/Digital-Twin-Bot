@@ -22,6 +22,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const PUBLIC_KEY = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
 const OWNER_ID = Deno.env.get("OWNER_DISCORD_ID") ?? "";
 const FRESH_SEC = 60;
+const MAX_REQUEST_AGE_SEC = 300; // a signed request older than this is refused (no replays)
 const EPHEMERAL = 64;
 
 const db = createClient(
@@ -91,6 +92,12 @@ Deno.serve(async (req: Request) => {
     valid = false;
   }
   if (!valid) return new Response("invalid request signature", { status: 401 });
+  // The signature covers the timestamp, so a captured request can't be re-dated, only replayed.
+  // Refusing old ones makes a replay useless.
+  const sentAt = Number(timestamp);
+  if (!Number.isFinite(sentAt) || Math.abs(Date.now() / 1000 - sentAt) > MAX_REQUEST_AGE_SEC) {
+    return new Response("stale request", { status: 401 });
+  }
 
   const interaction = JSON.parse(body);
   if (interaction.type === 1) return json({ type: 1 }); // Discord's PING when the URL is saved

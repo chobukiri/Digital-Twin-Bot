@@ -13,6 +13,7 @@ import discord
 import requests
 
 from database import get_setting, supabase_admin as supabase
+from database import supabase_admin as supabase_admin_client
 import bot_control
 import categories_store
 import command_menu
@@ -143,6 +144,9 @@ def _with_category_line(content: str, path: str | None) -> str:
     return "\n".join(kept)[: 2000 - len(tail)] + tail
 
 
+_SOLO_SERVER_MEMBERS = 2  # the owner and this bot (the Twin Power app adds no member)
+
+
 def _visible_to_everyone() -> list[str]:
     """Console / review channels that @everyone can view (audit P10). Unknown = not reported."""
     exposed = []
@@ -151,6 +155,8 @@ def _visible_to_everyone() -> list[str]:
         guild = getattr(channel, "guild", None)
         if channel is None or guild is None:
             continue
+        if (getattr(guild, "member_count", None) or 0) <= _SOLO_SERVER_MEMBERS:
+            continue  # only the owner and this bot are in the server: nobody else can look
         try:
             if channel.permissions_for(guild.default_role).view_channel:
                 exposed.append(f"<#{channel_id}>")
@@ -195,6 +201,10 @@ _started_at = time.time()
 _STATUS_EVERY_SEC = 15       # heartbeat to Supabase (for /bot) and the local crash marker
 _SLEEP_GAP_SEC = 90          # the clock jumped this much more than expected: the PC was asleep
 _DB_TIMEOUT_SEC = 10         # give up on one status write rather than wait for the client's 120 s
+_DB_FAILS_BEFORE_NOTICE = 3  # about 45 seconds of failed status writes
+_db_failures = 0
+_db_down_since: float | None = None
+_db_notified = False
 
 
 def _control_view(mode: str) -> discord.ui.View:
@@ -318,6 +328,24 @@ def _on_power_event(kind: str) -> None:
         logger.warning("The %s notice did not finish in time", kind)
 
 
+async def _db_health(ok: bool, where: str = "") -> None:
+    """Audit B8: background database failures used to show only in bot.log. Now the owner gets one
+    notice when the database has been unreachable for a while, and one when it is back."""
+    global _db_failures, _db_down_since, _db_notified
+    if ok:
+        if _db_notified:
+            await _notify(f"✅ **The database is reachable again** (it was down since <t:{int(_db_down_since or 0)}:t>).",
+                          ping=False)
+        _db_failures, _db_down_since, _db_notified = 0, None, False
+        return
+    _db_failures += 1
+    _db_down_since = _db_down_since or _wall_clock()
+    if _db_failures >= _DB_FAILS_BEFORE_NOTICE and not _db_notified:
+        _db_notified = True
+        await _notify(f"⚠️ **I can't reach the database** (since <t:{int(_db_down_since)}:R>, {where}). "
+                      "Facts can't be read or saved until it's back. I'll say when it is.")
+
+
 def _wall_clock() -> float:
     return time.time()  # its own function so tests can move the clock
 
@@ -343,14 +371,17 @@ async def _status_loop() -> None:
             return
         status_store.write_marker(_started_at, now)
         try:
-            await asyncio.wait_for(asyncio.to_thread(status_store.heartbeat, _mode), _DB_TIMEOUT_SEC)
+            written = await asyncio.wait_for(asyncio.to_thread(status_store.heartbeat, _mode), _DB_TIMEOUT_SEC)
+            await _db_health(bool(written), "status updates fail")
             asked = await asyncio.wait_for(asyncio.to_thread(status_store.take_start_request), _DB_TIMEOUT_SEC)
             if asked and _mode != "on" and not _stopping:
                 await _turn_on(how=" (turned on with `/bot start`)")
         except asyncio.TimeoutError:
             logger.warning("The database did not answer the status update within %s s", _DB_TIMEOUT_SEC)
+            await _db_health(False, "status updates time out")
         except Exception:
             logger.exception("Status update failed")
+            await _db_health(False, "status updates fail")
 
 
 async def _open_panel(channel) -> None:
@@ -392,6 +423,7 @@ async def _handle_control_interaction(interaction: discord.Interaction, action: 
         await message.edit(content=_panel_text(), view=_control_view(_mode))
     elif action == "restart":
         await message.edit(content=bot_control.MSG_RESTART, view=None)
+        await _save_interview_before_exit()
         _schedule_exit(restart=True)
     elif action == "close":  # only hides the panel; the mode stays as it is
         await message.edit(
@@ -404,13 +436,53 @@ async def _handle_control_interaction(interaction: discord.Interaction, action: 
         await _notify(bot_control.MSG_OFF)
     elif action == "quityes":
         await message.edit(content=bot_control.PANEL_CLOSED, view=None)
+        await _save_interview_before_exit()
         await _quit(bot_control.MSG_QUIT, "quit from Discord")
+
+
+async def _finish_idle_interview() -> None:
+    """Audit B14: after 30 idle minutes the answers go to the review, which is stored in the database,
+    instead of waiting in memory for the next message (a restart used to lose them)."""
+    if _interview is None or not _interview.idle:
+        return
+    channel = client.get_channel(CONSOLE_CHANNEL_ID)
+    if channel is None:
+        return
+    try:
+        async with _chat_lock:
+            if _interview is not None and _interview.idle:
+                await _interview_finish(channel, idle=True)
+    except Exception:
+        logger.exception("Finishing an idle interview failed")
+
+
+async def _save_interview_before_exit() -> None:
+    """Quit or Restart while interviewing: post the review first, so the answers survive (B14)."""
+    if _interview is None or not _interview.answers:
+        return
+    channel = client.get_channel(CONSOLE_CHANNEL_ID)
+    if channel is None:
+        return
+    try:
+        await asyncio.wait_for(_chat_lock.acquire(), 10)
+    except asyncio.TimeoutError:
+        logger.warning("Could not save the interview before stopping (chat busy)")
+        return
+    try:
+        await asyncio.wait_for(_interview_finish(
+            channel, head="⏸️ **Interview ended because the bot is stopping.** Review your answers below; "
+                          "this review survives the restart."), 60)
+    except Exception:
+        logger.exception("Saving the interview before stopping failed")
+    finally:
+        _chat_lock.release()
 
 
 async def _review_loop() -> None:
     """Posts new review cards by itself, so the owner only has to open the channel."""
     verify = True  # first pass also re-posts any card deleted while the bot was offline
     while True:
+        await _finish_idle_interview()
         if _mode == "on":  # asleep or off means no new cards and nothing expired
             try:
                 await review_board.expire_due(client, REVIEW_CHANNEL_ID)  # 48h auto-ignore
@@ -662,14 +734,14 @@ async def _refresh_review_summary(token: int, message) -> None:
         logger.warning("Could not update the review summary")
 
 
-async def _interview_finish(channel, idle: bool = False) -> None:
-    """Done, 15 questions, nothing left to ask, or idle: review the answers given."""
+async def _interview_finish(channel, idle: bool = False, head: str | None = None) -> None:
+    """Done, 15 questions, nothing left to ask, idle, or the bot stopping: review the answers given."""
     global _interview
     session, _interview = _interview, None
     if session is None:
         return
-    await _close_question(session, "⌛ No reply." if idle else "🏁 Done.")
-    head = "⌛ **Interview ended** (no reply for 30 minutes)." if idle else "🏁 **Interview finished.**"
+    await _close_question(session, "⏸️ Stopped." if head else ("⌛ No reply." if idle else "🏁 Done."))
+    head = head or ("⌛ **Interview ended** (no reply for 30 minutes)." if idle else "🏁 **Interview finished.**")
     stats = f"Topic: {session.topic} · {session.answered} answered, {session.skipped} skipped."
     if not session.answers:
         await channel.send(f"{head} {stats} No answers, so there is nothing to review.")
@@ -926,8 +998,12 @@ class _FactEditModal(discord.ui.Modal):
         ))
 
 
+_card_text: dict[int, str] = {}  # proposal id -> the fact text its card shows (for Edit text, B12)
+
+
 async def _show_fact_card(channel, proposal: dict) -> None:
     payload = proposal["payload"]
+    _card_text[proposal["id"]] = str(payload.get("text") or "")
     sent = await channel.send(twin_write.describe(payload), view=_fact_view(proposal["id"], payload))
     # Remember the message so it can be auto-ignored after 48 hours and linked from !pending.
     await asyncio.to_thread(proposals_store.set_message, proposal["id"], channel.id, sent.id)
@@ -943,6 +1019,8 @@ _CARD_ONLY_LINES = ("_Expires in 48 hours._", twin_write.PUBLIC_WARNING)
 
 async def _finish_fact(interaction: discord.Interaction, proposal_id: int, outcome) -> None:
     message = interaction.message
+    if outcome.payload is not None:
+        _card_text[proposal_id] = str(outcome.payload.get("text") or "")
     if outcome.payload is not None and message is not None:  # the card changed: show the new version
         await message.edit(content=twin_write.describe(outcome.payload),
                            view=_fact_view(proposal_id, outcome.payload))
@@ -966,8 +1044,15 @@ async def _handle_fact_interaction(interaction: discord.Interaction, area: str, 
     except ValueError:
         return
     if area == "fact" and action == "edit":
-        row = await asyncio.to_thread(proposals_store.get, proposal_id)
-        current = str(((row or {}).get("payload") or {}).get("text") or "")
+        # Discord allows 3 seconds before a form must open (audit B12): use the text the card was
+        # shown with, and only ask the database (briefly) if this card is from before a restart.
+        current = _card_text.get(proposal_id)
+        if current is None:
+            try:
+                row = await asyncio.wait_for(asyncio.to_thread(proposals_store.get, proposal_id), 2)
+                current = str(((row or {}).get("payload") or {}).get("text") or "")
+            except Exception:
+                current = ""
         await interaction.response.send_modal(_FactEditModal(proposal_id, current))
         return
     await interaction.response.defer()
@@ -1067,9 +1152,8 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         if err:
             await message.channel.send(f"⚠️ {err}")
             return True
-        sent = await message.channel.send(
-            twin_core.describe_alias_proposal(proposal), view=_proposal_view(proposal["id"])
-        )
+        text = await asyncio.to_thread(twin_core.describe_alias_proposal, proposal)  # audit B11
+        sent = await message.channel.send(text, view=_proposal_view(proposal["id"]))
         # Remember the message so it can be auto-ignored after 48 hours.
         await asyncio.to_thread(proposals_store.set_message, proposal["id"], message.channel.id, sent.id)
         return True
@@ -1670,15 +1754,21 @@ def _acquire_single_instance_lock() -> socket.socket | None:
 
 
 LOG_PATH = Path(__file__).resolve().parent / "bot.log"
+ERR_PATH = Path(__file__).resolve().parent / "bot.err"  # the background copy's stderr (crashes before logging)
 
 
 def _setup_logging() -> None:
     """Everything goes to bot.log (rotated at 1 MB). With a console, it is shown there too."""
     from logging.handlers import RotatingFileHandler
 
-    has_console = sys.stdout is not None and sys.stderr is not None
+    background = "--background" in sys.argv
+    has_console = not background and sys.stdout is not None and sys.stderr is not None
     if not has_console:  # pythonw: print() and stray writes would otherwise fail or vanish
-        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        if sys.stderr is None:
+            sys.stderr = sys.stdout
+        # In the background, stderr is bot.err (set by the launcher): it catches a crash that happens
+        # before logging starts, such as an import error, which would otherwise leave no trace.
     fmt = logging.Formatter("[%(asctime)s] [%(levelname)-7s] %(name)s: %(message)s", "%Y-%m-%d %H:%M:%S")
     root = logging.getLogger()
     root.setLevel(logging.INFO)
@@ -1706,13 +1796,36 @@ def _launch_background() -> bool:
     detached = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     for flags in (detached | 0x01000000, detached):  # first try to also leave the terminal's job
         try:
-            subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parent), creationflags=flags,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             close_fds=True)
+            with open(ERR_PATH, "w", encoding="utf-8") as err:
+                subprocess.Popen(cmd, cwd=str(Path(__file__).resolve().parent), creationflags=flags,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
+                                 close_fds=True)
             return True
         except OSError:
             continue
     return False
+
+
+def _wait_until_running(timeout: float = 20.0) -> bool:
+    """Audit B10: True once a bot copy holds the single-instance port. It CONNECTS to the port and
+    never binds it, so checking can't stop the new copy from taking the lock."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            socket.create_connection(("127.0.0.1", _INSTANCE_LOCK_PORT), timeout=0.5).close()
+            return True
+        except OSError:
+            time.sleep(0.5)
+    return False
+
+
+def _startup_error() -> str:
+    """The end of bot.err: why a background copy died before its logging started."""
+    try:
+        lines = ERR_PATH.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+    except OSError:
+        return ""
+    return "\n".join(lines[-6:])
 
 
 if __name__ == "__main__":
@@ -1727,9 +1840,14 @@ if __name__ == "__main__":
             sys.exit(1)
         _probe.close()
         if _launch_background():
-            print("✅ The bot is starting in the background. You can close this window.")
-            print(f"   It will say 'Bot is on' in Discord. Log file: {LOG_PATH}")
-            sys.exit(0)
+            print("⏳ Starting the bot in the background…")
+            if _wait_until_running():
+                print("✅ The bot is running in the background. You can close this window.")
+                print(f"   It will say 'Bot is on' in Discord. Log file: {LOG_PATH}")
+                sys.exit(0)
+            print("❌ The bot did not start. The last lines of the error log:")
+            print(_startup_error() or f"   (nothing in {ERR_PATH.name}; see {LOG_PATH})")
+            sys.exit(1)
         print("Could not start in the background, so it runs here (closing this window stops it).")
 
     _instance_lock = _acquire_single_instance_lock()
@@ -1745,6 +1863,8 @@ if __name__ == "__main__":
             "OWNER_DISCORD_ID and TWIN_CONSOLE_CHANNEL_ID must be set in .env "
             "(numeric Discord IDs). The bot refuses to start without them."
         )
+    if supabase_admin_client is None:
+        raise RuntimeError("SUPABASE_SERVICE_KEY must be set in .env: the bot can't read or save facts without it.")
     logger.info("Starting the bot (pid %s)", os.getpid())
     try:
         client.run(DISCORD_BOT_TOKEN, log_handler=None)  # returns after client.close() or Ctrl+C

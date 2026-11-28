@@ -77,7 +77,8 @@ async def _ensure_suggestion(row: dict[str, Any]) -> None:
 
 
 async def _post_card(channel, row: dict[str, Any]) -> None:
-    message = await channel.send(twin_core.review_card_text(row), view=unknown_view(row))
+    text = await asyncio.to_thread(twin_core.review_card_text, row)  # reads vocabulary (audit B11)
+    message = await channel.send(text, view=unknown_view(row))
     await asyncio.to_thread(vocab.set_card, row["id"], str(message.id), row["seen_count"])
 
 
@@ -109,7 +110,8 @@ async def sync(client: discord.Client, channel_id: int | None, verify: bool = Fa
                     await _post_card(channel, row)  # the card was deleted by hand
                     continue
                 if needs_edit:
-                    await message.edit(content=twin_core.review_card_text(row), view=unknown_view(row))
+                    text = await asyncio.to_thread(twin_core.review_card_text, row)
+                    await message.edit(content=text, view=unknown_view(row))
                     await asyncio.to_thread(vocab.set_card, row["id"], message_id, row["seen_count"])
             except discord.HTTPException as exc:
                 logger.warning("Could not update card for %r: %s", row.get("term"), type(exc).__name__)

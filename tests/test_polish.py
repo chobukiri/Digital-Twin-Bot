@@ -84,7 +84,7 @@ def test_b16_failed_update_withdraws_the_new_row(db, monkeypatch):
 # --- P10: warn when the console can be seen by everyone ----------------------------------------
 @pytest.mark.parametrize("visible, warned", [(True, True), (False, False)])
 def test_p10_channel_privacy_check(bot, visible, warned):
-    guild = SimpleNamespace(default_role="everyone")
+    guild = SimpleNamespace(default_role="everyone", member_count=5)  # other people are in the server
     for channel in (bot.console, bot.review):
         channel.guild = guild
         channel.permissions_for = lambda role, v=visible: SimpleNamespace(view_channel=v)

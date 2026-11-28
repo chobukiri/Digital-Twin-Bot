@@ -1,10 +1,14 @@
 # app.py
-import pandas as pd
-import streamlit as st
-from database import supabase
-import design
-import ai_service
-import twin_memory
+import os
+
+os.environ["TWIN_PUBLIC_SITE"] = "1"  # must come before `database` is imported: no service key here (P3)
+
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+from database import supabase  # noqa: E402
+import design  # noqa: E402
+import ai_service  # noqa: E402
+import twin_memory  # noqa: E402
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(

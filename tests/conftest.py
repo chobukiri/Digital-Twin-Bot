@@ -134,6 +134,8 @@ def bot(monkeypatch, tmp_path):
     monkeypatch.setattr(main_bot, "_interview", None)
     monkeypatch.setattr(main_bot, "_stopping", False)
     monkeypatch.setattr(main_bot, "_restart_requested", False)
+    for name, value in (("_db_failures", 0), ("_db_down_since", None), ("_db_notified", False)):
+        monkeypatch.setattr(main_bot, name, value)  # database-health notices (B8)
     monkeypatch.setattr(main_bot, "_chat_lock", asyncio.Lock())
     monkeypatch.setattr(review_board, "_lock", asyncio.Lock())
     monkeypatch.setattr(status_store, "MARKER", tmp_path / ".bot_running")

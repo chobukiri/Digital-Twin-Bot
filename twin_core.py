@@ -434,7 +434,8 @@ def describe_alias_proposal(proposal: dict[str, Any]) -> str:
     )
     if p.get("replaces"):
         text += f"\nThis replaces the current meaning: **{p['replaces']}**."
-    return text + "\n_Expires in 48 hours._"
+    # Taught words are public by design (PLAN.md D): visitors' questions use them too.
+    return text + "\n🌐 Visitors' questions will understand this word too.\n_Expires in 48 hours._"
 
 
 def apply_proposal(proposal_id: int) -> str:

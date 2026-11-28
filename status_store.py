@@ -36,25 +36,32 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _write(row: dict[str, Any]) -> None:
+def _write(row: dict[str, Any]) -> bool:
+    """True if the row was written. Failures are logged once per outage, not every 15 seconds."""
     global _warned
     if supabase_admin is None:
-        return
+        return False
     try:
         supabase_admin.table("bot_status").upsert({"id": 1, **row, "updated_at": _now()}).execute()
     except Exception as exc:
-        if not _warned:  # e.g. sql/07 not run yet: the bot still works, /bot just can't see it
+        if not _warned:  # e.g. sql/07 not run yet, or the database is unreachable
             logger.warning("Could not write bot_status (did you run sql/07_bot_status.sql?): %s", exc)
             _warned = True
+        return False
+    if _warned:
+        logger.info("bot_status can be written again")
+        _warned = False
+    return True
 
 
-def heartbeat(state: str) -> None:
+def heartbeat(state: str) -> bool:
+    """True if the database took it (also True while stopping, when nothing needs writing)."""
     if state not in STATES:
         raise ValueError(f"Unknown state {state!r}.")
     with _write_lock:
         if _quit_recorded:
-            return  # the program is stopping: "quit" must stay
-        _write({"state": state, "last_seen": _now()})
+            return True  # the program is stopping: "quit" must stay
+        return _write({"state": state, "last_seen": _now()})
 
 
 def mark_quit(note: str) -> None:
