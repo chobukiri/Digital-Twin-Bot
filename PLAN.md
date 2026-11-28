@@ -186,6 +186,44 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - Greetings and thanks ("hi", "thanks", "bye") are small talk: a short friendly reply, no facts, and they are never sent to the `!unknown` queue.
 - Step 3 test commands, replaced by free chat in step 4: `!ask <question>` (owner view), `!askpublic <question>` (preview what a visitor would get), `!alias <word> = <term>`, `!unknown`.
 
+## Status (as of 2026-11-29)
+
+| Step | State | Commit |
+|---|---|---|
+| 1 Secure basics | Done. Keys in `.env`, owner/channel check, RLS on | 4c8969c, a2ebcf7 |
+| 2 Facts table + import | Done. 20 public, 3 owner-only facts imported | 6944c88 |
+| 3 Model wrapper, keywords, aliases, review | Done, incl. review channel, auto cards, write-my-own, phrase grouping, teach-answer prompts | 39e8695 … 4612cb0 … 62b3b9c |
+| 3 follow-up: 48h expiry, resolved prompts | Done | 4fda68e, 499e6cc |
+| Answer quality (Q&A pairs, yes/no, several answers) | Done | 5333530, c258c37 |
+| Categories (Genre › Sub-genre › Item) | Done, backfilled. Facts #30 Dessert and #31 Pizza topping filed | b477ae3 |
+| 4 Channel chat (free chat, follow-ups, multi-question) | Done | 32f6db4, 18dfbef |
+| 5 Add / update / delete by chat | **Next. Needs Opus 5.5.** Draft below | — |
+| Milestone 2 (public side) | Not started | — |
+| Owner dashboard (option A) | Planned, not started | — |
+
+**Owner actions still open (not confirmed in chat):**
+- `TWIN_REVIEW_CHANNEL_ID` in `.env` (cards post to `#twin-console` until set). Create `#twin-review` and restart the bot.
+- Rotate the keys printed earlier in the chat (Discord, GitHub, Supabase publishable key) and delete `config.py` if it still exists.
+- Test the review-card buttons, the topic menu, and "Write my own" in Discord. The fake-channel tests passed; real clicks are not yet confirmed.
+
+**Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
+
+## Step 5 draft: add, update, delete by chat (needs owner answers first)
+
+- **Trigger.** An owner message in the console that states a fact ("I also did a hackathon in May 2026") or asks for a change ("update my internship to April 2027", "delete the hackathon fact") starts the write path. Questions go to the answer path as before.
+- **Classification.** Gemini returns `{action: add | update | delete | question, text, topic, visibility, target_id}` as JSON. Code validates every field. If the action is unclear, the bot asks "Is that a fact to save, or a question?" with two buttons.
+- **Add.** Proposal card with **Save (owner only)**, **Save (public)**, **Edit text**, **Cancel**. Category is filed automatically (section H). Expires after 48 hours (same auto-ignore as other proposals).
+- **Update.** The bot finds the closest active fact (60% overlap rule, section G). The card shows old and new text side by side, with the same buttons. Saving sets the old fact to `superseded` and links the new one.
+- **Delete.** The card names the fact (id and text) and asks for confirmation. Confirming sets it to `rejected`. Nothing is physically deleted.
+- **Visibility changes.** `!hide <id>` and `!share <id>` show a confirm card before changing anything.
+- **Category edits** stay immediate, as decided in section H (exception to the confirm rule).
+- **Public side.** Visitors can never trigger any of this. Their text only goes to the pending queue (Milestone 2).
+
+**Open questions for the owner (answer before step 5):**
+1. Should plain statements like "I also did a hackathon" always create a proposal card, or only when you start with a word such as `add:` or `remember:`? Recommended: always a proposal card, since nothing is saved without a button press.
+2. Should every delete require a button, even for facts you just added? Recommended: yes.
+3. Should the **Save (public)** button also show a warning that the fact will be visible to visitors? Recommended: yes, one line on the card.
+
 ## Build order
 
 ### Milestone 1 — private bot that knows the owner
