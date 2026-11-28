@@ -23,7 +23,6 @@ import proposals_store
 import review_board
 import status_store
 import twin_core
-import twin_memory
 import twin_write
 import vocab
 
@@ -384,18 +383,35 @@ def _remember(question: str, reply_text: str) -> None:
     _chat_last_used = time.monotonic()
 
 
+def _preview_note(audience: str, reply: twin_core.TwinReply) -> str:
+    """Under a visitor preview: why the visitor got the generic reply (only the owner sees this)."""
+    if audience == "owner" or reply.kind not in ("not_understood", "no_info"):
+        return ""
+    if reply.unknown_terms:
+        why = f"I don't understand {twin_core._human_list(reply.unknown_terms)} yet"
+    elif reply.topics:
+        why = f"there are no public facts about {', '.join(reply.topics)}"
+    else:
+        why = "the question had no words I could place"
+    return f"\n-# Only you see this: the visitor gets the generic reply because {why}."
+
+
 async def _answer_unlocked(channel, text: str, audience: str) -> None:
     """Answer one question and post any follow-up prompts. Caller holds _chat_lock."""
     history = _recent_history() if audience == "owner" else None
     try:
         async with channel.typing():
-            reply = await asyncio.to_thread(twin_core.answer_question, text, audience, history=history)
+            # Everything here is the owner's console, so "public" is only ever a preview: its words
+            # are not queued as visitor unknowns (audit B15).
+            reply = await asyncio.to_thread(
+                twin_core.answer_question, text, audience=audience, history=history,
+                record_unknown=audience == "owner")
     except Exception as exc:
         logger.exception("answer_question failed")
         await channel.send(f"❌ Something went wrong: {type(exc).__name__}")
         return
     prefix = "" if audience == "owner" else "👀 _Preview: what a visitor would see_\n"
-    await _send_chunks(channel, prefix + reply.render())
+    await _send_chunks(channel, prefix + reply.render() + _preview_note(audience, reply))
     if audience == "owner":
         _remember(text, reply.text)
     if reply.kind == "not_understood" and reply.unknown_terms:
@@ -1507,27 +1523,14 @@ async def on_message(message):
             logger.exception("Failed to save vault entry")
             await message.channel.send(f"❌ Database error: {type(exc).__name__}")
 
-    # 5. Teach Digital Twin Command
+    # 5. !teach is retired (audit P4): it wrote to engineering_journal and twin_memory.json, which
+    # the PUBLIC site reads, so console notes became public. It saves nothing any more.
     elif cmd == "!teach":
-        if not arg:
-            await message.channel.send(
-                "⚠️ **Format Error.** Use `!teach <style note>` or `!teach <question> | <how I reply>`"
-            )
-            return
-        try:
-            if "|" in arg:
-                q_part, a_part = [p.strip() for p in arg.split("|", 1)]
-                if not q_part or not a_part:
-                    await message.channel.send("⚠️ Use `!teach <question> | <how I reply>`")
-                    return
-                await asyncio.to_thread(twin_memory.add_reply_example, q_part, a_part, True)
-                await message.channel.send(f"🧠 **Learned reply example!**\n**Prompt:** {q_part}")
-            else:
-                await asyncio.to_thread(twin_memory.add_style_trait, arg, True)
-                await message.channel.send(f"🧠 **Learned reply style:** `{arg}`")
-        except Exception as exc:
-            logger.exception("Failed to save Twin training entry")
-            await message.channel.send(f"❌ Training error: {type(exc).__name__}")
+        await message.channel.send(
+            "🧠 `!teach` is retired, and nothing was saved. It used to publish what you typed on the "
+            "public site. Just tell me the fact instead (it becomes a card where you choose owner only "
+            "or public), or use the answer prompts."
+        )
 
     # 6. GitHub Command
     elif cmd == "!github":

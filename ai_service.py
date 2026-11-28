@@ -71,6 +71,15 @@ _PORTFOLIO_KEYWORDS = (
 )
 
 
+def site_owner_mode() -> bool:
+    """True only where the OWNER runs the site (SITE_OWNER_MODE=1 in .env).
+
+    Learning from chat and the "Teach how I reply" form change what every later visitor is told,
+    so visitors must never reach them. Never set this where the site is public.
+    """
+    return (get_setting("SITE_OWNER_MODE") or "").lower() in ("1", "true", "yes")
+
+
 def get_gemini_api_key() -> str | None:
     """Return the configured Gemini API key from .env or config.py."""
     return get_setting("GEMINI_API_KEY")
@@ -410,7 +419,7 @@ def generate_twin_reply(
     if result.ok:
         if model_cache is not None:
             model_cache["model"] = result.model
-        if learn_from_user:
+        if learn_from_user and site_owner_mode():  # a visitor's words must never become the persona
             schedule_style_learning(question)
         return result.text, True
     return _synthesized_reply(question, live_context, github_context, result.error), False

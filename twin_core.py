@@ -152,14 +152,38 @@ def _history_messages(history: list[dict[str, str]] | None) -> list[dict[str, st
     return out
 
 
+# Visitors get ONE reply whenever nothing could be answered, whatever the reason. Different
+# wording for "word not understood" and "no facts on that topic" would let a visitor probe
+# which words the owner has taught (audit P6).
+PUBLIC_NO_INFO = (
+    "I don't have information about that yet. You're welcome to ask about Gui's projects, "
+    "skills, education or availability."
+)
+
+
+def _ids(raw: Any) -> list[int]:
+    """The model's used_fact_ids as ints (it sometimes sends "3" or "#3"), in order, no repeats."""
+    out: list[int] = []
+    for value in raw if isinstance(raw, list) else []:
+        if isinstance(value, str) and value.strip().lstrip("#").isdigit():
+            value = int(value.strip().lstrip("#"))
+        if isinstance(value, int) and not isinstance(value, bool) and value not in out:
+            out.append(value)
+    return out
+
+
 def answer_question(
     question: str,
-    audience: str = "owner",
+    *,
+    audience: str,
     record_unknown: bool = True,
-    source: str = "owner",
     history: list[dict[str, str]] | None = None,
 ) -> TwinReply:
-    """`history` = recent chat turns [{"role": "user"|"assistant", "content": ...}] for follow-ups."""
+    """Answer one question for `audience` ("owner" or "public"). There is no default audience on
+    purpose: a caller that forgets it must fail, not get owner-only facts.
+
+    `history` = recent chat turns [{"role": "user"|"assistant", "content": ...}] for follow-ups.
+    """
     if audience not in AUDIENCES:
         raise ValueError(f"Unknown audience {audience!r}")
     if audience != "owner":
@@ -194,6 +218,8 @@ def answer_question(
 
     # 2. Nothing understood: queue the words for owner review, no model call.
     if not analysis.topics:
+        if audience != "owner":
+            return TwinReply("not_understood", PUBLIC_NO_INFO, unknown_terms=analysis.unknown)
         if analysis.unknown:
             where = (
                 "I've added it to your review list."
@@ -211,10 +237,10 @@ def answer_question(
     # 3. Understood, but no facts stored: say so, no model call.
     facts = _facts_for(audience, analysis.topics)
     if not facts:
-        tail = " Tell me and I can save it." if audience == "owner" else ""
         return TwinReply(
             "no_info",
-            f"I don't have any information about {', '.join(topics)} yet.{tail}",
+            f"I don't have any information about {', '.join(topics)} yet. Tell me and I can save it."
+            if audience == "owner" else PUBLIC_NO_INFO,
             topics=topics,
             offer_answer_topic=topics[0] if audience == "owner" else None,
         )
@@ -268,17 +294,21 @@ def answer_question(
     if not result.ok:
         # Model unavailable: show the stored facts verbatim rather than nothing.
         listing = "\n".join(f"- {f['text']}" for f in facts)
+        why = f" ({result.error})" if audience == "owner" else ""  # visitors never see internals
         return TwinReply(
             "unavailable",
-            f"I couldn't reach the language model ({result.error}), so here are the matching facts as stored:\n{listing}",
+            f"I couldn't reach the language model{why}, so here are the matching facts as stored:\n{listing}",
             label=_label_for(facts), used_fact_ids=list(by_id), topics=topics,
         )
 
     parsed = _parse_json_reply(result.text)
     if parsed and isinstance(parsed.get("reply"), str) and parsed["reply"].strip():
-        raw_ids = parsed.get("used_fact_ids") or []
-        used = [by_id[i] for i in raw_ids if isinstance(i, int) and i in by_id]
+        raw_ids = _ids(parsed.get("used_fact_ids"))
+        used = [by_id[i] for i in raw_ids if i in by_id]
         asks = bool(parsed.get("asks_clarification"))  # a clarifying question needs no teaching prompt
+        # The label must never be dropped (A.5). If the model cited nothing, or cited ids it was
+        # not given, it can't be trusted about which facts it used: label from every fact supplied.
+        label_from = used if used and len(used) == len(raw_ids) else facts
 
         more_question = more_topic = None
         qa_used = [f for f in used if f["text"].startswith("Q:")]
@@ -293,7 +323,7 @@ def answer_question(
 
         return TwinReply(
             "answer", parsed["reply"].strip(),
-            label=_label_for(used), used_fact_ids=[f["id"] for f in used], topics=topics,
+            label=_label_for(label_from), used_fact_ids=[f["id"] for f in used], topics=topics,
             offer_answer_topic=(
                 topics[0] if audience == "owner" and not used and not asks and _is_single_question(question) else None
             ),

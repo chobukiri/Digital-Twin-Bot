@@ -202,7 +202,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | 6 Interview mode | Done (review-and-confirm design). Confirmed in Discord by the owner | 8ebf71e, f5ad3a2 |
 | Command menu (`action` panel with Close, `!commands` list) | Done. Confirmed in Discord by the owner | 8199608, 2ac82a0 |
 | Keys rotated (after a screenshot exposed them) | Done 2026-11-29: Supabase secret, Discord, Twin Power, GitHub and Gemini replaced and checked | — |
-| Improvement audit (before step 7) | **Next.** Prompt ready in `docs/AUDIT_PROMPT.md` (Opus, fresh session). Items are then done one per session (see "Next steps") | — |
+| Improvement audit (before step 7) | Done 2026-11-29. Sessions 1 (permanent tests) and 2 (privacy fixes P1, P2, P4, P5, P6 cheap part, P7 in `twin_core`, P8, B15) done. **Next: session 3** (B1, B3, B5, B6) | — |
+| Permanent tests (`tests/`, `python -m pytest`) | Done. Fake Supabase with the RLS rules, fake Discord, scripted model, no network. B5 and B6 are expected failures until session 3 | — |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
@@ -228,6 +229,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **An interview in progress is held in memory.** A restart during the questions loses those answers. Once the review is posted it is stored and survives restarts.
 - **Sleep detection depends on Windows.** The sleep notice relies on Windows sending its suspend message. Some laptops with "Modern Standby" may not, and then the clock-jump check reports it after waking instead.
 - **The bot runs on the PC.** With the PC off, only `/bot status` and `/bot start` (Supabase) answer. Always-on hosting is listed under "Later".
+- **Visitors and taught words (rest of audit P6).** Visitors now get one identical reply whenever nothing can be answered. But a word the owner taught that maps to a topic with public facts still reaches the model, so its wording can differ. The full fix (public vocabulary from public facts only, no anon read on `term_aliases` / `custom_keywords`) is due before Milestone 2.
 - **`/bot` belongs to a second app ("Twin Power")** because the main bot can't use an Interactions Endpoint URL without moving all its buttons off the gateway.
 
 

@@ -351,53 +351,59 @@ with st.popover("🤖"):
         on_change=_queue_quick_prompt,
     )
 
+    # Learning and teaching change what every later visitor is told, so they exist only for the
+    # owner (SITE_OWNER_MODE=1 in .env). Visitors never see them and their chat is never learned.
+    owner_mode = ai_service.site_owner_mode()
+    learn_mode = False
     with st.container(horizontal=True, vertical_alignment="center"):
-        learn_mode = st.toggle(
-            "Learn my style",
-            value=True,
-            key="twin_learn_mode",
-            help="Learns your phrasing & preferences while you chat. Turn off before public sharing.",
-        )
+        if owner_mode:
+            learn_mode = st.toggle(
+                "Learn my style",
+                value=False,
+                key="twin_learn_mode",
+                help="Owner only: learns your phrasing and preferences while you chat.",
+            )
         if len(st.session_state.twin_messages) > 1:
             if st.button("Clear Chat", key="clear_floating_chat"):
                 st.session_state.twin_messages = st.session_state.twin_messages[:1]
                 st.rerun()
 
-    with st.expander("🧠 Teach how I reply"):
-        mem = twin_memory.load_memory()
-        st.caption(
-            f"Learned: {len(mem['style_traits'])} style traits · "
-            f"{len(mem['reply_examples'])} reply examples · "
-            f"{len(mem['learned_facts'])} notes"
-        )
-        with st.form(key="teach_style_form", clear_on_submit=True):
-            sample_prompt = st.text_input(
-                "If someone says (optional for style rule)",
-                placeholder="e.g. How do you handle tight deadlines?",
+    if owner_mode:
+        with st.expander("🧠 Teach how I reply"):
+            mem = twin_memory.load_memory()
+            st.caption(
+                f"Learned: {len(mem['style_traits'])} style traits · "
+                f"{len(mem['reply_examples'])} reply examples · "
+                f"{len(mem['learned_facts'])} notes"
             )
-            sample_reply = st.text_input(
-                "How I reply / style rule",
-                placeholder="e.g. I break it down fast and ship a working build first.",
-            )
-            teach_submitted = st.form_submit_button("Save Style / Example", width="stretch")
-        if teach_submitted and sample_reply.strip():
-            if sample_prompt.strip():
-                twin_memory.add_reply_example(sample_prompt, sample_reply, sync_supabase=True)
-            else:
-                twin_memory.add_style_trait(sample_reply, sync_supabase=True)
-            st.toast("Saved to Digital Twin memory!", icon=":material/check:")
-            st.rerun()
-
-        if mem["style_traits"] or mem["reply_examples"] or mem["learned_facts"]:
-            for t in mem["style_traits"][-3:]:
-                st.caption(f"• Style: {t}")
-            for ex in mem["reply_examples"][-2:]:
-                st.caption(f"• \"{ex.get('prompt', '')}\" → \"{ex.get('reply', '')}\"")
-            for f in mem["learned_facts"][-2:]:
-                st.caption(f"• Note: {f}")
-            if st.button("Reset Local Learned Style", key="reset_twin_memory"):
-                twin_memory.clear_local_memory()
+            with st.form(key="teach_style_form", clear_on_submit=True):
+                sample_prompt = st.text_input(
+                    "If someone says (optional for style rule)",
+                    placeholder="e.g. How do you handle tight deadlines?",
+                )
+                sample_reply = st.text_input(
+                    "How I reply / style rule",
+                    placeholder="e.g. I break it down fast and ship a working build first.",
+                )
+                teach_submitted = st.form_submit_button("Save Style / Example", width="stretch")
+            if teach_submitted and sample_reply.strip():
+                if sample_prompt.strip():
+                    twin_memory.add_reply_example(sample_prompt, sample_reply, sync_supabase=True)
+                else:
+                    twin_memory.add_style_trait(sample_reply, sync_supabase=True)
+                st.toast("Saved to Digital Twin memory!", icon=":material/check:")
                 st.rerun()
+
+            if mem["style_traits"] or mem["reply_examples"] or mem["learned_facts"]:
+                for t in mem["style_traits"][-3:]:
+                    st.caption(f"• Style: {t}")
+                for ex in mem["reply_examples"][-2:]:
+                    st.caption(f"• \"{ex.get('prompt', '')}\" → \"{ex.get('reply', '')}\"")
+                for f in mem["learned_facts"][-2:]:
+                    st.caption(f"• Note: {f}")
+                if st.button("Reset Local Learned Style", key="reset_twin_memory"):
+                    twin_memory.clear_local_memory()
+                    st.rerun()
 
     query = st.session_state.pop("pending_twin_query", None)
     if query:
