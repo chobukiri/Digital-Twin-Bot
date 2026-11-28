@@ -8,6 +8,7 @@ import requests
 
 from database import get_setting, supabase_admin as supabase
 import facts_store
+import review_board
 import twin_core
 import twin_memory
 import vocab
@@ -61,9 +62,15 @@ def _fetch_latest_commit(repo_name: str) -> requests.Response:
 
 
 # ---------------------------------------------------------------------------
-# Digital Twin commands and buttons (PLAN.md step 3; sections A, D, E, F)
+# Digital Twin commands and buttons (PLAN.md step 3; sections A, D, E, E2, F)
 # ---------------------------------------------------------------------------
 _CID = "tw"  # custom_id prefix for every Digital Twin button / menu / form
+
+# Review cards live here (falls back to the console channel if not set).
+REVIEW_CHANNEL_ID = _parse_id("TWIN_REVIEW_CHANNEL_ID") or CONSOLE_CHANNEL_ID
+_ALLOWED_CHANNELS = {c for c in (CONSOLE_CHANNEL_ID, REVIEW_CHANNEL_ID) if c is not None}
+_REVIEW_POLL_SEC = 45
+_review_task: asyncio.Task | None = None
 
 
 async def _send_chunks(channel, text: str) -> None:
@@ -80,29 +87,26 @@ def _proposal_view(proposal_id: int) -> discord.ui.View:
     return view
 
 
-def _unknown_view(term_id: int) -> discord.ui.View:
-    view = discord.ui.View(timeout=None)
-    view.add_item(discord.ui.Select(
-        placeholder="Map to a topic…",
-        custom_id=f"{_CID}:unk:map:{term_id}",
-        options=[discord.SelectOption(label=t, value=t) for t in facts_store.TOPICS],
-    ))
-    view.add_item(discord.ui.Button(
-        label="Type a term", style=discord.ButtonStyle.primary, custom_id=f"{_CID}:unk:type:{term_id}"))
-    view.add_item(discord.ui.Button(
-        label="Ignore", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:unk:ignore:{term_id}"))
-    return view
-
-
-class _TypeTermModal(discord.ui.Modal):
-    """Form for 'Type a term'. The submission is handled in on_interaction."""
+class _WriteTermModal(discord.ui.Modal):
+    """'Write my own' form. The submission is handled in on_interaction."""
 
     def __init__(self, term_id: int):
-        super().__init__(title="Map this word to a term", custom_id=f"{_CID}:unkm:{term_id}")
+        super().__init__(title="Write the term it means", custom_id=f"{_CID}:unkm:{term_id}")
         self.add_item(discord.ui.TextInput(
-            label="Term or topic it means", custom_id="term",
-            placeholder="e.g. internship, projects, skills", max_length=60,
+            label="What does it mean?", custom_id="term",
+            placeholder="e.g. internship, projects, food preferences", max_length=60,
         ))
+
+
+def _topic_picker_view(term_id: int, term: str) -> discord.ui.View:
+    """Shown when the typed term is new: which topic does it belong to?"""
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Select(
+        placeholder="Which topic does it belong to?",
+        custom_id=f"{_CID}:unk:newterm:{term_id}|{term}",
+        options=[discord.SelectOption(label=t, value=t) for t in facts_store.TOPICS],
+    ))
+    return view
 
 
 def _find_value(node, key: str = "term") -> str | None:
@@ -119,13 +123,18 @@ def _find_value(node, key: str = "term") -> str | None:
     return None
 
 
-async def _finish(interaction: discord.Interaction, result: str) -> None:
-    """Show the outcome. Success/no-op removes the buttons; errors keep them for a retry."""
-    if result.startswith("❌") or "isn't a topic" in result or result.startswith("Can't map"):
-        await interaction.followup.send(result, ephemeral=True)
-        return
-    original = interaction.message.content if interaction.message else ""
-    await interaction.message.edit(content=f"{original}\n\n{result}", view=None)
+async def _review_loop() -> None:
+    """Posts new review cards by itself, so the owner only has to open the channel."""
+    try:
+        await review_board.sync(client, REVIEW_CHANNEL_ID, verify=True)
+    except Exception:
+        logger.exception("Initial review sync failed")
+    while True:
+        await asyncio.sleep(_REVIEW_POLL_SEC)
+        try:
+            await review_board.sync(client, REVIEW_CHANNEL_ID)
+        except Exception:
+            logger.exception("Review sync failed")
 
 
 async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
@@ -144,6 +153,8 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
             return True
         prefix = "" if audience == "owner" else "👀 _Preview: what a visitor would see_\n"
         await _send_chunks(message.channel, prefix + reply.render())
+        if reply.kind == "not_understood" and reply.unknown_terms:
+            await review_board.sync(client, REVIEW_CHANNEL_ID)  # card appears right away
         return True
 
     if cmd == "!alias":
@@ -161,20 +172,41 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         return True
 
     if cmd == "!unknown":
-        rows = await asyncio.to_thread(vocab.list_pending_unknown, 5)
-        if not rows:
+        count = await review_board.sync(client, REVIEW_CHANNEL_ID, verify=True)
+        if count == 0:
             await message.channel.send("🎉 No words waiting for review.")
-            return True
-        await message.channel.send(f"📝 **{len(rows)} word(s) waiting for review** (most frequent first):")
-        for r in rows:
-            example = (r.get("example_question") or "").replace("\n", " ")[:150]
-            await message.channel.send(
-                f"**{r['term']}** · seen {r['seen_count']}×\n> {example}",
-                view=_unknown_view(r["id"]),
-            )
+        else:
+            where = "this channel" if REVIEW_CHANNEL_ID == message.channel.id else f"<#{REVIEW_CHANNEL_ID}>"
+            await message.channel.send(f"📝 {count} word(s) waiting for review in {where}.")
         return True
 
     return False
+
+
+async def _finish_proposal(interaction: discord.Interaction, result: str) -> None:
+    """Show the outcome of an alias proposal. Errors keep the buttons so the owner can retry."""
+    if result.startswith("❌"):
+        await interaction.followup.send(result, ephemeral=True)
+        return
+    original = interaction.message.content if interaction.message else ""
+    await interaction.message.edit(content=f"{original}\n\n{result}", view=None)
+
+
+async def _finish_unknown(interaction: discord.Interaction, term_id: int, ok: bool, msg: str) -> None:
+    """Failure: keep the card and explain. Success: delete the card and confirm privately."""
+    if not ok:
+        await interaction.followup.send(msg, ephemeral=True)
+        return
+    row = await asyncio.to_thread(vocab.get_unknown, term_id)
+    if row:
+        await review_board.delete_card(client, REVIEW_CHANNEL_ID, row)
+    if interaction.message is not None and interaction.message.flags.ephemeral:
+        try:  # the topic picker is a private message: replace it with the result
+            await interaction.edit_original_response(content=msg, view=None)
+            return
+        except discord.HTTPException:
+            pass
+    await interaction.followup.send(msg, ephemeral=True)
 
 
 @client.event
@@ -186,53 +218,79 @@ async def on_interaction(interaction: discord.Interaction):
     if (
         OWNER_DISCORD_ID is None
         or interaction.user.id != OWNER_DISCORD_ID
-        or interaction.channel_id != CONSOLE_CHANNEL_ID
+        or interaction.channel_id not in _ALLOWED_CHANNELS
     ):
         await interaction.response.send_message("Only the owner can use these controls.", ephemeral=True)
         return
 
-    parts = custom_id.split(":")
+    # custom_id shapes:  tw:<area>:<action>:<id>[|<extra>]   and   tw:unkm:<id>  (form)
+    parts = custom_id.split(":", 3)
+    area = parts[1] if len(parts) > 1 else ""
+    if area == "unkm":
+        action, rest = "", (parts[2] if len(parts) > 2 else "")
+    else:
+        action = parts[2] if len(parts) > 2 else ""
+        rest = parts[3] if len(parts) > 3 else ""
+    id_text, _, extra = rest.partition("|")
     try:
-        obj_id = int(parts[-1])
+        obj_id = int(id_text)
     except ValueError:
         return
-    area = parts[1]
-    action = parts[2] if len(parts) == 4 else ""
 
     try:
-        if area == "unk" and action == "type":
-            await interaction.response.send_modal(_TypeTermModal(obj_id))
+        if area == "unk" and action == "write":
+            await interaction.response.send_modal(_WriteTermModal(obj_id))
             return
 
-        await interaction.response.defer()
-        if area == "prop" and action == "approve":
-            result = await asyncio.to_thread(twin_core.apply_proposal, obj_id)
-        elif area == "prop" and action == "cancel":
-            result = await asyncio.to_thread(twin_core.cancel_proposal, obj_id)
+        if area == "unkm":
+            await interaction.response.defer(ephemeral=True)
+        else:
+            await interaction.response.defer()
+
+        if area == "prop" and action in ("approve", "cancel"):
+            fn = twin_core.apply_proposal if action == "approve" else twin_core.cancel_proposal
+            await _finish_proposal(interaction, await asyncio.to_thread(fn, obj_id))
         elif area == "unk" and action == "map":
             chosen = (data.get("values") or [""])[0]
-            result = await asyncio.to_thread(twin_core.map_unknown, obj_id, chosen)
+            ok, msg = await asyncio.to_thread(twin_core.map_unknown, obj_id, chosen)
+            await _finish_unknown(interaction, obj_id, ok, msg)
+        elif area == "unk" and action == "accept":
+            ok, msg = await asyncio.to_thread(twin_core.accept_suggestion, obj_id)
+            await _finish_unknown(interaction, obj_id, ok, msg)
         elif area == "unk" and action == "ignore":
-            result = await asyncio.to_thread(twin_core.ignore_unknown, obj_id)
+            ok, msg = await asyncio.to_thread(twin_core.ignore_unknown, obj_id)
+            await _finish_unknown(interaction, obj_id, ok, msg)
+        elif area == "unk" and action == "newterm":
+            topic = (data.get("values") or [""])[0]
+            ok, msg = await asyncio.to_thread(twin_core.map_unknown_new_term, obj_id, extra, topic)
+            await _finish_unknown(interaction, obj_id, ok, msg)
         elif area == "unkm":
             typed = _find_value(data.get("components") or []) or ""
-            result = await asyncio.to_thread(twin_core.map_unknown, obj_id, typed)
-        else:
-            return
-        await _finish(interaction, result)
+            status, msg = await asyncio.to_thread(twin_core.map_unknown_typed, obj_id, typed)
+            if status == "need_topic":
+                await interaction.followup.send(
+                    f"I don't know **{msg}** yet. Which topic does it belong to?",
+                    view=_topic_picker_view(obj_id, msg), ephemeral=True,
+                )
+            else:
+                await _finish_unknown(interaction, obj_id, status in ("done", "stale"), msg)
     except Exception as exc:
         logger.exception("Interaction %s failed", custom_id)
+        text = f"❌ Something went wrong: {type(exc).__name__}"
         if interaction.response.is_done():
-            await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+            await interaction.followup.send(text, ephemeral=True)
         else:
-            await interaction.response.send_message(
-                f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+            await interaction.response.send_message(text, ephemeral=True)
 
 
 @client.event
 async def on_ready():
     print("✅ Digital Twin Bridge is ONLINE!")
     print(f"Logged in successfully as {client.user}")
+
+    global _review_task
+    if _review_task is None or _review_task.done():  # on_ready can fire again after reconnects
+        _review_task = asyncio.create_task(_review_loop())
 
 
 @client.event

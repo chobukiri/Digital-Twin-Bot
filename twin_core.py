@@ -111,7 +111,7 @@ def answer_question(
             if record_unknown:
                 vocab.record_unknown_terms(analysis.unknown, question, source)
             where = (
-                "I've added it to the `!unknown` review list."
+                "I've added it to your review list."
                 if audience == "owner" else "I've passed it on for review."
             )
             return TwinReply(
@@ -263,25 +263,116 @@ def cancel_proposal(proposal_id: int) -> str:
     return "This proposal was already handled."
 
 
-def map_unknown(term_id: int, canonical: str) -> str:
+def suggest_for_unknown(term: str, example: str) -> str | None:
+    """One model call: the closest EXISTING term for an unknown phrase, or None.
+
+    The suggestion is only kept if it is a real topic or keyword (checked in code).
+    """
+    if not llm.is_configured():
+        return None
+    lines = [f"- {topic}: {', '.join(words[:10])}" for topic, words in vocab.TOPIC_KEYWORDS.items()]
+    system = (
+        "You help a portfolio chatbot understand words it does not know yet.\n"
+        "Pick the ONE existing term the unknown phrase most plausibly means. Answer with a topic "
+        "name or one of the example keywords below.\n"
+        + "\n".join(lines) + "\n"
+        'If nothing fits, answer null.\nReturn JSON only: {"term": "<term or null>"}'
+    )
+    result = llm.generate(
+        system,
+        [{"role": "user", "content": f'Unknown phrase: "{term}"\nQuestion it appeared in: "{example}"'}],
+        temperature=0.2, max_tokens=60, json_mode=True,
+    )
+    if not result.ok:
+        return None
+    parsed = _parse_json_reply(result.text)
+    value = parsed.get("term") if parsed else None
+    if not isinstance(value, str):
+        return None
+    return vocab.validate_canonical(value)
+
+
+def review_card_text(row: dict[str, Any]) -> str:
+    lines = [f"📝 **{row['term']}** · seen {row['seen_count']}× · from: {row.get('source', 'owner')}"]
+    example = (row.get("example_question") or "").replace("\n", " ").strip()
+    if example:
+        lines.append(f"> {example[:200]}")
+    suggestion = row.get("suggestion")
+    if suggestion:
+        topics = ", ".join(sorted(vocab.topics_for_term(suggestion)))
+        lines.append(f"💡 Suggested meaning: **{suggestion}** (topic: {topics})")
+    else:
+        lines.append("💡 No suggestion. Pick a topic or write your own.")
+    return "\n".join(lines)
+
+
+# All review actions return (ok, message). ok=True also covers "already reviewed",
+# because the card should disappear in that case too.
+def _stale() -> tuple[bool, str]:
+    return True, "That word was already reviewed."
+
+
+def map_unknown(term_id: int, canonical: str) -> tuple[bool, str]:
     row = vocab.get_unknown(term_id)
     if row is None or row["status"] != "pending":
-        return "That word was already reviewed."
+        return _stale()
     norm_canonical = vocab.validate_canonical(canonical)
     if not norm_canonical:
-        return (
+        return False, (
             f"'{canonical.strip()}' isn't a topic or known keyword. "
             f"Topics: {', '.join(facts_store.TOPICS)}."
         )
     try:
         vocab.add_alias(row["term"], norm_canonical, created_by="owner")
     except ValueError as exc:
-        return f"Can't map '{row['term']}': {exc} You can press Ignore instead."
+        return False, f"Can't map '{row['term']}': {exc} You can press Ignore instead."
     vocab.resolve_unknown(term_id, "mapped", norm_canonical)
-    return f"✅ Learned: **{row['term']}** → **{norm_canonical}**."
+    return True, f"✅ Learned: **{row['term']}** → **{norm_canonical}**."
 
 
-def ignore_unknown(term_id: int) -> str:
+def accept_suggestion(term_id: int) -> tuple[bool, str]:
+    row = vocab.get_unknown(term_id)
+    if row is None or row["status"] != "pending":
+        return _stale()
+    if not row.get("suggestion"):
+        return False, "There's no suggestion for this word. Pick a topic or write your own."
+    return map_unknown(term_id, row["suggestion"])
+
+
+def map_unknown_typed(term_id: int, typed: str) -> tuple[str, str]:
+    """Owner typed their own term. Returns (status, message):
+    done | error | need_topic (message is the normalised new term) | stale.
+    """
+    row = vocab.get_unknown(term_id)
+    if row is None or row["status"] != "pending":
+        return "stale", "That word was already reviewed."
+    norm, err = vocab.validate_new_phrase(typed)
+    if not norm:
+        return "error", err
+    if vocab.validate_canonical(norm):
+        ok, msg = map_unknown(term_id, norm)
+        return ("done" if ok else "error"), msg
+    return "need_topic", norm
+
+
+def map_unknown_new_term(term_id: int, term: str, topic: str) -> tuple[bool, str]:
+    """Owner typed a brand-new term and picked its topic: save the keyword, then the alias."""
+    row = vocab.get_unknown(term_id)
+    if row is None or row["status"] != "pending":
+        return _stale()
+    try:
+        vocab.add_custom_keyword(term, topic)
+        if vocab.normalize_term(row["term"]) != vocab.normalize_term(term):
+            vocab.add_alias(row["term"], term, created_by="owner")
+    except ValueError as exc:
+        return False, f"Couldn't save it: {exc}"
+    vocab.resolve_unknown(term_id, "mapped", vocab.normalize_term(term))
+    if vocab.normalize_term(row["term"]) == vocab.normalize_term(term):
+        return True, f"✅ Learned **{term}** as a new keyword for **{topic}**."
+    return True, f"✅ Learned **{term}** (topic: {topic}), and **{row['term']}** → **{term}**."
+
+
+def ignore_unknown(term_id: int) -> tuple[bool, str]:
     if vocab.resolve_unknown(term_id, "ignored"):
-        return "Ignored. I won't ask about this word again unless it comes up again later."
-    return "That word was already reviewed."
+        return True, "Ignored. If it comes up again later I'll ask again."
+    return _stale()

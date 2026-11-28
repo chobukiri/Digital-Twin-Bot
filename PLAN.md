@@ -120,6 +120,18 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - The owner reviews pending terms with `!unknown`. Each term gets buttons: **Map to <topic or term>** (creates the alias in D), **Ignore**, or **Type a term**.
 - Visitor questions that hit unknown terms are queued the same way. They never create aliases directly.
 
+### E2. Review channel and learning from your own words (step 3 follow-up, confirmed by the owner)
+
+- **A separate `#twin-review` channel** is the owner's inbox for anything that needs a decision and wasn't just asked for. `#twin-console` stays for conversation. Set `TWIN_REVIEW_CHANNEL_ID` in `.env`; if unset, cards go to the console channel.
+- **Automatic posting.** A review card appears by itself when the bot meets a word it doesn't understand (a background check every 45 seconds, plus an immediate post after `!ask`). No command is needed. `!unknown` remains as a backup: it re-posts any missing cards and reports how many are open.
+- **One card per phrase.** Repeats edit the same card's "seen N×" count instead of posting duplicates.
+- **Resolved cards are deleted**, so the channel only ever shows open items. The decision stays in the database.
+- **Phrase grouping.** Neighbouring unknown words (up to 3) are queued as one phrase, so "favourite food" is one card, not two.
+- **Suggestion.** For each *new* phrase the bot makes one model call (never repeated for the same phrase) and proposes the closest existing term. Code accepts it only if it is a real topic or keyword; otherwise the card says there's no suggestion.
+- **Card buttons:** Accept suggestion (only when there is one), Write my own, a topic menu, and Ignore.
+- **Write my own:** the owner may type any term. If the term is already known it becomes the alias directly. If it is new, the bot asks which topic it belongs to and saves it as a new keyword (`custom_keywords`) plus the alias, so the vocabulary grows with each review.
+- **Not done:** "Write my own" on `!alias` proposals. There the owner already types both sides, so it adds nothing yet. It becomes useful once the bot proposes aliases itself.
+
 ### F. Reply style
 
 - Replies can be conversational and creative, to help the owner and visitors understand the answer. The model may rephrase and explain facts in its own words.

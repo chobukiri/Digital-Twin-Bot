@@ -1,13 +1,14 @@
 # vocab.py
-"""Word understanding for the Digital Twin (PLAN.md sections A.2, D, E).
+"""Word understanding for the Digital Twin (PLAN.md sections A.2, D, E, E2).
 
     question --tokenize--> words --aliases (D)--> known terms --keyword map--> topics
 
-* TOPIC_KEYWORDS is the built-in starting vocabulary (step 3).
-* term_aliases holds words the owner has taught ("job" -> "internship").
-* unknown_terms holds words the bot could not place, for `!unknown` review.
+* TOPIC_KEYWORDS is the built-in starting vocabulary.
+* custom_keywords are new keywords the owner taught (E2).
+* term_aliases hold words the owner mapped ("job" -> "internship").
+* unknown_terms hold phrases the bot could not place, for review cards.
 
-Pure functions here never call the language model.
+Functions here never call the language model.
 """
 from __future__ import annotations
 
@@ -75,7 +76,7 @@ TOPIC_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _build_keyword_index() -> dict[str, set[str]]:
+def _build_builtin_index() -> dict[str, set[str]]:
     index: dict[str, set[str]] = {}
     for topic, words in TOPIC_KEYWORDS.items():
         index.setdefault(topic, set()).add(topic)
@@ -84,7 +85,7 @@ def _build_keyword_index() -> dict[str, set[str]]:
     return index
 
 
-KEYWORD_TOPICS: dict[str, set[str]] = _build_keyword_index()
+BUILTIN_KEYWORD_TOPICS: dict[str, set[str]] = _build_builtin_index()
 MAX_PHRASE_WORDS = 3
 
 STOPWORDS = frozenset("""
@@ -94,6 +95,7 @@ will would shall should may might must i me my mine we us our you your yours he 
 his she her hers it its they them their this that these those there here what which
 who whom whose when where why how any some all each every no not only own same so
 than too very just also please tell know want wanna gonna give show let lets
+think thinks say says
 gui shi jun gui's anything something thing things much many more most really
 """.split())
 
@@ -115,23 +117,33 @@ def normalize_term(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Aliases (D)
+# Cached reads of owner-taught vocabulary
 # ---------------------------------------------------------------------------
-_ALIAS_TTL_SEC = 60
+_CACHE_TTL_SEC = 60
 _alias_cache: dict[str, tuple[float, dict[str, str]]] = {}
+_custom_cache: dict[str, tuple[float, dict[str, str]]] = {}
 
 
-def invalidate_alias_cache() -> None:
+def invalidate_caches() -> None:
     _alias_cache.clear()
+    _custom_cache.clear()
+
+
+# Backwards-compatible name used by earlier code.
+invalidate_alias_cache = invalidate_caches
+
+
+def _client_for(audience: str):
+    return supabase_admin if audience == "owner" else supabase
 
 
 def load_aliases(audience: str = "owner") -> dict[str, str]:
     """Active aliases only. The public audience reads through the publishable key."""
     cached = _alias_cache.get(audience)
-    if cached and time.monotonic() - cached[0] < _ALIAS_TTL_SEC:
+    if cached and time.monotonic() - cached[0] < _CACHE_TTL_SEC:
         return cached[1]
-    client = supabase_admin if audience == "owner" else supabase
     mapping: dict[str, str] = {}
+    client = _client_for(audience)
     if client is not None:
         try:
             rows = (
@@ -145,28 +157,63 @@ def load_aliases(audience: str = "owner") -> dict[str, str]:
     return mapping
 
 
-def topics_for_term(term: str) -> set[str]:
+def load_custom_keywords(audience: str = "owner") -> dict[str, str]:
+    """Owner-taught keywords: keyword -> topic."""
+    cached = _custom_cache.get(audience)
+    if cached and time.monotonic() - cached[0] < _CACHE_TTL_SEC:
+        return cached[1]
+    mapping: dict[str, str] = {}
+    client = _client_for(audience)
+    if client is not None:
+        try:
+            rows = (
+                client.table("custom_keywords").select("keyword, topic")
+                .eq("status", "active").execute().data or []
+            )
+            mapping = {normalize_term(r["keyword"]): r["topic"] for r in rows}
+        except Exception as exc:
+            logger.warning("Could not load custom_keywords (did you run sql/04?): %s", exc)
+    _custom_cache[audience] = (time.monotonic(), mapping)
+    return mapping
+
+
+def keyword_topics(audience: str = "owner") -> dict[str, set[str]]:
+    """Built-in keywords plus the owner's custom keywords."""
+    merged = dict(BUILTIN_KEYWORD_TOPICS)
+    for keyword, topic in load_custom_keywords(audience).items():
+        merged[keyword] = merged.get(keyword, set()) | {topic}
+    return merged
+
+
+def topics_for_term(term: str, audience: str = "owner") -> set[str]:
     """Topics a canonical term points at (a topic name points at itself)."""
-    return set(KEYWORD_TOPICS.get(normalize_term(term), set()))
+    return set(keyword_topics(audience).get(normalize_term(term), set()))
 
 
-def validate_canonical(term: str) -> str | None:
-    """A canonical term must be a topic or a built-in keyword. Returns it normalised."""
+def validate_canonical(term: str, audience: str = "owner") -> str | None:
+    """A canonical term must be a topic or a known keyword. Returns it normalised."""
     norm = normalize_term(term)
-    return norm if norm in KEYWORD_TOPICS else None
+    return norm if norm in keyword_topics(audience) else None
 
 
-def validate_alias(alias: str) -> tuple[str | None, str]:
-    """Returns (normalised alias, error message)."""
-    norm = normalize_term(alias)
+def validate_new_phrase(text: str) -> tuple[str | None, str]:
+    """Checks shared by alias words and new custom keywords. Returns (normalised, error)."""
+    norm = normalize_term(text)
     if not norm:
         return None, "The word is empty."
     if len(norm.split()) > MAX_PHRASE_WORDS:
         return None, f"Use at most {MAX_PHRASE_WORDS} words."
-    if norm in KEYWORD_TOPICS:
-        return None, f"'{norm}' is already a built-in keyword, so it doesn't need an alias."
     if all(w in STOPWORDS for w in norm.split()):
-        return None, f"'{norm}' is too common a word to use as an alias."
+        return None, f"'{norm}' is too common a word to use."
+    return norm, ""
+
+
+def validate_alias(alias: str) -> tuple[str | None, str]:
+    norm, err = validate_new_phrase(alias)
+    if not norm:
+        return None, err
+    if norm in keyword_topics("owner"):
+        return None, f"'{norm}' is already a known keyword, so it doesn't need an alias."
     return norm, ""
 
 
@@ -189,7 +236,25 @@ def add_alias(alias: str, canonical: str, created_by: str = "owner") -> dict[str
         "status": "active",
         "created_by": created_by,
     }).execute().data[0]
-    invalidate_alias_cache()
+    invalidate_caches()
+    return row
+
+
+def add_custom_keyword(keyword: str, topic: str) -> dict[str, Any]:
+    """Teach the bot a brand-new keyword for a topic."""
+    norm, err = validate_new_phrase(keyword)
+    if not norm:
+        raise ValueError(err)
+    if topic not in TOPICS:
+        raise ValueError(f"Unknown topic '{topic}'.")
+    if norm in keyword_topics("owner"):
+        raise ValueError(f"'{norm}' is already a known keyword.")
+    if supabase_admin is None:
+        raise RuntimeError("Supabase admin client is not configured.")
+    row = supabase_admin.table("custom_keywords").insert(
+        {"keyword": norm, "topic": topic, "status": "active"}
+    ).execute().data[0]
+    invalidate_caches()
     return row
 
 
@@ -200,7 +265,7 @@ def add_alias(alias: str, canonical: str, created_by: str = "owner") -> dict[str
 class Analysis:
     topics: set[str] = field(default_factory=set)
     matched: list[tuple[str, str]] = field(default_factory=list)  # (phrase as written, canonical)
-    unknown: list[str] = field(default_factory=list)              # meaningful words not understood
+    unknown: list[str] = field(default_factory=list)              # unknown PHRASES (up to 3 words each)
     small_talk: bool = False
 
 
@@ -213,28 +278,58 @@ def _is_meaningful(word: str) -> bool:
     )
 
 
+def _group_unknown_phrases(runs: list[list[str]]) -> list[str]:
+    """Neighbouring unknown words become one phrase (max 3 words); longer runs are split."""
+    phrases: list[str] = []
+    for run in runs:
+        # Split long runs into near-equal pieces (4 words -> 2+2, not 3+1).
+        pieces = -(-len(run) // MAX_PHRASE_WORDS)
+        size = -(-len(run) // pieces)
+        for start in range(0, len(run), size):
+            phrase = " ".join(run[start:start + size])
+            if phrase and phrase not in phrases:
+                phrases.append(phrase)
+    return phrases[:3]
+
+
 def analyze(text: str, audience: str = "owner") -> Analysis:
     tokens = tokenize(text)
     result = Analysis()
     aliases = load_aliases(audience)
-    leftovers: list[str] = []
+    index = keyword_topics(audience)
+
+    runs: list[list[str]] = []     # runs of consecutive unmatched meaningful words
+    current: list[str] = []
     i = 0
     while i < len(tokens):
+        matched_here = False
         for n in range(min(MAX_PHRASE_WORDS, len(tokens) - i), 0, -1):
             phrase = " ".join(tokens[i:i + n])
             canonical = aliases.get(phrase)
-            if canonical is None and phrase in KEYWORD_TOPICS:
+            if canonical is None and phrase in index:
                 canonical = phrase
             if canonical is not None:
-                topics = topics_for_term(canonical)
+                topics = set(index.get(canonical, set()))
                 if topics:
                     result.topics |= topics
                     result.matched.append((phrase, canonical))
+                    if current:
+                        runs.append(current)
+                        current = []
                     i += n
+                    matched_here = True
                     break
-        else:
-            leftovers.append(tokens[i])
-            i += 1
+        if matched_here:
+            continue
+        word = tokens[i]
+        if _is_meaningful(word):
+            current.append(word)
+        elif current:
+            runs.append(current)
+            current = []
+        i += 1
+    if current:
+        runs.append(current)
 
     # Small talk only when nothing matched (so "what is Gui good at" is NOT small talk).
     if not result.topics and tokens and any(t in SMALL_TALK for t in tokens) and all(
@@ -244,16 +339,12 @@ def analyze(text: str, audience: str = "owner") -> Analysis:
         return result
 
     if not result.topics:
-        seen: list[str] = []
-        for w in leftovers:
-            if _is_meaningful(w) and w not in seen:
-                seen.append(w)
-        result.unknown = seen[:3]
+        result.unknown = _group_unknown_phrases(runs)
     return result
 
 
 # ---------------------------------------------------------------------------
-# Not-understood queue (E)
+# Not-understood queue (E) and its review cards (E2)
 # ---------------------------------------------------------------------------
 def record_unknown_terms(terms: list[str], question: str, source: str = "owner") -> None:
     if supabase_admin is None or not terms:
@@ -280,12 +371,13 @@ def record_unknown_terms(terms: list[str], question: str, source: str = "owner")
             logger.warning("Could not record unknown term %r: %s", term, exc)
 
 
-def list_pending_unknown(limit: int = 5) -> list[dict[str, Any]]:
+def list_pending_unknown(limit: int = 25) -> list[dict[str, Any]]:
+    """Pending phrases, oldest first (so cards keep a stable order)."""
     if supabase_admin is None:
         return []
     return (
         supabase_admin.table("unknown_terms").select("*").eq("status", "pending")
-        .order("seen_count", desc=True).order("id").limit(limit).execute().data or []
+        .order("id").limit(limit).execute().data or []
     )
 
 
@@ -294,6 +386,19 @@ def get_unknown(term_id: int) -> dict[str, Any] | None:
         return None
     rows = supabase_admin.table("unknown_terms").select("*").eq("id", term_id).limit(1).execute().data
     return rows[0] if rows else None
+
+
+def set_suggestion(term_id: int, suggestion: str) -> None:
+    """Store the suggestion ('' means: tried, nothing suitable)."""
+    if supabase_admin is not None:
+        supabase_admin.table("unknown_terms").update({"suggestion": suggestion}).eq("id", term_id).execute()
+
+
+def set_card(term_id: int, message_id: str, seen_count: int) -> None:
+    if supabase_admin is not None:
+        supabase_admin.table("unknown_terms").update(
+            {"review_message_id": message_id, "posted_seen_count": seen_count}
+        ).eq("id", term_id).execute()
 
 
 def resolve_unknown(term_id: int, status: str, mapped_to: str | None = None) -> bool:
