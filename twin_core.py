@@ -377,3 +377,31 @@ def ignore_unknown(term_id: int) -> tuple[bool, str]:
     if vocab.resolve_unknown(term_id, "ignored"):
         return True, "Ignored. If it comes up again later I'll ask again."
     return _stale()
+
+
+# ---------------------------------------------------------------------------
+# Teaching the answer right after a mapping (owner-approved answers become facts)
+# ---------------------------------------------------------------------------
+def answer_topic_for(canonical: str | None) -> str | None:
+    """The fact topic an answer should be stored under for a mapped term."""
+    if not canonical:
+        return None
+    norm = vocab.normalize_term(canonical)
+    if norm in facts_store.TOPICS:
+        return norm
+    topics = sorted(vocab.topics_for_term(norm, "owner"))
+    return topics[0] if topics else None
+
+
+def save_answer(text: str, topic: str, visibility: str) -> str:
+    """Store the owner's answer as an active fact. Returns a user-facing message."""
+    try:
+        facts_store.add_fact(text, topic, visibility=visibility, source="owner")
+    except ValueError as exc:
+        return f"❌ Couldn't save the answer: {exc}"
+    except Exception as exc:
+        logger.exception("Saving answer failed")
+        return f"❌ Couldn't save the answer ({type(exc).__name__})."
+    where = "owner only" if visibility == "owner_only" else "public"
+    return f"✅ Saved the answer ({where}, topic: {topic}). Ask me again to test it."
+

@@ -192,21 +192,46 @@ async def _finish_proposal(interaction: discord.Interaction, result: str) -> Non
     await interaction.message.edit(content=f"{original}\n\n{result}", view=None)
 
 
+def _answer_view(topic: str) -> discord.ui.View:
+    """Optional buttons to teach the answer for a freshly mapped term."""
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(
+        label="Answer (owner only)", style=discord.ButtonStyle.primary,
+        custom_id=f"{_CID}:ans:owner_only:{topic}"))
+    view.add_item(discord.ui.Button(
+        label="Answer (public)", style=discord.ButtonStyle.success,
+        custom_id=f"{_CID}:ans:public:{topic}"))
+    return view
+
+
+class _AnswerModal(discord.ui.Modal):
+    """The answer form. Visibility was chosen by the button that opened it."""
+
+    def __init__(self, visibility: str, topic: str):
+        super().__init__(title=f"Answer for {topic}"[:45], custom_id=f"{_CID}:ansm:{visibility}:{topic}")
+        self.add_item(discord.ui.TextInput(
+            label="What should the bot say?", custom_id="answer",
+            style=discord.TextStyle.paragraph, max_length=1000,
+            placeholder="e.g. My favourite pizza topping is pepperoni.",
+        ))
+
+
 async def _finish_unknown(interaction: discord.Interaction, term_id: int, ok: bool, msg: str) -> None:
-    """Failure: keep the card and explain. Success: delete the card and confirm privately."""
+    """Failure: explain and keep the card. Success: remove the card, then offer to teach the answer."""
     if not ok:
         await interaction.followup.send(msg, ephemeral=True)
         return
     row = await asyncio.to_thread(vocab.get_unknown, term_id)
     if row:
         await review_board.delete_card(client, REVIEW_CHANNEL_ID, row)
-    if interaction.message is not None and interaction.message.flags.ephemeral:
-        try:  # the topic picker is a private message: replace it with the result
-            await interaction.edit_original_response(content=msg, view=None)
-            return
-        except discord.HTTPException:
-            pass
-    await interaction.followup.send(msg, ephemeral=True)
+    topic = twin_core.answer_topic_for(row.get("mapped_to")) if row else None
+    if topic:
+        await interaction.followup.send(
+            f"{msg}\n\nWant to teach the answer now? It's optional.",
+            view=_answer_view(topic), ephemeral=True,
+        )
+    else:
+        await interaction.followup.send(msg, ephemeral=True)
 
 
 @client.event
@@ -231,6 +256,15 @@ async def on_interaction(interaction: discord.Interaction):
     else:
         action = parts[2] if len(parts) > 2 else ""
         rest = parts[3] if len(parts) > 3 else ""
+    if area == "ans":  # answer button -> open the answer form
+        await interaction.response.send_modal(_AnswerModal(action, rest))
+        return
+    if area == "ansm":  # answer form submitted
+        answer = _find_value(data.get("components") or [], "answer") or ""
+        result = await asyncio.to_thread(twin_core.save_answer, answer, rest, action)
+        await interaction.response.send_message(result, ephemeral=True)
+        return
+
     id_text, _, extra = rest.partition("|")
     try:
         obj_id = int(id_text)
