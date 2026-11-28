@@ -68,6 +68,40 @@ Switch with `/model` before starting each step. The assistant should state the r
 - Build one milestone per session, and use `/clear` between steps so context doesn't grow.
 - Use a cheaper model for routine work (test lists, data import, small edits) and a stronger model only for design-heavy steps (model wrapper, confirm flow, leak test).
 
+## Decision rules (the "formula")
+
+Gemini never decides what is stored or who can see it. Code decides; Gemini only helps read and phrase text.
+
+### A. Answering a question
+
+1. **Pick the audience first, in code.** Owner chat in `#twin-console` → active facts of both visibilities. Public site → `list_public_facts()` only. The audience is never chosen by the model.
+2. **Retrieve facts deterministically.** Select active facts whose topic matches the question (keyword map, e.g. "internship" → availability, "project" → projects). If nothing matches, go to step 4.
+3. **Call Gemini only with the selected facts.** Gemini receives the question plus those facts and nothing else. Temperature 0.2. Its system prompt says: answer only from the facts provided; if they don't cover the question, say so.
+4. **No matching facts → canned reply, no model call.** "I don't have information about <topic>. Want to add it?" For owner chat this also opens an interview prompt. Gemini is never asked to guess.
+5. **Label from the facts used, in code.**
+   - Every cited fact `public` → "Public info:"
+   - Any cited fact `owner_only` → "From your private notes:"
+   - The label text lives in config.
+6. **Length.** Split replies over 1,900 characters into several messages.
+
+### B. Adding or updating a fact (owner only)
+
+1. **Extract, don't decide.** Gemini returns JSON `{text, topic, visibility}` for the owner's message. Code validates it against the fixed topic list, the visibility values, and the length limit. Any failure → ask the owner, nothing is saved.
+2. **Default visibility is `owner_only`.** Making a fact public requires the owner to pick it in the confirm buttons.
+3. **Match against existing active facts (code, not Gemini).** Normalise the text and compare word overlap with facts in the same topic.
+   - Overlap ≥ **0.6** → proposed **update**: the new row gets `supersedes_id` pointing at the old one, and the old one is set to `superseded`.
+   - Otherwise → proposed **add**.
+   - Start with 0.6 and tune it with the test list.
+4. **Always confirm.** The bot posts the proposal with buttons: Save (owner only), Save (public), Edit, Cancel. Proposals expire after 24 hours. Nothing is written until a button is pressed.
+5. **Delete = reject.** Removing a fact sets its status to `rejected`. Rows are never physically deleted, so `!history` can work later.
+6. **Visibility changes are separate.** `!hide <id>` and `!share <id>` change visibility on an existing fact, with a confirm step.
+
+### C. Visitor and interviewer input
+
+1. Always stored as `source = visitor` or `interviewer`, `status = pending`.
+2. Never used in answers until the owner approves it, which sets it to `active` and picks its visibility.
+3. Visitor text is data only. It cannot trigger the write path in section B.
+
 ## Build order
 
 ### Milestone 1 — private bot that knows the owner
