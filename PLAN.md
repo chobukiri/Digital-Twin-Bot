@@ -197,7 +197,9 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Answer quality (Q&A pairs, yes/no, several answers) | Done | 5333530, c258c37 |
 | Categories (Genre › Sub-genre › Item) | Done, backfilled. Facts #30 Dessert and #31 Pizza topping filed | b477ae3 |
 | 4 Channel chat (free chat, follow-ups, multi-question) | Done | 32f6db4, 18dfbef |
-| 5 Add / update / delete by chat | Built and tested against a fake database and a dry run with real Gemini. Real Discord clicks not yet confirmed | (this commit) |
+| 5 Add / update / delete by chat | Built and tested against a fake database and a dry run with real Gemini. Real Discord clicks not yet confirmed | 9daa25b |
+| Bot panel (sleep / restart / shut down / close) | Built, tested with fakes. Real Discord clicks not yet confirmed | 9daa25b … 777f864 |
+| 6 Interview mode | Built and tested against fakes and a dry run with real Gemini. Not yet tried in Discord | (this commit) |
 | Milestone 2 (public side) | Not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
@@ -220,6 +222,16 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **Cards.** Add and update cards: **Save (owner only)**, **Save (public)**, **Edit text** (form pre-filled with the text), **Cancel**, and a **topic menu**. Each one carries the one-line public warning (decision 3). Update cards show the old and the new text. Delete cards: **Delete** / **Cancel**. `!hide` / `!share` cards: **Make owner only** / **Make public** / **Cancel**. Unclear cards: **It's a fact** / **It's a question**. All are `fact` proposals (no new SQL) and are auto-ignored after 48 hours like the other cards.
 - **Saving.** Add: inserts the fact and files its category automatically. Update: inserts the new row with `supersedes_id`, then marks the old row `superseded`. If the old row changed in the meantime, the new row is rejected again and nothing changes. The new row keeps the old row's category. Delete: `rejected`. A saved fact's card keeps one **Change category** button. Double clicks are harmless.
 - **Commands.** `!facts` (also `!facts public`, `!facts private`, `!facts <topic>`), `!pending` (every open card with a link), `!delete <id>`, `!hide <id>`, `!share <id>`.
+
+## Step 6: interview mode (built, `interview.py`)
+
+- **Start:** `!interview <topic>` (projects, experience, education, skills, availability, contact, personal). Only one interview runs at a time. **End:** say `stop`, `done` or `!stop`.
+- **Flow:** the bot asks one question at a time (up to 10 per round, then `!interview <topic>` starts another). While an interview runs, **every message you type is the answer** to the current question, so ask normal questions after it ends. `skip` (or "idk", "no idea") moves on.
+- **Questions** come from the model, which sees the facts already stored on the topic (so it doesn't ask what is known), your facts from other topics (so it stays close to your real profile), and the questions already asked. It is told not to assume tools or experience you haven't mentioned. Code rejects empty, very long or repeated questions (also near-repeats, 60% overlap). If the model is unavailable or has nothing new, a built-in list of questions per topic is used.
+- **Answers** are split by the model into up to 3 short standalone first-person facts that keep every detail and add nothing. "lol nothing" gives no fact and the bot moves on. If the model is unavailable, the raw answer is kept as one `Q: ... | A: ...` fact.
+- **Each fact becomes a normal step 5 card** (Save owner only / Save public / Edit text / topic menu / Cancel). The topic is the interview's topic, chosen by code. Visibility is chosen only by the Save buttons. Exact duplicates are skipped, and a fact that overlaps an active one by 60% or more becomes an update card. The next question is asked straight away; cards wait up to 48 hours like any other.
+- **Ends** after 10 questions, when nothing new is left to ask, on `stop`, or after 30 minutes without a reply, with a summary (answered, skipped, cards waiting). The running interview is not saved, so a restart ends it; the cards already posted stay.
+- **Visitors** can't reach any of this: it only runs for the owner in the console channel.
 
 ## Bot panel: sleep, restart, shut down (built before step 6, `bot_control.py`)
 

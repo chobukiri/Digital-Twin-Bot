@@ -13,6 +13,7 @@ from database import get_setting, supabase_admin as supabase
 import bot_control
 import categories_store
 import facts_store
+import interview
 import proposals_store
 import review_board
 import twin_core
@@ -318,6 +319,98 @@ async def _chat(channel, text: str) -> None:
             await _answer_unlocked(channel, plan.question, "owner")
 
 
+# --- Interview mode (step 6): the bot asks, the owner answers, answers become fact cards ----
+_interview: interview.Session | None = None
+
+
+async def _interview_ask(channel) -> None:
+    """Ask the next question, or finish when the round is over."""
+    session = _interview
+    if session is None:
+        return
+    try:
+        async with channel.typing():
+            question = await asyncio.to_thread(interview.next_question, session)
+    except Exception:
+        logger.exception("Interview question failed")
+        question = None
+    if question is None:
+        await _interview_finish(channel)
+        return
+    await channel.send(
+        f"🎤 **Question {len(session.asked)} of {interview.MAX_QUESTIONS}** · {session.topic}\n{question}\n"
+        "_Just reply to answer · `skip` to skip · `stop` to finish._")
+
+
+async def _interview_finish(channel, idle: bool = False) -> None:
+    global _interview
+    session, _interview = _interview, None
+    if session is None:
+        return
+    head = "⌛ **Interview ended** (no reply for 30 minutes)." if idle else "🏁 **Interview finished.**"
+    lines = [f"{head} Topic: {session.topic} · {session.answered} answered, {session.skipped} skipped, "
+             f"{session.cards} card(s) waiting."]
+    if session.cards:
+        lines.append("Press **Save** on the cards above, or see `!pending`. Unsaved cards expire after 48 hours.")
+    if session.finished:
+        lines.append(f"Want more? `!interview {session.topic}` starts another round.")
+    await channel.send("\n".join(lines))
+
+
+async def _start_interview(channel, topic: str) -> None:
+    global _interview
+    async with _chat_lock:
+        if _interview is not None:
+            await channel.send(f"An interview about **{_interview.topic}** is already running. "
+                               "Say `stop` to end it first.")
+            return
+        _interview = interview.Session(topic)
+        await channel.send(
+            f"🎤 **Interview: {topic}.** I'll ask up to {interview.MAX_QUESTIONS} questions, one at a time. "
+            "Each answer becomes a card you can Save, Edit or Cancel, so nothing is stored by itself.")
+        await _interview_ask(channel)
+
+
+async def _interview_reply(channel, text: str) -> None:
+    """The owner's message while an interview is running is the answer to the current question."""
+    async with _chat_lock:
+        session = _interview
+        if session is None:
+            return
+        if interview.is_stop(text):
+            await _interview_finish(channel)
+            return
+        if interview.is_skip(text):
+            session.skipped += 1
+            await _interview_ask(channel)
+            return
+        try:
+            async with channel.typing():
+                facts = await asyncio.to_thread(interview.extract_facts, session.current or "", text)
+                plan = await asyncio.to_thread(twin_write.plan_texts, facts, session.topic)
+        except Exception as exc:
+            logger.exception("Interview answer failed")
+            await channel.send(f"❌ Something went wrong ({type(exc).__name__}). "
+                               "Send your answer again, or `skip`.")
+            return
+        session.touch()
+        if not facts:
+            session.skipped += 1
+            await channel.send("🤔 I couldn't find a fact in that, so I'll move on.")
+        else:
+            session.answered += 1
+        for note in plan.notes:
+            await channel.send(note)
+        for payload in plan.proposals:
+            try:
+                await _post_fact_card(channel, payload)
+                session.cards += 1
+            except Exception as exc:
+                logger.exception("Posting an interview card failed")
+                await channel.send(f"❌ Couldn't make the card: {type(exc).__name__}")
+        await _interview_ask(channel)
+
+
 # --- Fact cards: add / update / delete / visibility / unclear (step 5) ----------------------
 def _fact_view(proposal_id: int, payload: dict) -> discord.ui.View:
     view = discord.ui.View(timeout=None)
@@ -468,6 +561,23 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         except Exception as exc:
             logger.exception("%s failed", cmd)
             await message.channel.send(f"❌ Something went wrong: {type(exc).__name__}")
+        return True
+
+    if cmd == "!interview":
+        topic = interview.parse_topic(arg)
+        if topic is None:
+            await message.channel.send(
+                f"⚠️ Use: `!interview <topic>`. Topics: {', '.join(facts_store.TOPICS)}.")
+        else:
+            await _start_interview(message.channel, topic)
+        return True
+
+    if cmd == "!stop":
+        if _interview is None:
+            await message.channel.send("No interview is running.")
+        else:
+            async with _chat_lock:
+                await _interview_finish(message.channel)
         return True
 
     if cmd == "!newchat":
@@ -807,7 +917,7 @@ async def on_message(message):
     content = message.content.strip()
     if not content:
         return  # attachments, stickers, etc.
-    if bot_control.parse(content) == bot_control.PANEL:  # "bot panel", "bot panel", "!panel"
+    if bot_control.parse(content) == bot_control.PANEL:  # "bot panel", "!panel"
         await _open_panel(message.channel)
         return
     if _asleep:
@@ -816,8 +926,14 @@ async def on_message(message):
         except discord.HTTPException:
             pass
         return
+    if _interview is not None and _interview.idle:
+        async with _chat_lock:
+            await _interview_finish(message.channel, idle=True)
     if not content.startswith("!"):
-        await _chat(message.channel, content[:1000])  # free chat: questions, new facts, changes
+        if _interview is not None:  # during an interview every message is an answer
+            await _interview_reply(message.channel, content[:1000])
+        else:
+            await _chat(message.channel, content[:1000])  # free chat: questions, new facts, changes
         return
 
     cmd, _, arg = content.partition(" ")

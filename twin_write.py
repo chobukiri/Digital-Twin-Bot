@@ -287,6 +287,31 @@ def plan_message(message: str) -> MessagePlan:
     return plan
 
 
+def plan_texts(texts: list[str], topic: str) -> MessagePlan:
+    """Proposal payloads for facts that are already worded (interview mode). Never writes.
+
+    Same rules as a typed statement: exact duplicates are skipped, and a fact that overlaps an
+    active one in the topic by 60% or more becomes an update card.
+    """
+    plan = MessagePlan()
+    facts = facts_store.list_facts(status="active")
+    seen: set[str] = set()
+    for raw in texts:
+        text, err = _fit_text(raw)
+        if text is None:
+            plan.notes.append(f"⚠️ {err} Skipped that one.")
+            continue
+        if text.lower() in seen:
+            continue
+        seen.add(text.lower())
+        duplicate = _exact(text, facts)
+        if duplicate is not None:
+            plan.notes.append(f"ℹ️ Already saved as fact #{duplicate['id']}, so I skipped: {text[:80]}")
+            continue
+        plan.proposals.append(_add_or_update_payload(text, topic, facts))
+    return plan
+
+
 def create_proposal(payload: dict[str, Any]) -> dict[str, Any]:
     return proposals_store.create("fact", payload)
 
