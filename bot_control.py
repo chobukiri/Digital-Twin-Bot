@@ -34,6 +34,8 @@ def parse(text: str) -> str | None:
 
 PANEL_AWAKE = "🟢 **Bot panel** · awake"
 PANEL_ASLEEP = "😴 **Bot panel** · asleep (press Wake up, or type `open bot panel`)"
+PANEL_CLOSED = "🔒 **Bot panel** · closed. Type `open bot panel` to open it again."
+PANEL_CLOSED_ASLEEP = "🔒 **Bot panel** · closed. I'm still asleep. Type `open bot panel` to wake me."
 MSG_WOKE = "☀️ I'm awake."
 MSG_RESTART = "🔄 Restarting. A new window opens and I'll say when I'm back."
 MSG_SHUTDOWN = ("🔌 Shutting down. To turn me on again, run `python main_bot.py` on your PC. "

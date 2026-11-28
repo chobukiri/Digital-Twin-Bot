@@ -151,6 +151,7 @@ def _control_view(asleep: bool) -> discord.ui.View:
         button("Sleep", discord.ButtonStyle.primary, "sleep")
         button("Restart", discord.ButtonStyle.secondary, "restart")
         button("Shut down", discord.ButtonStyle.danger, "shutdown")
+    button("Close", discord.ButtonStyle.secondary, "close")
     return view
 
 
@@ -211,6 +212,9 @@ async def _handle_control_interaction(interaction: discord.Interaction, action: 
     elif action == "restart":
         await message.edit(content=bot_control.MSG_RESTART, view=None)
         _schedule_exit(restart=True)
+    elif action == "close":  # only hides the panel; awake/asleep stays as it is
+        await message.edit(
+            content=bot_control.PANEL_CLOSED_ASLEEP if _asleep else bot_control.PANEL_CLOSED, view=None)
     elif action == "shutdown":
         await message.edit(content=bot_control.MSG_ASK_SHUTDOWN, view=_shutdown_confirm_view())
     elif action == "shutdownyes":
