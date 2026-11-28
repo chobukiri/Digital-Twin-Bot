@@ -7,7 +7,10 @@ import discord
 import requests
 
 from database import get_setting, supabase_admin as supabase
+import facts_store
+import twin_core
 import twin_memory
+import vocab
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +60,175 @@ def _fetch_latest_commit(repo_name: str) -> requests.Response:
     return requests.get(url, headers=headers, params={"per_page": 1}, timeout=10)
 
 
+# ---------------------------------------------------------------------------
+# Digital Twin commands and buttons (PLAN.md step 3; sections A, D, E, F)
+# ---------------------------------------------------------------------------
+_CID = "tw"  # custom_id prefix for every Digital Twin button / menu / form
+
+
+async def _send_chunks(channel, text: str) -> None:
+    for chunk in twin_core.split_message(text):
+        await channel.send(chunk)
+
+
+def _proposal_view(proposal_id: int) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(
+        label="Save", style=discord.ButtonStyle.success, custom_id=f"{_CID}:prop:approve:{proposal_id}"))
+    view.add_item(discord.ui.Button(
+        label="Cancel", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:prop:cancel:{proposal_id}"))
+    return view
+
+
+def _unknown_view(term_id: int) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Select(
+        placeholder="Map to a topic…",
+        custom_id=f"{_CID}:unk:map:{term_id}",
+        options=[discord.SelectOption(label=t, value=t) for t in facts_store.TOPICS],
+    ))
+    view.add_item(discord.ui.Button(
+        label="Type a term", style=discord.ButtonStyle.primary, custom_id=f"{_CID}:unk:type:{term_id}"))
+    view.add_item(discord.ui.Button(
+        label="Ignore", style=discord.ButtonStyle.secondary, custom_id=f"{_CID}:unk:ignore:{term_id}"))
+    return view
+
+
+class _TypeTermModal(discord.ui.Modal):
+    """Form for 'Type a term'. The submission is handled in on_interaction."""
+
+    def __init__(self, term_id: int):
+        super().__init__(title="Map this word to a term", custom_id=f"{_CID}:unkm:{term_id}")
+        self.add_item(discord.ui.TextInput(
+            label="Term or topic it means", custom_id="term",
+            placeholder="e.g. internship, projects, skills", max_length=60,
+        ))
+
+
+def _find_value(node, key: str = "term") -> str | None:
+    """Pull a text-input value out of a modal submission, whatever its nesting."""
+    if isinstance(node, dict):
+        if node.get("custom_id") == key and "value" in node:
+            return node["value"]
+        node = list(node.values())
+    if isinstance(node, list):
+        for child in node:
+            found = _find_value(child, key)
+            if found is not None:
+                return found
+    return None
+
+
+async def _finish(interaction: discord.Interaction, result: str) -> None:
+    """Show the outcome. Success/no-op removes the buttons; errors keep them for a retry."""
+    if result.startswith("❌") or "isn't a topic" in result or result.startswith("Can't map"):
+        await interaction.followup.send(result, ephemeral=True)
+        return
+    original = interaction.message.content if interaction.message else ""
+    await interaction.message.edit(content=f"{original}\n\n{result}", view=None)
+
+
+async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
+    """Returns True if the command was a Digital Twin command."""
+    if cmd in ("!ask", "!askpublic"):
+        if not arg:
+            await message.channel.send(f"⚠️ Use: `{cmd} <question>`")
+            return True
+        audience = "owner" if cmd == "!ask" else "public"
+        try:
+            async with message.channel.typing():
+                reply = await asyncio.to_thread(twin_core.answer_question, arg, audience)
+        except Exception as exc:
+            logger.exception("answer_question failed")
+            await message.channel.send(f"❌ Something went wrong: {type(exc).__name__}")
+            return True
+        prefix = "" if audience == "owner" else "👀 _Preview: what a visitor would see_\n"
+        await _send_chunks(message.channel, prefix + reply.render())
+        return True
+
+    if cmd == "!alias":
+        alias, sep, canonical = arg.partition("=")
+        if not sep or not alias.strip() or not canonical.strip():
+            await message.channel.send("⚠️ Use: `!alias <word> = <term>`  e.g. `!alias industrial training = internship`")
+            return True
+        proposal, err = await asyncio.to_thread(twin_core.propose_alias, alias, canonical)
+        if err:
+            await message.channel.send(f"⚠️ {err}")
+            return True
+        await message.channel.send(
+            twin_core.describe_alias_proposal(proposal), view=_proposal_view(proposal["id"])
+        )
+        return True
+
+    if cmd == "!unknown":
+        rows = await asyncio.to_thread(vocab.list_pending_unknown, 5)
+        if not rows:
+            await message.channel.send("🎉 No words waiting for review.")
+            return True
+        await message.channel.send(f"📝 **{len(rows)} word(s) waiting for review** (most frequent first):")
+        for r in rows:
+            example = (r.get("example_question") or "").replace("\n", " ")[:150]
+            await message.channel.send(
+                f"**{r['term']}** · seen {r['seen_count']}×\n> {example}",
+                view=_unknown_view(r["id"]),
+            )
+        return True
+
+    return False
+
+
+@client.event
+async def on_interaction(interaction: discord.Interaction):
+    data = interaction.data or {}
+    custom_id = str(data.get("custom_id", ""))
+    if not custom_id.startswith(f"{_CID}:"):
+        return
+    if (
+        OWNER_DISCORD_ID is None
+        or interaction.user.id != OWNER_DISCORD_ID
+        or interaction.channel_id != CONSOLE_CHANNEL_ID
+    ):
+        await interaction.response.send_message("Only the owner can use these controls.", ephemeral=True)
+        return
+
+    parts = custom_id.split(":")
+    try:
+        obj_id = int(parts[-1])
+    except ValueError:
+        return
+    area = parts[1]
+    action = parts[2] if len(parts) == 4 else ""
+
+    try:
+        if area == "unk" and action == "type":
+            await interaction.response.send_modal(_TypeTermModal(obj_id))
+            return
+
+        await interaction.response.defer()
+        if area == "prop" and action == "approve":
+            result = await asyncio.to_thread(twin_core.apply_proposal, obj_id)
+        elif area == "prop" and action == "cancel":
+            result = await asyncio.to_thread(twin_core.cancel_proposal, obj_id)
+        elif area == "unk" and action == "map":
+            chosen = (data.get("values") or [""])[0]
+            result = await asyncio.to_thread(twin_core.map_unknown, obj_id, chosen)
+        elif area == "unk" and action == "ignore":
+            result = await asyncio.to_thread(twin_core.ignore_unknown, obj_id)
+        elif area == "unkm":
+            typed = _find_value(data.get("components") or []) or ""
+            result = await asyncio.to_thread(twin_core.map_unknown, obj_id, typed)
+        else:
+            return
+        await _finish(interaction, result)
+    except Exception as exc:
+        logger.exception("Interaction %s failed", custom_id)
+        if interaction.response.is_done():
+            await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+        else:
+            await interaction.response.send_message(
+                f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+
+
 @client.event
 async def on_ready():
     print("✅ Digital Twin Bridge is ONLINE!")
@@ -78,6 +250,9 @@ async def on_message(message):
 
     cmd, _, arg = content.partition(" ")
     arg = arg.strip()
+
+    if await _handle_twin_command(message, cmd, arg):
+        return
 
     # 1. Status Command
     if cmd == "!status":

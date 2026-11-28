@@ -7,6 +7,7 @@ import time
 from typing import Any
 import requests
 from database import get_setting, supabase
+import llm
 import twin_memory
 
 logger = logging.getLogger(__name__)
@@ -24,20 +25,6 @@ Core Projects:
 4. Expenses-Tracker- (https://github.com/chobukiri/Expenses-Tracker-): Flutter/Dart mobile expense app with SQLite (sqflite + path) local storage, OpenStreetMap (flutter_map + latlong2) location picking, category/monthly views, and audio feedback.
 5. Unity VR & Driving Builds: Unity/C# simulation work including Logitech G29 steering wheel integration.
 """
-
-CANDIDATE_MODELS = [
-    "gemini-3.5-flash-lite",
-    "gemini-flash-lite-latest",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-]
-
-GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-GEMINI_REQUEST_TIMEOUT_SEC = 15
-GEMINI_TOTAL_BUDGET_SEC = 30
-_GEMINI_MIN_ATTEMPT_SEC = 3
-# Errors that will fail identically on every model (bad/missing key, bad request).
-_GEMINI_FATAL_STATUS = {400, 401, 403}
 
 _GITHUB_CACHE: dict[str, Any] = {"ts": 0.0, "text": ""}
 _GITHUB_CACHE_TTL_SEC = 600
@@ -278,144 +265,24 @@ def log_visitor_question(question: str) -> None:
         logger.warning("Could not log visitor question: %s", exc)
 
 
-def _discover_generate_model(
-    api_key: str,
-    skip_models: set[str] | None = None,
-    timeout: float = 10,
-) -> str | None:
-    """Query available text-chat Gemini models for this API key if defaults fail."""
-    skip = skip_models or set()
-    try:
-        resp = requests.get(
-            GEMINI_BASE_URL,
-            headers={"x-goog-api-key": api_key},
-            params={"pageSize": 1000},
-            timeout=timeout,
-        )
-        resp.raise_for_status()
-        models = resp.json().get("models") or []
-        excluded = (
-            "embedding",
-            "tts",
-            "image",
-            "robotics",
-            "computer-use",
-            "transcribe",
-            "lyria",
-            "nano-banana",
-            "deep-research",
-            "antigravity",
-            "omni",
-        )
-        chat_candidates: list[str] = []
-        for m in models:
-            name = (m.get("name") or "").replace("models/", "")
-            methods = m.get("supportedGenerationMethods") or []
-            if (
-                name not in skip
-                and "generateContent" in methods
-                and "gemini" in name
-                and not any(tag in name for tag in excluded)
-            ):
-                chat_candidates.append(name)
-
-        for name in reversed(chat_candidates):
-            if "flash" in name:
-                return name
-        if chat_candidates:
-            return chat_candidates[-1]
-    except Exception as exc:
-        logger.warning("Gemini model discovery failed: %s", exc)
-    return None
-
-
-def _build_gemini_contents(
-    question: str,
-    chat_history: list[dict[str, Any]] | None,
-) -> list[dict[str, Any]]:
-    """Format chat history so turns start with 'user' and strictly alternate."""
-    contents: list[dict[str, Any]] = []
-    if chat_history:
-        for msg in chat_history[-16:]:
-            role = "user" if msg.get("role") == "user" else "model"
-            txt = (msg.get("content") or "").strip()
-            if not txt:
-                continue
-            if not contents and role == "model":
-                continue
-            if contents and contents[-1]["role"] == role:
-                contents[-1]["parts"].append({"text": txt})
-            else:
-                contents.append({"role": role, "parts": [{"text": txt}]})
-
-    cleaned_question = question.strip()
-    if contents and contents[-1]["role"] == "user":
-        contents[-1]["parts"].append({"text": cleaned_question})
-    else:
-        contents.append({"role": "user", "parts": [{"text": cleaned_question}]})
-    return contents
-
-
-def _call_gemini(
-    model_name: str,
-    api_key: str,
-    payload: dict[str, Any],
-    timeout: float = GEMINI_REQUEST_TIMEOUT_SEC,
-) -> tuple[str | None, int | None, str]:
-    """Send a single generateContent request without exposing the API key in URLs."""
-    url = f"{GEMINI_BASE_URL}/{model_name}:generateContent"
-    try:
-        resp = requests.post(
-            url,
-            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-            json=payload,
-            timeout=timeout,
-        )
-        if resp.status_code != 200:
-            return None, resp.status_code, f"HTTP {resp.status_code} for {model_name}"
-
-        data = resp.json()
-        candidates = data.get("candidates") or []
-        if not candidates:
-            block_reason = (data.get("promptFeedback") or {}).get("blockReason", "no candidates")
-            return None, 200, f"Empty Gemini response ({block_reason})"
-
-        parts = (candidates[0].get("content") or {}).get("parts") or []
-        text_out = "".join(
-            p.get("text", "") for p in parts if not p.get("thought")
-        ).strip()
-        if text_out:
-            return text_out, 200, ""
-        return None, 200, f"Empty text from {model_name}"
-    except requests.RequestException as exc:
-        return None, None, f"Network error for {model_name}: {type(exc).__name__}"
-    except Exception as exc:
-        return None, None, f"Unexpected error for {model_name}: {type(exc).__name__}"
-
-
-def _learn_from_message_sync(user_message: str, api_key: str, model_name: str) -> None:
+def _learn_from_message_sync(user_message: str) -> None:
     """Analyze a user message to capture reply style traits and preferences."""
     extraction_prompt = (
-        "Analyze this message written by Gui so his AI Digital Twin can mirror how he replies and remember his preferences.\n"
+        "Analyze this message written by Gui so the AI Digital Twin can mirror how Gui replies and remember Gui's preferences.\n"
         "Return strict JSON with keys:\n"
-        '- "style_trait": string or null (a short observation about his tone, phrasing, sentence length, or reply preference if clearly shown; otherwise null)\n'
-        '- "fact": string or null (only if he states a concrete personal preference, habit, or fact about himself; otherwise null)\n'
+        '- "style_trait": string or null (a short observation about tone, phrasing, sentence length, or reply preference if clearly shown; otherwise null)\n'
+        '- "fact": string or null (only if the message states a concrete personal preference, habit, or fact; otherwise null)\n'
         "Do NOT record transient questions unless they state a clear style rule (e.g. 'reply shorter') or personal fact.\n\n"
         f"Message: {user_message}"
     )
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": extraction_prompt}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "maxOutputTokens": 200,
-            "responseMimeType": "application/json",
-        },
-    }
-    text_out, _, _ = _call_gemini(model_name, api_key, payload)
-    if not text_out:
+    result = llm.generate(
+        "", [{"role": "user", "content": extraction_prompt}],
+        temperature=0.2, max_tokens=200, json_mode=True,
+    )
+    if not result.ok:
         return
     try:
-        parsed = json.loads(text_out)
+        parsed = json.loads(result.text)
         if isinstance(parsed, dict):
             trait = parsed.get("style_trait")
             fact = parsed.get("fact")
@@ -427,17 +294,12 @@ def _learn_from_message_sync(user_message: str, api_key: str, model_name: str) -
         logger.debug("Style extraction parse skipped: %s", exc)
 
 
-def schedule_style_learning(user_message: str, api_key: str, model_name: str) -> None:
+def schedule_style_learning(user_message: str) -> None:
     """Run style/fact extraction in a daemon thread so chat replies stay fast."""
     cleaned = user_message.strip()
     if len(cleaned.split()) < 3:
         return
-    thread = threading.Thread(
-        target=_learn_from_message_sync,
-        args=(cleaned, api_key, model_name),
-        daemon=True,
-    )
-    thread.start()
+    threading.Thread(target=_learn_from_message_sync, args=(cleaned,), daemon=True).start()
 
 
 def _synthesized_reply(
@@ -515,9 +377,7 @@ def generate_twin_reply(
     is_portfolio = _is_portfolio_query(question, chat_history)
     live_context = fetch_live_supabase_context() if is_portfolio else ""
     github_context = fetch_github_context() if is_portfolio else ""
-    api_key = get_gemini_api_key()
-
-    if not api_key:
+    if not llm.is_configured():
         return (
             _synthesized_reply(question, live_context, github_context, "GEMINI_API_KEY not found in .env"),
             False,
@@ -542,59 +402,15 @@ def generate_twin_reply(
             f"--- LIVE SUPABASE NOTES ---\n{live_context or 'No recent rows'}"
         )
 
-    payload = {
-        "systemInstruction": {"parts": [{"text": "\n\n".join(instruction_parts)}]},
-        "contents": _build_gemini_contents(question, chat_history),
-        "generationConfig": {"temperature": 0.75, "maxOutputTokens": 1024},
-    }
+    system = "\n\n".join(instruction_parts)
+    history = [m for m in (chat_history or [])[-16:] if (m.get("content") or "").strip()]
+    messages = history + [{"role": "user", "content": question.strip()}]
 
-    models_to_try: list[str] = []
-    if model_cache and model_cache.get("model"):
-        models_to_try.append(model_cache["model"])
-    for m in CANDIDATE_MODELS:
-        if m not in models_to_try:
-            models_to_try.append(m)
-
-    # Overall time budget so a Gemini outage can't stall the visitor for minutes.
-    deadline = time.monotonic() + GEMINI_TOTAL_BUDGET_SEC
-    last_error = ""
-    fatal = False
-
-    def _try(model_name: str) -> str | None:
-        nonlocal last_error, fatal
-        remaining = deadline - time.monotonic()
-        if remaining < _GEMINI_MIN_ATTEMPT_SEC:
-            last_error = "Gemini did not respond in time"
-            return None
-        text_out, status, err = _call_gemini(
-            model_name, api_key, payload, timeout=min(GEMINI_REQUEST_TIMEOUT_SEC, remaining)
-        )
-        if text_out:
-            if model_cache is not None:
-                model_cache["model"] = model_name
-            if learn_from_user:
-                schedule_style_learning(question, api_key, model_name)
-            return text_out
-        last_error = err
-        if status in _GEMINI_FATAL_STATUS:
-            fatal = True
-        return None
-
-    for model_name in models_to_try:
-        reply = _try(model_name)
-        if reply:
-            return reply, True
-        if fatal or deadline - time.monotonic() < _GEMINI_MIN_ATTEMPT_SEC:
-            break
-
-    remaining = deadline - time.monotonic()
-    if not fatal and remaining >= _GEMINI_MIN_ATTEMPT_SEC * 2:
-        discovered = _discover_generate_model(
-            api_key, skip_models=set(models_to_try), timeout=min(10, remaining / 2)
-        )
-        if discovered:
-            reply = _try(discovered)
-            if reply:
-                return reply, True
-
-    return _synthesized_reply(question, live_context, github_context, last_error), False
+    result = llm.generate(system, messages, temperature=0.75, max_tokens=1024)
+    if result.ok:
+        if model_cache is not None:
+            model_cache["model"] = result.model
+        if learn_from_user:
+            schedule_style_learning(question)
+        return result.text, True
+    return _synthesized_reply(question, live_context, github_context, result.error), False

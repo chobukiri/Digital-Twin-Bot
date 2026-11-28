@@ -132,6 +132,15 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - Score = shared meaningful words ÷ all distinct meaningful words across the two facts (after removing small words and applying the alias table).
 - At or above 60% → proposed update. Below → proposed add.
 - 60% is a starting guess. Tune it with the test list in step 7. Lower values merge unrelated facts; higher values save duplicates.
+- **Confirmed by the owner:** start at 60%; only move it lower or higher if answers turn out hard to generate.
+
+### Confirmed decisions for step 3
+
+- The full `!unknown` review queue is part of step 3.
+- Aliases apply to visitor questions on the public site **only once the owner has approved them** (status `active`).
+- Because replies are now allowed to be creative (section F), the answer temperature is **0.5** rather than 0.2. The "facts only" rule is enforced by the prompt plus the code-side fact list, not by low temperature.
+- Greetings and thanks ("hi", "thanks", "bye") are small talk: a short friendly reply, no facts, and they are never sent to the `!unknown` queue.
+- Step 3 test commands, replaced by free chat in step 4: `!ask <question>` (owner view), `!askpublic <question>` (preview what a visitor would get), `!alias <word> = <term>`, `!unknown`.
 
 ## Build order
 

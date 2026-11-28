@@ -1,0 +1,57 @@
+# proposals_store.py
+"""Changes waiting for the owner's button press (PLAN.md design choice 2).
+
+Stored in the database so a bot restart doesn't lose them. They expire after
+48 hours (set by the table default in sql/03).
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from database import supabase_admin
+
+KINDS = ("alias", "fact")
+
+
+def _client():
+    if supabase_admin is None:
+        raise RuntimeError("Supabase admin client is not configured.")
+    return supabase_admin
+
+
+def create(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+    if kind not in KINDS:
+        raise ValueError(f"Unknown proposal kind {kind!r}.")
+    return _client().table("proposals").insert({"kind": kind, "payload": payload}).execute().data[0]
+
+
+def get(proposal_id: int) -> dict[str, Any] | None:
+    rows = _client().table("proposals").select("*").eq("id", proposal_id).limit(1).execute().data
+    return rows[0] if rows else None
+
+
+def is_expired(row: dict[str, Any]) -> bool:
+    expires = datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
+    return datetime.now(timezone.utc) >= expires
+
+
+def claim(proposal_id: int, new_status: str) -> dict[str, Any] | None:
+    """Atomically move a PENDING proposal to new_status.
+
+    Returns the updated row, or None if it was not pending any more (already
+    handled, e.g. a double click). This prevents applying a change twice.
+    """
+    rows = (
+        _client().table("proposals")
+        .update({"status": new_status, "resolved_at": datetime.now(timezone.utc).isoformat()})
+        .eq("id", proposal_id).eq("status", "pending").execute().data
+    )
+    return rows[0] if rows else None
+
+
+def reopen(proposal_id: int) -> None:
+    """Undo a claim when applying the change failed, so the owner can retry."""
+    _client().table("proposals").update({"status": "pending", "resolved_at": None}).eq(
+        "id", proposal_id
+    ).execute()
