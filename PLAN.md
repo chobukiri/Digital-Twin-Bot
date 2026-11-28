@@ -130,6 +130,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - **Suggestion.** For each *new* phrase the bot makes one model call (never repeated for the same phrase) and proposes the closest existing term. Code accepts it only if it is a real topic or keyword; otherwise the card says there's no suggestion.
 - **Card buttons:** Accept suggestion (only when there is one), Write my own, a topic menu, and Ignore.
 - **Write my own:** the owner may type any term. If the term is already known it becomes the alias directly. If it is new, the bot asks which topic it belongs to and saves it as a new keyword (`custom_keywords`) plus the alias, so the vocabulary grows with each review.
+- **Teach the answer (confirmed by the owner).** After a mapping, and whenever an owner question isn't answered by any stored fact, the bot posts a tracked prompt with **Answer (owner only)**, **Answer (public)** and **Ignore**. Answering saves the text as a fact under the topic; the prompt then shows it is resolved and loses its buttons. Ignoring does the same with "Ignored".
+- **48-hour auto-ignore (confirmed by the owner).** Review cards, answer prompts and `!alias` proposals that nobody decides within 48 hours are auto-ignored. The message stays, gains a "⌛ 48 hours passed … auto-ignored" line, and loses its buttons. For review words the clock restarts whenever the word is seen again. An auto-ignored word is asked about again if it comes back.
 - **Not done:** "Write my own" on `!alias` proposals. There the owner already types both sides, so it adds nothing yet. It becomes useful once the bot proposes aliases itself.
 
 ### F. Reply style

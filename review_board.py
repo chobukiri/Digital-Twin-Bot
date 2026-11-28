@@ -18,6 +18,7 @@ from typing import Any
 import discord
 
 import facts_store
+import proposals_store
 import twin_core
 import vocab
 
@@ -132,3 +133,54 @@ async def delete_card(client: discord.Client, channel_id: int | None, row: dict[
         pass
     except discord.HTTPException as exc:
         logger.warning("Could not delete card: %s", type(exc).__name__)
+
+
+# ---------------------------------------------------------------------------
+# Auto-ignore after 48 hours: the message stays, shows the note, and loses its buttons
+# ---------------------------------------------------------------------------
+_EXPIRED_NOTES = {
+    "answer": "⌛ 48 hours passed with no answer, so this was auto-ignored.",
+    "alias": "⌛ 48 hours passed with no decision, so this proposal was auto-ignored.",
+    "fact": "⌛ 48 hours passed with no decision, so this proposal was auto-ignored.",
+}
+_EXPIRED_WORD_NOTE = (
+    "⌛ 48 hours passed with no decision, so this word was auto-ignored. "
+    "If it comes up again, I'll ask again."
+)
+
+
+async def mark_message(client: discord.Client, channel_id: int, message_id: int, note: str) -> None:
+    """Append a note to a message and remove its buttons. Missing messages are fine."""
+    channel = await _get_channel(client, channel_id)
+    if channel is None:
+        return
+    try:
+        message = await channel.fetch_message(message_id)
+        await message.edit(content=f"{message.content}\n\n{note}"[:2000], view=None)
+    except (discord.NotFound, discord.Forbidden):
+        pass
+    except discord.HTTPException as exc:
+        logger.warning("Could not mark message as expired: %s", type(exc).__name__)
+
+
+async def expire_due(client: discord.Client, review_channel_id: int | None) -> int:
+    """Auto-ignore everything that has waited 48 hours. Returns how many items expired."""
+    expired = 0
+    async with _lock:
+        for row in await asyncio.to_thread(proposals_store.list_due):
+            if not await asyncio.to_thread(proposals_store.claim, row["id"], "expired"):
+                continue
+            expired += 1
+            info = row.get("payload") or {}
+            if info.get("channel_id") and info.get("message_id"):
+                await mark_message(
+                    client, int(info["channel_id"]), int(info["message_id"]),
+                    _EXPIRED_NOTES.get(row["kind"], _EXPIRED_NOTES["alias"]),
+                )
+        for row in await asyncio.to_thread(vocab.list_expired_unknown):
+            if not await asyncio.to_thread(vocab.resolve_unknown, row["id"], "expired"):
+                continue
+            expired += 1
+            if row.get("review_message_id") and review_channel_id:
+                await mark_message(client, review_channel_id, int(row["review_message_id"]), _EXPIRED_WORD_NOTE)
+    return expired

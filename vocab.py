@@ -16,7 +16,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from database import supabase, supabase_admin
@@ -416,3 +416,14 @@ def resolve_unknown(term_id: int, status: str, mapped_to: str | None = None) -> 
         .eq("id", term_id).eq("status", "pending").execute().data
     )
     return bool(rows)
+
+
+def list_expired_unknown(hours: int = 48) -> list[dict[str, Any]]:
+    """Pending phrases nobody has decided on (or seen again) for `hours` hours."""
+    if supabase_admin is None:
+        return []
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+    return (
+        supabase_admin.table("unknown_terms").select("*").eq("status", "pending")
+        .lte("updated_at", cutoff).limit(50).execute().data or []
+    )

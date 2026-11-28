@@ -8,6 +8,7 @@ import requests
 
 from database import get_setting, supabase_admin as supabase
 import facts_store
+import proposals_store
 import review_board
 import twin_core
 import twin_memory
@@ -125,16 +126,15 @@ def _find_value(node, key: str = "term") -> str | None:
 
 async def _review_loop() -> None:
     """Posts new review cards by itself, so the owner only has to open the channel."""
-    try:
-        await review_board.sync(client, REVIEW_CHANNEL_ID, verify=True)
-    except Exception:
-        logger.exception("Initial review sync failed")
+    verify = True  # first pass also re-posts any card deleted while the bot was offline
     while True:
-        await asyncio.sleep(_REVIEW_POLL_SEC)
         try:
-            await review_board.sync(client, REVIEW_CHANNEL_ID)
+            await review_board.expire_due(client, REVIEW_CHANNEL_ID)  # 48h auto-ignore
+            await review_board.sync(client, REVIEW_CHANNEL_ID, verify=verify)
         except Exception:
             logger.exception("Review sync failed")
+        verify = False
+        await asyncio.sleep(_REVIEW_POLL_SEC)
 
 
 async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> bool:
@@ -156,9 +156,10 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         if reply.kind == "not_understood" and reply.unknown_terms:
             await review_board.sync(client, REVIEW_CHANNEL_ID)  # card appears right away
         if reply.offer_answer_topic:
-            await message.channel.send(
+            await _post_answer_offer(
+                message.channel,
                 "💡 No stored fact answered that. Want to teach the answer? (optional)",
-                view=_answer_view(reply.offer_answer_topic),
+                reply.offer_answer_topic, arg,
             )
         return True
 
@@ -171,9 +172,11 @@ async def _handle_twin_command(message: discord.Message, cmd: str, arg: str) -> 
         if err:
             await message.channel.send(f"⚠️ {err}")
             return True
-        await message.channel.send(
+        sent = await message.channel.send(
             twin_core.describe_alias_proposal(proposal), view=_proposal_view(proposal["id"])
         )
+        # Remember the message so it can be auto-ignored after 48 hours.
+        await asyncio.to_thread(proposals_store.set_message, proposal["id"], message.channel.id, sent.id)
         return True
 
     if cmd == "!unknown":
@@ -197,28 +200,38 @@ async def _finish_proposal(interaction: discord.Interaction, result: str) -> Non
     await interaction.message.edit(content=f"{original}\n\n{result}", view=None)
 
 
-def _answer_view(topic: str) -> discord.ui.View:
-    """Optional buttons to teach the answer for a freshly mapped term."""
+def _answer_view(proposal_id: int) -> discord.ui.View:
+    """Buttons on a 'teach the answer' prompt. The prompt is tracked by proposal id."""
     view = discord.ui.View(timeout=None)
     view.add_item(discord.ui.Button(
         label="Answer (owner only)", style=discord.ButtonStyle.primary,
-        custom_id=f"{_CID}:ans:owner_only:{topic}"))
+        custom_id=f"{_CID}:ans:owner_only:{proposal_id}"))
     view.add_item(discord.ui.Button(
         label="Answer (public)", style=discord.ButtonStyle.success,
-        custom_id=f"{_CID}:ans:public:{topic}"))
+        custom_id=f"{_CID}:ans:public:{proposal_id}"))
+    view.add_item(discord.ui.Button(
+        label="Ignore", style=discord.ButtonStyle.secondary,
+        custom_id=f"{_CID}:ans:ignore:{proposal_id}"))
     return view
 
 
 class _AnswerModal(discord.ui.Modal):
     """The answer form. Visibility was chosen by the button that opened it."""
 
-    def __init__(self, visibility: str, topic: str):
-        super().__init__(title=f"Answer for {topic}"[:45], custom_id=f"{_CID}:ansm:{visibility}:{topic}")
+    def __init__(self, visibility: str, proposal_id: int):
+        super().__init__(title="Teach the answer", custom_id=f"{_CID}:ansm:{visibility}:{proposal_id}")
         self.add_item(discord.ui.TextInput(
             label="What should the bot say?", custom_id="answer",
             style=discord.TextStyle.paragraph, max_length=1000,
             placeholder="e.g. My favourite pizza topping is pepperoni.",
         ))
+
+
+async def _post_answer_offer(channel, text: str, topic: str, question: str) -> None:
+    """Post a tracked 'teach the answer' prompt (auto-ignored after 48 hours)."""
+    proposal = await asyncio.to_thread(twin_core.create_answer_offer, topic, question)
+    sent = await channel.send(text, view=_answer_view(proposal["id"]))
+    await asyncio.to_thread(proposals_store.set_message, proposal["id"], channel.id, sent.id)
 
 
 async def _finish_unknown(interaction: discord.Interaction, term_id: int, ok: bool, msg: str) -> None:
@@ -229,14 +242,28 @@ async def _finish_unknown(interaction: discord.Interaction, term_id: int, ok: bo
     row = await asyncio.to_thread(vocab.get_unknown, term_id)
     if row:
         await review_board.delete_card(client, REVIEW_CHANNEL_ID, row)
+    await interaction.followup.send(msg, ephemeral=True)
     topic = twin_core.answer_topic_for(row.get("mapped_to")) if row else None
     if topic:
-        await interaction.followup.send(
-            f"{msg}\n\nWant to teach the answer now? It's optional.",
-            view=_answer_view(topic), ephemeral=True,
+        channel = client.get_channel(REVIEW_CHANNEL_ID) or interaction.channel
+        await _post_answer_offer(
+            channel,
+            f"💡 Want to teach the answer for **{row['term']}**? (optional)",
+            topic, row["term"],
         )
-    else:
+
+
+async def _finish_answer(interaction: discord.Interaction, ok: bool, msg: str) -> None:
+    """Show the outcome on the prompt itself: resolved/ignored removes the buttons."""
+    if not ok and msg.startswith("⌛"):  # it expired while the buttons were still showing
+        original = interaction.message.content if interaction.message else ""
+        await interaction.message.edit(content=f"{original}\n\n{msg}", view=None)
+        return
+    if not ok:
         await interaction.followup.send(msg, ephemeral=True)
+        return
+    original = interaction.message.content if interaction.message else ""
+    await interaction.message.edit(content=f"{original}\n\n{msg}", view=None)
 
 
 @client.event
@@ -261,13 +288,34 @@ async def on_interaction(interaction: discord.Interaction):
     else:
         action = parts[2] if len(parts) > 2 else ""
         rest = parts[3] if len(parts) > 3 else ""
-    if area == "ans":  # answer button -> open the answer form
-        await interaction.response.send_modal(_AnswerModal(action, rest))
-        return
-    if area == "ansm":  # answer form submitted
-        answer = _find_value(data.get("components") or [], "answer") or ""
-        result = await asyncio.to_thread(twin_core.save_answer, answer, rest, action)
-        await interaction.response.send_message(result, ephemeral=True)
+    if area in ("ans", "ansm"):  # 'teach the answer' prompt: buttons and form
+        try:
+            proposal_id = int(rest)
+        except ValueError:
+            await interaction.response.send_message(
+                "This prompt is from an older version. Ask the question again to get a new one.",
+                ephemeral=True)
+            return
+        try:
+            if area == "ans" and action in ("owner_only", "public"):
+                await interaction.response.send_modal(_AnswerModal(action, proposal_id))
+            elif area == "ans" and action == "ignore":
+                await interaction.response.defer()
+                ok, msg = await asyncio.to_thread(twin_core.ignore_answer_offer, proposal_id)
+                await _finish_answer(interaction, ok, msg)
+            elif area == "ansm":
+                await interaction.response.defer(ephemeral=True)
+                answer = _find_value(data.get("components") or [], "answer") or ""
+                ok, msg = await asyncio.to_thread(
+                    twin_core.resolve_answer_offer, proposal_id, action, answer)
+                await _finish_answer(interaction, ok, msg)
+        except Exception as exc:
+            logger.exception("Answer prompt %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
         return
 
     id_text, _, extra = rest.partition("|")

@@ -409,3 +409,45 @@ def save_answer(text: str, topic: str, visibility: str) -> str:
     where = "owner only" if visibility == "owner_only" else "public"
     return f"✅ Saved the answer ({where}, topic: {topic}). Ask me again to test it."
 
+
+
+# ---------------------------------------------------------------------------
+# "Teach the answer" prompts: tracked so they can be resolved, ignored, or auto-ignored
+# ---------------------------------------------------------------------------
+def create_answer_offer(topic: str, question: str) -> dict[str, Any]:
+    return proposals_store.create("answer", {"topic": topic, "question": question[:200]})
+
+
+def _open_answer_offer(proposal_id: int) -> tuple[dict[str, Any] | None, str]:
+    row = proposals_store.get(proposal_id)
+    if row is None or row["kind"] != "answer":
+        return None, "That prompt no longer exists."
+    if row["status"] != "pending":
+        return None, f"This prompt was already {row['status']}."
+    if proposals_store.is_expired(row):
+        proposals_store.claim(proposal_id, "expired")
+        return None, "⌛ 48 hours passed with no answer, so this was auto-ignored."
+    return row, ""
+
+
+def resolve_answer_offer(proposal_id: int, visibility: str, text: str) -> tuple[bool, str]:
+    """Save the owner's answer and mark the prompt resolved. (ok, message)."""
+    row, err = _open_answer_offer(proposal_id)
+    if row is None:
+        return False, err
+    if not proposals_store.claim(proposal_id, "approved"):
+        return False, "This prompt was already handled."
+    result = save_answer(text, row["payload"]["topic"], visibility)
+    if result.startswith("❌"):
+        proposals_store.reopen(proposal_id)  # let the owner try again
+        return False, result
+    return True, result
+
+
+def ignore_answer_offer(proposal_id: int) -> tuple[bool, str]:
+    row, err = _open_answer_offer(proposal_id)
+    if row is None:
+        return False, err
+    if proposals_store.claim(proposal_id, "cancelled"):
+        return True, "⏭️ Ignored. Nothing was saved."
+    return False, "This prompt was already handled."

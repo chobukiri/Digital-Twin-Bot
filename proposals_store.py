@@ -55,3 +55,23 @@ def reopen(proposal_id: int) -> None:
     _client().table("proposals").update({"status": "pending", "resolved_at": None}).eq(
         "id", proposal_id
     ).execute()
+
+
+def set_message(proposal_id: int, channel_id: int, message_id: int) -> None:
+    """Remember which Discord message shows this proposal, so it can be updated or auto-ignored."""
+    row = get(proposal_id)
+    if row is None:
+        return
+    payload = dict(row["payload"])
+    payload["channel_id"] = str(channel_id)
+    payload["message_id"] = str(message_id)
+    _client().table("proposals").update({"payload": payload}).eq("id", proposal_id).execute()
+
+
+def list_due() -> list[dict[str, Any]]:
+    """Pending proposals whose 48 hours have passed."""
+    now = datetime.now(timezone.utc).isoformat()
+    return (
+        _client().table("proposals").select("*").eq("status", "pending")
+        .lte("expires_at", now).limit(50).execute().data or []
+    )
