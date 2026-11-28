@@ -1,9 +1,11 @@
 # Digital Twin Bot & Portfolio — Project Context
 
+> **Current work:** the private Discord console plan lives in [PLAN.md](PLAN.md). Read it before changing the bot. Status: planning only, nothing built yet. Work happens on branch `twin-console`.
+
 ## Owner & Goal
 - **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)
 - **Primary Objective:** Build and refine an interactive **Digital Twin** portfolio hub and AI assistant for **February 2027 internship applications** (12 weeks to 6 months), while establishing a foundation for future interactive/mini-game sections.
-- **Active Environment:** Developing in **Google Antigravity IDE** (alongside VS Code on the same local workspace), running Streamlit locally (`app.py`) with secrets stored in `.env` / `config.py` (ignored via `.gitignore`).
+- **Active Environment:** Developing in **Claude Code** (moved from Google Antigravity), running Streamlit locally (`app.py`) with secrets stored in `.env` / `config.py` (ignored via `.gitignore`).
 
 ## Visual & UX Direction
 - **Color Palette:** Warm cream / off-white (`#F6F5F1`) transitioning into a muted, low-saturation lavender-to-pink gradient (`#EAE2F8` → `#F6DFE9`).
