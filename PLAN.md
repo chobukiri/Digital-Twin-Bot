@@ -467,6 +467,8 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 
 **Idle time is a setting, 10 minutes (2026-11-29, sql/17):** the owner found 20 minutes too long. A takeover and a live chat now end after `idle_minutes` quiet minutes (default 10, 2-240), changed with `!limits idle <minutes>`; the header shows it. Live-tested before the change: the pg_cron job ended a quiet chat by itself (~2 minutes), a new visitor message reopened it, and a reply typed in the thread reached the visitor's page once (✅). `tools/refresh_live_headers.py` redraws today's headers after a deploy (older headers had no Delete chat… button).
 
+**Delete chat fix (2026-11-29):** deleting worked (lines gone, thread and header removed), but the state change it makes triggered a redraw, which found no thread and created a NEW empty "Visitor 3" header and thread. drawLive now only makes a header + thread when there is a line to post. Also live-confirmed: the tab-closed rule ("👋 The visitor left the page") ended Visitor 4 by itself; sql/17 is run (idle 10 minutes).
+
 **Found in M2.1** (accepted for now):
 - The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.
 - `!askpublic` and the live tool now also read categories through `sql/08`, the same as the site.

@@ -191,3 +191,9 @@ Deno.test("the header shows the idle minutes", () => {
   assert(headerContent(li).includes("after 10 quiet minutes"));
   assert(headerContent({ ...li, idle_minutes: 15 }).includes("after 15 quiet minutes"));
 });
+
+Deno.test("a deleted or empty chat never gets a new header or thread", async () => {
+  const w = world({ thread_id: null, ended: true }, []); // what Delete chat leaves behind
+  eq(await drawLive(w.deps, { session_id: S, day: DAY }), "nothing to post");
+  eq(w.calls.length, 0);
+});

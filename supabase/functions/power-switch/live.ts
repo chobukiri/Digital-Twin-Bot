@@ -159,15 +159,23 @@ export async function drawLive(deps: Deps, ev: { session_id?: string | null; day
   if (!LIVE_SESSION_RE.test(session) || !LIVE_DAY_RE.test(String(ev.day))) return "bad event";
   const li = await info(deps, session, ev.day);
   if (!li || !li.live_channel_id) return "no live channel";
+  // A header + thread is only ever made for a line to post. A state change alone (ended, takeover,
+  // or the chat just being deleted) must never create one: that left an empty "Visitor 3" thread.
+  let pending: Line[] | null = null;
+  if (!threadReady(li.thread_id)) {
+    pending = (await deps.rpc("live_claim", { p_session: session, p_day: ev.day })) as Line[] | null;
+    if (!pending || !pending.length) return "nothing to post";
+  }
   const thread = await ensureThread(deps, li);
-  if (!thread) return "no thread";
+  if (!thread) return "no thread"; // claimed lines are picked up again after 60 s
   const fresh = (await info(deps, session, ev.day)) ?? li; // the takeover state may have changed
   await deps.discord("PATCH", `/channels/${li.live_channel_id}/messages/${thread}`, {
     content: headerContent(fresh), components: headerComponents(fresh), allowed_mentions: LIVE_NO_PINGS,
   });
   let posted = 0;
   for (let round = 0; round < 5; round++) {
-    const lines = (await deps.rpc("live_claim", { p_session: session, p_day: ev.day })) as Line[] | null;
+    const lines = pending ?? (await deps.rpc("live_claim", { p_session: session, p_day: ev.day })) as Line[] | null;
+    pending = null;
     if (!lines || !lines.length) break;
     for (const line of lines) {
       const sent = await deps.discord("POST", `/channels/${thread}/messages`, {
