@@ -195,12 +195,12 @@ def load_aliases(audience: str = "owner") -> dict[str, str]:
     return mapping
 
 
-def load_custom_keywords(audience: str = "owner") -> dict[str, str]:
-    """Owner-taught keywords: keyword -> topic."""
+def load_custom_keywords(audience: str = "owner") -> dict[str, set[str]]:
+    """Owner-taught keywords: keyword -> topics (one row per topic since sql/10)."""
     cached = _custom_cache.get(audience)
     if cached and time.monotonic() - cached[0] < _CACHE_TTL_SEC:
         return cached[1]
-    mapping: dict[str, str] = {}
+    mapping: dict[str, set[str]] = {}
     client = _client_for(audience)
     if client is not None:
         try:
@@ -208,7 +208,8 @@ def load_custom_keywords(audience: str = "owner") -> dict[str, str]:
                 client.table("custom_keywords").select("keyword, topic")
                 .eq("status", "active").execute().data or []
             )
-            mapping = {normalize_term(r["keyword"]): r["topic"] for r in rows}
+            for r in rows:
+                mapping.setdefault(normalize_term(r["keyword"]), set()).add(r["topic"])
         except Exception as exc:
             logger.warning("Could not load custom_keywords (did you run sql/04?): %s", exc)
             mapping = cached[1] if cached else {}  # audit B7: keep the last good copy
@@ -282,8 +283,8 @@ def load_fact_words(audience: str = "owner") -> dict[str, set[str]]:
 def keyword_topics(audience: str = "owner") -> dict[str, set[str]]:
     """Built-in keywords plus the owner's custom keywords."""
     merged = dict(BUILTIN_KEYWORD_TOPICS)
-    for keyword, topic in load_custom_keywords(audience).items():
-        merged[keyword] = merged.get(keyword, set()) | {topic}
+    for keyword, topics in load_custom_keywords(audience).items():
+        merged[keyword] = merged.get(keyword, set()) | topics
     for keyword, topics in load_category_keywords(audience).items():
         merged[keyword] = merged.get(keyword, set()) | topics
     return merged
@@ -344,22 +345,38 @@ def add_alias(alias: str, canonical: str, created_by: str = "owner") -> dict[str
     return row
 
 
-def add_custom_keyword(keyword: str, topic: str) -> dict[str, Any]:
-    """Teach the bot a brand-new keyword for a topic."""
+def add_custom_keyword(keyword: str, topics: list[str] | str) -> list[str]:
+    """Teach the bot a brand-new keyword for one or more topics. Returns the topics saved.
+
+    One row per topic (sql/10). Before sql/10 only one row per keyword is allowed, so then only
+    the first topic is saved; the caller sees that from the returned list.
+    """
+    topics = [topics] if isinstance(topics, str) else list(dict.fromkeys(topics))
     norm, err = validate_new_phrase(keyword)
     if not norm:
         raise ValueError(err)
-    if topic not in TOPICS:
-        raise ValueError(f"Unknown topic '{topic}'.")
+    if not topics:
+        raise ValueError("Pick at least one topic.")
+    bad = [t for t in topics if t not in TOPICS]
+    if bad:
+        raise ValueError(f"Unknown topic '{bad[0]}'.")
     if norm in keyword_topics("owner"):
         raise ValueError(f"'{norm}' is already a known keyword.")
     if supabase_admin is None:
         raise RuntimeError("Supabase admin client is not configured.")
-    row = supabase_admin.table("custom_keywords").insert(
-        {"keyword": norm, "topic": topic, "status": "active"}
-    ).execute().data[0]
+    table = supabase_admin.table("custom_keywords")
+    try:
+        table.insert([{"keyword": norm, "topic": t, "status": "active"} for t in topics]).execute()
+        saved = topics
+    except Exception:
+        if len(topics) == 1:
+            raise
+        # sql/10 not run yet: one topic per keyword. The batch insert is all-or-nothing, so retry one.
+        logger.warning("Saving %d topics for a keyword failed; saving the first only (run sql/10).", len(topics))
+        supabase_admin.table("custom_keywords").insert({"keyword": norm, "topic": topics[0], "status": "active"}).execute()
+        saved = topics[:1]
     invalidate_caches()
-    return row
+    return saved
 
 
 # ---------------------------------------------------------------------------

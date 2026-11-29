@@ -68,6 +68,9 @@ ANON_POLICIES: dict[str, dict[str, Callable[[dict], bool]]] = {
 }
 
 
+SQL10_RUN = True  # tests may set False to act as if sql/10 had not been run yet
+
+
 class FakeDB:
     """Tables shared by every client, plus a log of every query (for leak tests)."""
 
@@ -139,7 +142,8 @@ class FakeQuery:
 
     def insert(self, values: dict[str, Any], returning: str = "representation") -> "FakeQuery":
         self._returning = getattr(returning, "value", returning)
-        self._op, self._values = "insert", dict(values)
+        # A list is one batch insert: all rows or none, like PostgREST.
+        self._op, self._values = "insert", [dict(v) for v in values] if isinstance(values, list) else dict(values)
         return self
 
     def update(self, values: dict[str, Any]) -> "FakeQuery":
@@ -227,6 +231,22 @@ class FakeQuery:
                 out = out[: self._limit]
             return _Result([self._project(r) for r in out])
 
+        if self._op == "insert" and isinstance(self._values, list):
+            batch, made = self._values, []
+            for values in batch:  # check every row first, so a failure inserts none
+                self._values = values
+                if role != "service" and not (ANON_POLICIES.get(self._table, {}).get("insert") or (lambda r: False))(values):
+                    raise FakeAPIError(f"new row violates row-level security policy for table {self._table}")
+                self._check_unique(values)
+                for other in made:
+                    if self._table == "custom_keywords" and (other["keyword"], other["topic"]) == (values["keyword"], values["topic"]):
+                        raise FakeAPIError("duplicate key value violates unique constraint")
+                made.append(values)
+            if self._table == "custom_keywords" and not SQL10_RUN and len({v["keyword"].lower() for v in batch}) < len(batch):
+                raise FakeAPIError("duplicate key value violates unique constraint (custom_keywords.keyword)")
+            rows = [db._insert(self._table, dict(v)) for v in batch]
+            return _Result([] if self._returning == "minimal" else rows)
+
         if self._op == "insert":
             if role != "service":
                 policy = ANON_POLICIES.get(self._table, {}).get("insert")
@@ -270,6 +290,8 @@ class FakeQuery:
         if key and values.get("status", want) == want:
             for r in rows:
                 if r.get("status") == want and str(r.get(key, "")).lower() == str(values.get(key, "")).lower():
+                    if self._table == "custom_keywords" and SQL10_RUN and r.get("topic") != values.get("topic"):
+                        continue  # sql/10: unique per keyword AND topic
                     raise FakeAPIError(f"duplicate key value violates unique constraint ({self._table}.{key})")
         if self._table == "categories" and values.get("status", "active") == "active":
             for r in rows:

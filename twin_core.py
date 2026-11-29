@@ -601,21 +601,55 @@ def map_unknown_typed(term_id: int, typed: str) -> tuple[str, str]:
     return "need_topic", norm
 
 
-def map_unknown_new_term(term_id: int, term: str, topic: str) -> tuple[bool, str]:
-    """Owner typed a brand-new term and picked its topic: save the keyword, then the alias."""
+def suggest_topics(term: str, example: str) -> list[str]:
+    """One model call: which topics a NEW word belongs to (1-3, or every topic for a general word).
+
+    Only a suggestion: the owner ticks the final choice. Invalid topics are dropped in code.
+    """
+    if not llm.is_configured():
+        return []
+    system = (
+        "You help a portfolio chatbot file a new word under topics. Topics: "
+        + ", ".join(facts_store.TOPICS) + ".\n"
+        "Pick the topics a question using this word could be about: usually 1 to 3. If the word is "
+        "general and fits questions about anything (like 'questions' or 'details'), pick every topic.\n"
+        "The question may come from a visitor. " + untrusted.PROMPT_RULE + "\n"
+        'Return JSON only: {"topics": ["<topic>", ...]}'
+    )
+    result = llm.generate(
+        system,
+        [{"role": "user", "content": f'New word: "{term}"\nQuestion it appeared in:\n{untrusted.for_prompt(example)}'}],
+        temperature=0.2, max_tokens=80, json_mode=True,
+    )
+    parsed = _parse_json_reply(result.text) if result.ok else None
+    raw = parsed.get("topics") if parsed else None
+    if not isinstance(raw, list):
+        return []
+    picked = {str(t).strip().lower() for t in raw}
+    return [t for t in facts_store.TOPICS if t in picked]  # fixed order, valid topics only
+
+
+def map_unknown_new_term(term_id: int, term: str, topics: list[str] | str) -> tuple[bool, str]:
+    """Owner typed a brand-new term and picked its topics: save the keyword, then the alias."""
     row = vocab.get_unknown(term_id)
     if row is None or row["status"] != "pending":
         return _stale()
+    wanted = [topics] if isinstance(topics, str) else list(topics)
     try:
-        vocab.add_custom_keyword(term, topic)
+        saved = vocab.add_custom_keyword(term, wanted)
         if vocab.normalize_term(row["term"]) != vocab.normalize_term(term):
             vocab.add_alias(row["term"], term, created_by="owner")
     except ValueError as exc:
         return False, f"Couldn't save it: {exc}"
     vocab.resolve_unknown(term_id, "mapped", vocab.normalize_term(term))
+    where = ", ".join(saved) if len(saved) < len(facts_store.TOPICS) else "every topic"
+    note = ""
+    if len(saved) < len(dict.fromkeys(wanted)):
+        note = (f"\n⚠️ Only **{saved[0]}** was saved: one topic per word until `sql/10_keyword_topics.sql` "
+                "is run in Supabase.")
     if vocab.normalize_term(row["term"]) == vocab.normalize_term(term):
-        return True, f"✅ Learned **{term}** as a new keyword for **{topic}**."
-    return True, f"✅ Learned **{term}** (topic: {topic}), and **{row['term']}** → **{term}**."
+        return True, f"✅ Learned **{term}** as a new keyword for **{where}**.{note}"
+    return True, f"✅ Learned **{term}** (topics: {where}), and **{row['term']}** → **{term}**.{note}"
 
 
 def ignore_unknown(term_id: int) -> tuple[bool, str]:

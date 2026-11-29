@@ -14,6 +14,7 @@ import command_menu
 import power_events
 import status_store
 import twin_core
+import vocab
 
 import console_state as state
 import console_power
@@ -193,17 +194,25 @@ async def on_interaction(interaction: discord.Interaction):
         elif area == "unk" and action == "ignore":
             ok, msg = await asyncio.to_thread(twin_core.ignore_unknown, obj_id)
             await console_review.finish_unknown(interaction, obj_id, ok, msg)
-        elif area == "unk" and action == "newterm":
-            topic = (data.get("values") or [""])[0]
-            ok, msg = await asyncio.to_thread(twin_core.map_unknown_new_term, obj_id, extra, topic)
+        elif area == "unk" and action == "newterm":  # the topic menu: one or more topics ticked
+            topics = [v for v in (data.get("values") or []) if v]
+            ok, msg = await asyncio.to_thread(twin_core.map_unknown_new_term, obj_id, extra, topics)
+            await console_review.finish_unknown(interaction, obj_id, ok, msg)
+        elif area == "unk" and action == "nt":  # "Use suggestion" / "Every topic" buttons
+            code, _, term = extra.partition("|")
+            topics = console_review.decode_topics(code)
+            ok, msg = await asyncio.to_thread(twin_core.map_unknown_new_term, obj_id, term, topics)
             await console_review.finish_unknown(interaction, obj_id, ok, msg)
         elif area == "unkm":
             typed = console_chat.find_value(data.get("components") or []) or ""
             status, msg = await asyncio.to_thread(twin_core.map_unknown_typed, obj_id, typed)
             if status == "need_topic":
+                row = await asyncio.to_thread(vocab.get_unknown, obj_id)
+                example = (row or {}).get("example_question") or msg
+                suggested = await asyncio.to_thread(twin_core.suggest_topics, msg, example)
                 await interaction.followup.send(
-                    f"I don't know **{msg}** yet. Which topic does it belong to?",
-                    view=console_review.topic_picker_view(obj_id, msg), ephemeral=True,
+                    console_review.topic_picker_text(msg, suggested),
+                    view=console_review.topic_picker_view(obj_id, msg, suggested), ephemeral=True,
                 )
             else:
                 await console_review.finish_unknown(interaction, obj_id, status in ("done", "stale"), msg)

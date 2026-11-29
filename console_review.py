@@ -28,15 +28,43 @@ class WriteTermModal(discord.ui.Modal):
         ))
 
 
-def topic_picker_view(term_id: int, term: str) -> discord.ui.View:
-    """Shown when the typed term is new: which topic does it belong to?"""
+def encode_topics(topics: list[str]) -> str:
+    """Topics as indexes into TOPICS ("026"), so they fit in a button's 100-character custom_id."""
+    return "".join(str(facts_store.TOPICS.index(t)) for t in topics if t in facts_store.TOPICS)
+
+
+def decode_topics(code: str) -> list[str]:
+    return [facts_store.TOPICS[int(c)] for c in code if c.isdigit() and int(c) < len(facts_store.TOPICS)]
+
+
+def topic_picker_view(term_id: int, term: str, suggested: list[str] | None = None) -> discord.ui.View:
+    """Shown when the typed term is new: which topics does it belong to? Several may be ticked.
+    The bot's suggestion is pre-ticked, and 'Use suggestion' saves it in one click."""
+    suggested = [t for t in (suggested or []) if t in facts_store.TOPICS]
     view = discord.ui.View(timeout=None)
     view.add_item(discord.ui.Select(
-        placeholder="Which topic does it belong to?",
+        placeholder="Pick one or more topics…",
         custom_id=f"{state.CID}:unk:newterm:{term_id}|{term}",
-        options=[discord.SelectOption(label=t, value=t) for t in facts_store.TOPICS],
+        min_values=1, max_values=len(facts_store.TOPICS),
+        options=[discord.SelectOption(label=t, value=t, default=t in suggested) for t in facts_store.TOPICS],
     ))
+    if suggested:
+        label = "Use suggestion: " + ("every topic" if len(suggested) == len(facts_store.TOPICS)
+                                      else ", ".join(suggested))
+        view.add_item(discord.ui.Button(
+            label=label[:80], style=discord.ButtonStyle.success,
+            custom_id=f"{state.CID}:unk:nt:{term_id}|{encode_topics(suggested)}|{term}"))
+    view.add_item(discord.ui.Button(
+        label="Every topic", style=discord.ButtonStyle.secondary,
+        custom_id=f"{state.CID}:unk:nt:{term_id}|{encode_topics(list(facts_store.TOPICS))}|{term}"))
     return view
+
+
+def topic_picker_text(term: str, suggested: list[str]) -> str:
+    text = f"I don't know **{term}** yet. Which topics can questions with it be about? Pick one or more."
+    if suggested:
+        text += "\n💡 Suggested: **" + ", ".join(suggested) + "** (already ticked in the menu)."
+    return text
 
 
 async def review_loop() -> None:
