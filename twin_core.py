@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 AUDIENCES = ("owner", "public")
 LABEL_PUBLIC = get_setting("LABEL_PUBLIC") or "Public info:"
 LABEL_PRIVATE = get_setting("LABEL_PRIVATE") or "From your private notes:"
-ANSWER_TEMPERATURE = 0.5
+ANSWER_TEMPERATURE = 0.6  # a little room to phrase answers; the facts-only rule is in the prompt and code
 MAX_FACTS_IN_PROMPT = 40  # the most related facts are chosen first (_rank)
 MESSAGE_LIMIT = 1900
 HISTORY_TURNS = 6  # most recent messages kept for follow-up questions
@@ -294,6 +294,9 @@ def answer_question(
         "- Some facts are 'Q: <question> | A: <answer>' pairs written by Gui. In those, 'I', 'me' and 'my' "
         "mean Gui. Treat a pair as the statement it implies "
         "('Q: what is my favourite dessert | A: Ice Cream' means Gui's favourite dessert is ice cream).\n"
+        "- A pair whose question is addressed to the assistant itself ('introduce yourself', 'who are you', "
+        "'what can you do') describes YOU, Gui's assistant: answer it in the first person "
+        "('Q: can you introduce yourself | A: Digital Assistance' -> 'I'm Gui's digital assistant ...').\n"
         "- One question can have SEVERAL answers (several pairs with the same question). Together they are "
         "all true: list them all when asked in general, or pick the best fit when the question is specific.\n"
         "- Match meaning, not exact wording: ignore case, plurals and small spelling differences.\n"
@@ -320,7 +323,16 @@ def answer_question(
         "- Don't volunteer facts about subjects the message didn't ask about.\n"
         "- If the facts only partly answer the question, answer that part and say clearly what you don't "
         "have information about.\n"
-        "- Keep it reasonably short.\n\n"
+        "- Always answer in complete, natural sentences. A stored answer is often just a word or a short "
+        "phrase ('A: Digital Assistance', 'A: Ice Cream'): build a full sentence around it using its "
+        "question, and never reply with the bare phrase alone.\n"
+        "- Light interaction, not too much: end most single-question replies with ONE short friendly touch "
+        "of a few words, in your own fresh wording each time (never a stock phrase). Offer more detail only "
+        "when the facts below hold more than you said; otherwise invite a neighbouring subject from the facts "
+        "or Gui's projects, skills, education or availability. Never more than one per reply; skip it for a "
+        "message with several questions and for a clarifying question. It must not mention any detail the "
+        "facts don't support, and it does not make the reply a clarifying question.\n"
+        "- Keep it reasonably short: usually one to three sentences per question.\n\n"
         'Return JSON only: {"reply": "<answer>", "used_fact_ids": [<ids of the facts you relied on>], '
         '"asks_clarification": <true only if your reply is a clarifying question>}\n\n'
         f"Facts:\n{fact_lines}"
