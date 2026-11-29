@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 in progress. Steps 1–5 are built; see "Status" below.**
+Status: **Milestone 1 is done (steps 1–7, the audit, 286 tests). Next: Milestone 2. Start with "Milestone 2: read this first" below.**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -203,15 +203,17 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Command menu (`action` panel with Close, `!commands` list) | Done. Confirmed in Discord by the owner | 8199608, 2ac82a0 |
 | Keys rotated (after a screenshot exposed them) | Done 2026-11-29: Supabase secret, Discord, Twin Power, GitHub and Gemini replaced and checked | — |
 | Improvement audit (before step 7) | Done 2026-11-29. Sessions 1 (permanent tests), 2 (privacy fixes P1, P2, P4, P5, P6 cheap part, P7 in `twin_core`, P8, B15) 3 (B1 status loop, B3 double Confirm, B5 malformed JSON, B6 busy topics) 4 (flow tests for cards, interview, power and the action panel; B2, B4) and a polish round done (below). Step 7 done; **next: Milestone 2** (public side) | — |
-| Permanent tests (`tests/`, `python -m pytest`) | Done, 148 tests. Fake Supabase with the RLS rules, fake Discord, scripted model, no network. Covers answering, privacy, step 5 cards, interview and review, panel and power, action panel, Discord limits | — |
+| Permanent tests (`tests/`, `python -m pytest`) | Done, 286 tests (as of step 7). Fake Supabase with the RLS rules, fake Discord, scripted model, no network. Covers answering, privacy, step 5 cards, interview and review, panel and power, action panel, Discord limits, the step 7 question list and leak test | — |
 | Polish round (2026-11-29) | Done. Live checks against the real database and model: no owner-only fact reached a public prompt; RLS matches the tests. Facts: every owner-only fact made public (none was sensitive; there is no phone number or password stored), #1, #4 and #37 reworded (old versions kept as history), categories tidied (Dessert under Food, duplicate Toppings retired). Internship start confirmed as **April 2027** (12 weeks or longer) and the site now says the same. Code: a statement plus a question in one message now gets a card and an answer; visitors see no API errors or model names (P7); the public no-information reply points to GitHub; real `!status`; privacy warning if the console or review channel is visible to everyone (P10); B7, B9, B13, B16 | — |
 | Rest of the audit (2026-11-29) | Done. B8 database-outage notices in Discord (and on recovery); B10 the launcher waits until the bot really runs and shows `bot.err` if it died, `start_bot.bat` stays open on failure; B11 no database reads on the event loop; B12 Edit text opens without a database round trip; B14 an idle interview, Restart or Quit puts the answers into the stored review; P3 the site never holds the service key (`TWIN_PUBLIC_SITE`), and a missing service key no longer falls back to the public key (the bot refuses to start); P9 the `/bot` function refuses requests older than 5 minutes (**redeploy it**); P10 only warns when someone else is in the server; P6 decided (Known limits) |
 | `main_bot.py` split (2026-11-29) | Done, no behaviour change (all tests unchanged in what they check). `main_bot.py` = event handlers and routing; `console_state` = shared state and settings; `console_power` = panel, power, heartbeat, notices, !status; `console_chat` = answering and answer prompts; `console_interview` = interview and review; `console_cards` = fact and alias cards; `console_review` = unknown-word cards and the review loop; `console_menu` = action panel; `console_commands` = typed commands, incl. the older site commands; `launcher` = start-up, background start, restart | — |
 | 7 Tests: question list and leak test (2026-11-29) | Done. **Question list** (`tests/step7_questions.py`): 20 recruiter questions, 15 answerable and 5 that must get "I don't have that" (contact, phone, GPA, Godot, a prompt injection). Offline in pytest (each question reaches its facts) and live with `python tools/run_question_list.py` (real facts and Gemini; writes nothing): 20/20. **Leak test** (`tests/test_leak.py`): six owner-only canary facts, 32 probing questions, an honest, a broken and a hostile model that repeats its whole prompt, private chat history, the `!askpublic` preview, and no admin-key reads of facts on the public path. Checked by planting leaks: each one fails the tests. **Re-run both after every change** (`python -m pytest`, then the live tool) | — |
-| Milestone 2 (public side) | Not started | — |
+| Milestone 2 (public side) | Not started. Read "Milestone 2: read this first" before starting | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open:**
+- **Back up the branch.** `twin-console` has never been pushed: every commit exists only on this PC. Push it to GitHub (`git push -u origin twin-console`) when you're happy for the code to be there (the repository is public; `.env`, `config.py`, `bot.log` and `twin_memory.json` are git-ignored and never pushed).
+- **Add a public contact fact** (an email or LinkedIn for recruiters). "How can I contact Gui?" has no answer yet. Type it in `#twin-console` and press **Save (public)**.
 - Delete `config.py`. Nothing uses it any more; it only holds old copies of keys (it is git-ignored).
 - Make sure the old keys are deleted at the providers, not just replaced: the old GitHub token and the old Gemini key.
 - Optional: replace the Supabase **publishable** key (`SUPABASE_KEY`). It is low risk by design but was in the screenshot.
@@ -219,13 +221,14 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (recommended order, as of 2026-11-29)
+## Next steps (as of 2026-11-29, Milestone 1 done)
 
-1. **Improvement audit (Opus, fresh session; paste `docs/AUDIT_PROMPT.md`).** Review only, no code changes: privacy leaks, writes without a button press, races between buttons / chat / background loops, state lost on restart, Discord limits, splitting the very large `main_bot.py`, dead code. Output a prioritized list with sizes and the model each item needs.
-2. **Do the chosen audit items**, one per session (Sonnet for most, Haiku for small mechanical edits), each with a test run and its own commit.
-3. **Make the tests permanent.** So far every test was a throwaway script outside the repo (a fake Supabase, a fake Discord channel and a scripted model). Add a `tests/` folder with those fakes and the main flows (answers, step 5 cards, interview review, panel and power), so they can be re-run after every change. This is also the base for step 7.
-4. **Step 7: tests** (the 15–20 question list, and the leak test that proves no owner-only fact can reach a public prompt). Haiku for the question list, Sonnet for the leak test.
-5. **Milestone 2: public side** (steps 8–11). Before going live, read the "Known limits" below again.
+Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`), all its items, the permanent tests, and step 7.
+
+1. **Owner actions** (above): back up the branch, add a public contact fact.
+2. **Milestone 2: public side**, in the order given in "Milestone 2: read this first" (section "Build order"). One step per session, `/clear` between them, each with a test run and its own commit.
+3. **After every change:** `python -m pytest` (offline, includes the leak test), then `python tools/run_question_list.py` (live: the 20 questions against the real facts and model). Both must pass before a commit.
+4. **After Milestone 2:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), then the owner dashboard.
 
 ## Known limits (accepted for now)
 
@@ -364,6 +367,38 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
     - No reply means the visitor stays blocked. Default is "no".
     - A hard monthly budget that approvals cannot exceed.
 11. **Deployment secrets.** Before the public site goes live, use the host's secrets manager instead of `config.py`. Never commit `.env`.
+
+### Milestone 2: read this first (recommendations, written 2026-11-29 at the end of Milestone 1)
+
+**Where things stand.** The bot's public answer path (`twin_core.answer_question(audience="public")`) is built, tested and leak-tested, but **the public site does not use it yet.** The site's chat (`app.py` → `ai_service.generate_twin_reply`) still answers from a hard-coded `PORTFOLIO_CONTEXT`, the learned persona and recent journal rows, at temperature 0.75. So none of the guarantees (facts only, labels, "I don't have that", no leaks) apply to what recruiters see today. Closing that gap is the first job.
+
+**Decisions to make with the owner at the start** (ask, don't assume):
+1. **Hosting for the public site** (e.g. Streamlit Community Cloud) and whether it should be live before or after steps 8–10.
+2. **Forwarded questions (step 8):** where they arrive (`#twin-review`, where the cards are, or `#twin-console`) and what happens after the owner answers. The visitor has usually left, so an approved answer most likely becomes a fact for next time rather than a reply to that visitor. Confirm.
+3. **Visitor identity for limits (step 10):** there is no login, so a per-visitor limit means per browser session, plus the global daily limit and the monthly budget.
+
+**Build order (one per session):**
+
+| # | What | Model | Notes |
+|---|---|---|---|
+| M2.1 | **Switch the site's chat to the facts.** `app.py` calls `twin_core.answer_question(question, audience="public")` and shows the label; retire `PORTFOLIO_CONTEXT`, the persona block and the journal context from the chat prompt. | Sonnet build, Opus review | The site has no admin key (`TWIN_PUBLIC_SITE`, audit P3), so category paths need a **public-safe view** first (`sql/08`: paths of categories on the path of public active facts only; the "known gap" in section H). Keep `ai_service`'s GitHub repo data only if it goes through facts. Extend `tests/test_leak.py` to the site path, and keep `tools/run_question_list.py` at 20/20. |
+| M2.2 | **Step 9 first: visitor text is untrusted** (before anything forwards it). | Opus | Visitor text only ever goes to the answer path, never to `twin_write`, `interview` or `!` commands. Wrap it in clear delimiters in prompts. When it is echoed into Discord: `allowed_mentions=none` (a visitor typing `@everyone` must not ping), shown as a quote or code block, length-capped. Add tests with hostile visitor text. |
+| M2.3 | **Step 8: question forwarding.** | Sonnet | The site can't reach the PC bot directly. Use a table (e.g. `visitor_questions`) that the public key may only **insert** into (narrow RLS: pending, length-capped), which the bot polls like the review loop and turns into cards with the drafted answer. The same path can carry visitors' unknown words: today `record_unknown_terms` silently fails on the site (the public key may not write `unknown_terms`). |
+| M2.4 | **Step 10: usage limits.** | Opus | Counters in Supabase, incremented atomically (an RPC), not in Streamlit session state alone. Approval buttons in Discord (yes +10 / yes for today / no; no reply = no). Hard monthly budget. Tests for the counters and for "no reply means blocked". |
+| M2.5 | **Step 11: deploy.** | Sonnet | Host secrets: `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `GEMINI_API_KEY` only. **Never** `SUPABASE_SERVICE_KEY` or `SITE_OWNER_MODE` on the host. Check the live site with the question list before sharing the link. |
+
+**Fix before the site is public** (found during Milestone 1, not done yet):
+- **`analytics_log` is readable with the public key** (`sql/01`), and the site shows it ("Recent Logged Events"), so visitors' questions and `!log` notes are public. Remove the anon read policy and move that view to the owner dashboard.
+- **A public contact fact** (owner action above).
+- **Gemini sometimes answers HTTP 503** (overloaded). The bot then tries backup models; if all fail, a visitor gets the stored facts listed as they are. Give visitors a friendlier fallback (a short "try again in a moment", plus the matching facts), and consider retrying once after a short pause.
+- **The site's other tabs** (code vault, journal, stats) read with the public key. Check what is in those tables before going public, since `!vault` and `!journal` entries appear there.
+
+**Working rules that served well in Milestone 1:**
+- Read this file and `CLAUDE.md` first; one step per session; `/clear` between steps.
+- Every change: tests first or alongside, `python -m pytest` green, then the live question list, then a commit.
+- Prove safety tests by breaking the code on purpose (plant the leak, check the test fails, restore).
+- Real data and keys: check them with read-only scripts that print counts, never values; never paste or screenshot `.env`.
+- Anything that changes what visitors see, or writes to the real database, is confirmed with the owner first.
 
 ## Owner dashboard (planned, build after the bot is in use)
 
