@@ -29,7 +29,10 @@ CONSOLE_CHANNEL_ID = parse_id("TWIN_CONSOLE_CHANNEL_ID")
 intents = discord.Intents.default()
 intents.message_content = True
 
-client = discord.Client(intents=intents)
+# No @everyone / @here or role pings from anything the bot posts, whatever text ends up in it
+# (M2.2: visitor text). Owner pings still work: they are user mentions (console_power).
+NO_MASS_PINGS = discord.AllowedMentions(everyone=False, roles=False, users=True, replied_user=True)
+client = discord.Client(intents=intents, allowed_mentions=NO_MASS_PINGS)
 
 
 # ---------------------------------------------------------------------------

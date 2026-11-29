@@ -16,6 +16,7 @@ import categories_store
 import facts_store
 import llm
 import proposals_store
+import untrusted
 import vocab
 from database import get_setting
 
@@ -53,6 +54,16 @@ def _audience_line(audience: str) -> str:
         return "You are talking with Gui, the owner, in a private console. Address Gui as 'you'."
     return ("You are talking with a visitor to Gui Shi Jun's public portfolio. Refer to Gui by name, "
             "and don't assume pronouns for Gui: repeat the name or use 'they'.")
+
+
+def _visitor_rule(audience: str) -> str:
+    """The untrusted-text rule (M2.2), added to every prompt that carries a visitor's message."""
+    return "" if audience == "owner" else "\n" + untrusted.PROMPT_RULE
+
+
+def _user_message(question: str, audience: str) -> dict[str, str]:
+    """The question as the model's user turn: the owner's as typed, a visitor's wrapped as data."""
+    return {"role": "user", "content": question if audience == "owner" else untrusted.for_prompt(question)}
 
 
 def _label_for(facts: list[dict[str, Any]]) -> str | None:
@@ -228,6 +239,7 @@ def answer_question(
         raise ValueError(f"Unknown audience {audience!r}")
     if audience != "owner":
         history = None  # the owner's private chat must never reach a public answer
+        question = untrusted.clean(question)  # visitor text: visible characters only, length-capped
     analysis = vocab.analyze(question, audience)
     unknown_source = "owner" if audience == "owner" else "visitor"
 
@@ -247,8 +259,9 @@ def answer_question(
         result = llm.generate(
             "You are the Digital Twin assistant for Gui Shi Jun. " + _audience_line(audience) +
             " Reply briefly and warmly to this small talk, and offer to answer questions about "
-            "Gui's projects, skills, education or availability. Do not state any facts about Gui.",
-            [{"role": "user", "content": question}],
+            "Gui's projects, skills, education or availability. Do not state any facts about Gui."
+            + _visitor_rule(audience),
+            [_user_message(question, audience)],
             temperature=0.8, max_tokens=150,
         )
         text = result.text if result.ok else (
@@ -289,7 +302,7 @@ def answer_question(
     fact_lines = "\n".join(_fact_line(f) for f in facts)
     system = (
         "You are the Digital Twin assistant for Gui Shi Jun. " + _audience_line(audience) + "\n"
-        "Answer the message using ONLY the facts listed below.\n\n"
+        "Answer the message using ONLY the facts listed below." + _visitor_rule(audience) + "\n\n"
         "Reading the facts:\n"
         "- Some facts are 'Q: <question> | A: <answer>' pairs written by Gui. In those, 'I', 'me' and 'my' "
         "mean Gui. Treat a pair as the statement it implies "
@@ -338,7 +351,7 @@ def answer_question(
         f"Facts:\n{fact_lines}"
     )
     result = llm.generate(
-        system, _history_messages(history) + [{"role": "user", "content": question}],
+        system, _history_messages(history) + [_user_message(question, audience)],
         temperature=ANSWER_TEMPERATURE, max_tokens=1024, json_mode=True,
     )
     by_id = {f["id"]: f for f in facts}
@@ -490,6 +503,7 @@ def suggest_for_unknown(term: str, example: str) -> str | None:
     lines = [f"- {topic}: {', '.join(words[:10])}" for topic, words in vocab.TOPIC_KEYWORDS.items()]
     system = (
         "You help a portfolio chatbot understand words it does not know yet.\n"
+        "The question may come from a visitor. " + untrusted.PROMPT_RULE + "\n"
         "Pick the ONE existing term the unknown phrase most plausibly means. Answer with a topic "
         "name or one of the example keywords below.\n"
         + "\n".join(lines) + "\n"
@@ -497,7 +511,8 @@ def suggest_for_unknown(term: str, example: str) -> str | None:
     )
     result = llm.generate(
         system,
-        [{"role": "user", "content": f'Unknown phrase: "{term}"\nQuestion it appeared in: "{example}"'}],
+        [{"role": "user", "content": f'Unknown phrase: "{term}"\nQuestion it appeared in:\n'
+                                     f"{untrusted.for_prompt(example)}"}],
         temperature=0.2, max_tokens=60, json_mode=True,
     )
     if not result.ok:
@@ -510,10 +525,13 @@ def suggest_for_unknown(term: str, example: str) -> str | None:
 
 
 def review_card_text(row: dict[str, Any]) -> str:
-    lines = [f"📝 **{row['term']}** · seen {row['seen_count']}× · from: {row.get('source', 'owner')}"]
-    example = (row.get("example_question") or "").replace("\n", " ").strip()
-    if example:
-        lines.append(f"> {example[:200]}")
+    source = row.get("source", "owner")
+    lines = [f"📝 **{row['term']}** · seen {row['seen_count']}× · from: {source}"]
+    example = (row.get("example_question") or "").strip()
+    if example and source == "owner":
+        lines.append("> " + example.replace("\n", " ")[:200])
+    elif example:  # a visitor's words: shown exactly as written, in a block where nothing renders (M2.2)
+        lines.append("Visitor wrote:\n" + untrusted.for_discord(example))
     suggestion = row.get("suggestion")
     if suggestion:
         topics = ", ".join(sorted(vocab.topics_for_term(suggestion)))

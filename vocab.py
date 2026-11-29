@@ -21,6 +21,7 @@ from typing import Any
 
 import categories_store
 import facts_store
+import untrusted
 from database import supabase, supabase_admin
 from facts_store import TOPICS
 
@@ -517,6 +518,7 @@ def best_match(text: str, facts: list[dict[str, Any]]) -> tuple[dict[str, Any] |
 def record_unknown_terms(terms: list[str], question: str, source: str = "owner") -> None:
     if supabase_admin is None or not terms:
         return
+    question = untrusted.clean(question, 300)  # may be a visitor's: no hidden characters stored (M2.2)
     now = datetime.now(timezone.utc).isoformat()
     for term in terms:
         try:
@@ -532,7 +534,7 @@ def record_unknown_terms(terms: list[str], question: str, source: str = "owner")
             else:
                 supabase_admin.table("unknown_terms").insert({
                     "term": term,
-                    "example_question": question[:300],
+                    "example_question": question,
                     "source": source,
                 }).execute()
         except Exception as exc:

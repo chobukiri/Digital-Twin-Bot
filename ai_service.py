@@ -13,12 +13,15 @@ from typing import Any
 import requests
 
 import twin_core
+import untrusted
 from database import get_setting, supabase
 
 logger = logging.getLogger(__name__)
 
 _GITHUB_CACHE_TTL_SEC = 600
 _REPO_LIST_CACHE: dict[str, Any] = {"ts": 0.0, "repos": None}
+
+MAX_QUESTION_CHARS = untrusted.MAX_VISITOR_CHARS  # the chat box's limit
 
 GREETING = "Hi! I'm Gui's Digital Twin. Ask me about Gui's projects, skills, education or internship availability."
 
@@ -81,7 +84,7 @@ def fetch_public_repo_count() -> int | None:
 
 def log_visitor_question(question: str) -> None:
     """Record visitor chat prompts in Supabase analytics_log."""
-    cleaned = question.strip()[:120]
+    cleaned = untrusted.clean(question, 120)
     if not cleaned or supabase is None:
         return
     try:
@@ -100,5 +103,5 @@ def generate_twin_reply(question: str) -> str:
     history for the public audience. Unknown words are not recorded yet (the site can't write
     `unknown_terms`; that comes with question forwarding, M2.3).
     """
-    reply = twin_core.answer_question(question.strip(), audience="public", record_unknown=False)
+    reply = twin_core.answer_question(untrusted.clean(question), audience="public", record_unknown=False)
     return f"**{reply.label}**\n\n{reply.text}" if reply.label else reply.text

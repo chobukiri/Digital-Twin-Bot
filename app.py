@@ -343,6 +343,7 @@ with st.popover("🤖"):
             "Ask a question",
             placeholder="Message Digital Twin (press Enter)...",
             label_visibility="collapsed",
+            max_chars=ai_service.MAX_QUESTION_CHARS,
         )
         submitted = st.form_submit_button("Send", type="primary", width="stretch")
 
