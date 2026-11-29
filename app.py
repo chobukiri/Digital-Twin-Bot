@@ -248,6 +248,45 @@ def _request_more() -> None:
     st.session_state.request_more_result = result
 
 
+CALL_TOASTS = {  # what a visitor is told when "Chat with Gui" doesn't send a request (sql/19)
+    "wait": ("You asked a moment ago. Please try again in a few minutes.", ":material/schedule:"),
+    "offline": ("Gui just went away. The assistant can still help.", ":material/info:"),
+    "limit": ("You've used today's requests to chat with Gui. The assistant can still help.", ":material/info:"),
+    "unavailable": ("Couldn't reach Gui right now. The assistant can still help.", ":material/error:"),
+}
+
+
+def _call_gui() -> None:
+    """The "Chat with Gui" button: Gui gets a notification and answers Accept or Not now."""
+    result = live_chat.call_gui(st.session_state.visitor_id)
+    st.session_state.call_result = result
+    if result in ("sent", "pending"):
+        st.session_state.call_sent_at = time.time()
+        st.session_state.call_declined = False
+        st.session_state.last_chat_at = time.time()  # from now on, check for Gui's answer
+
+
+def _call_box() -> None:
+    """Tells visitors they can chat with Gui while Gui is online, and shows how the request is going."""
+    result = st.session_state.pop("call_result", None)
+    if result == "sent":
+        st.toast("Gui has been notified.", icon=":material/notifications_active:")
+    elif result in CALL_TOASTS:
+        st.toast(CALL_TOASTS[result][0], icon=CALL_TOASTS[result][1])
+    if st.session_state.get("gui_here"):
+        return  # the chat itself is the answer
+    if time.time() - st.session_state.get("call_sent_at", 0) < live_chat.CALL_WAIT_SEC:
+        st.caption("🙏 Gui can't chat right now, but the assistant is here to help. You can ask again in a few minutes."
+                   if st.session_state.get("call_declined")
+                   else "📞 Gui has been notified and will answer here if available. Please stay on this page.")
+        return
+    usage = st.session_state.get("chat_usage_info")
+    if usage is not None and usage.owner_online:
+        st.info("🟢 **Gui is online right now.** Want to talk to Gui directly? "
+                "Press the button and Gui gets a notification.", icon=":material/chat:")
+        st.button("Chat with Gui", key="call_gui_btn", type="primary", icon=":material/call:", on_click=_call_gui)
+
+
 # Also when the id changes: on a fresh load the first run has only the per-session fallback id, and
 # the browser's kept id arrives a moment later. Without this the box showed "20 of 20" after a reload
 # although the browser's real count was lower (found on the live site, M2.5).
@@ -268,6 +307,8 @@ def _poll_gui_replies() -> None:
         return
     st.session_state.gui_here = got.taken_over
     for line in got.lines:
+        if line["text"] == live_chat.CALL_DECLINED_TEXT:
+            st.session_state.call_declined = True
         role = "gui" if line["role"] == "owner" else "note"
         st.session_state.twin_messages.append({"role": role, "content": line["text"]})
         st.session_state.live_after = max(st.session_state.get("live_after", 0), line["id"])
@@ -279,6 +320,7 @@ def _chat_history() -> None:
     _poll_gui_replies()
     if st.session_state.get("gui_here"):
         st.caption("🙋 Gui is chatting with you now.")
+    _call_box()
     with st.container(height=320, border=False):
         for msg in st.session_state.twin_messages[-20:]:
             if msg["role"] == "note":

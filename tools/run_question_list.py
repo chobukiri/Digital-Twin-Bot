@@ -7,7 +7,8 @@ Run from the project folder after any change to facts, prompts, vocabulary or th
 Writes nothing (unknown words are not recorded) and prints no keys. Also checks, live:
   * the publishable key sees exactly the public active facts (row-level security);
   * no owner-only fact (if there are any) reaches a public prompt or reply;
-  * analytics_log is private (sql/18), plus the checks of sql/08, 09 and 11.
+  * analytics_log is private (sql/18) and "Chat with Gui" can only be asked, not answered, with the public key
+    (sql/19), plus the checks of sql/08, 09 and 11.
 Exit code 1 if anything fails. The offline half runs with the normal tests (python -m pytest).
 """
 from __future__ import annotations
@@ -167,6 +168,35 @@ def check_analytics_private() -> int:
     return bool(readable) + (not refused)
 
 
+def check_chat_with_gui() -> int:
+    """sql/19, without pinging anyone: the publishable key may ask (call_gui) but can't answer a
+    request or read its details (call_answer / call_info are for the owner's side only)."""
+    try:
+        supabase_admin.table("chat_usage").select("call_state").limit(1).execute()
+    except Exception:
+        print("WARN  'Chat with Gui' missing: run sql/19 in Supabase and redeploy the edge function. "
+              "Until then the site's button does nothing.")
+        return 0
+    failures = 0
+    for name, params in (("call_answer", {"p_session": "check-session-0001", "p_day": "2020-01-01", "p_action": "accept"}),
+                         ("call_info", {"p_session": "check-session-0001", "p_day": "2020-01-01"})):
+        try:
+            supabase.rpc(name, params).execute()
+            refused = False
+        except Exception:
+            refused = True
+        failures += not refused
+        print(f"{'PASS' if refused else 'FAIL'}  the publishable key can't call {name}")
+    try:
+        supabase.rpc("call_gui", {"p_session": "bad id!"}).execute()
+        refused = False
+    except Exception as exc:
+        refused = "invalid session id" in str(exc)
+    failures += not refused
+    print(f"{'PASS' if refused else 'FAIL'}  call_gui exists and refuses a bad session id")
+    return failures
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--show", action="store_true", help="print every reply")
@@ -190,6 +220,7 @@ def main() -> int:
     failures += check_visitor_questions()
     failures += check_chat_limits()
     failures += check_analytics_private()
+    failures += check_chat_with_gui()
 
     sent: list[str] = []
     errors: list[str] = []

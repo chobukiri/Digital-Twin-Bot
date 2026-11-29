@@ -5,6 +5,7 @@
     log_turn(session, question, None)    - while the owner has taken over: the visitor's message only.
     updates(session, after_id)           - the owner's replies and joined/left notes, and whether
                                            the owner has taken over (polled by the page).
+    call_gui(session)                    - the "Chat with Gui" button (sql/19).
 Every call fails softly: the chat itself must keep working without the live view (before sql/14).
 """
 from __future__ import annotations
@@ -16,6 +17,23 @@ from typing import Any
 from database import supabase
 
 logger = logging.getLogger(__name__)
+
+CALL_WAIT_SEC = 10 * 60  # the database allows one request per visitor per 10 minutes (sql/19)
+CALL_DECLINED_TEXT = "Gui can't chat right now. The assistant is still here to help."  # same words as sql/19
+
+
+def call_gui(session_id: str) -> str:
+    """The "Chat with Gui" button (sql/19): sent | pending | wait | limit | chatting | offline | unavailable."""
+    if supabase is None:
+        return "unavailable"
+    try:
+        data = supabase.rpc("call_gui", {"p_session": session_id}).execute().data
+        result = data[0] if isinstance(data, list) and data else data
+        return result if result in ("sent", "pending", "wait", "limit", "chatting", "offline") else "unavailable"
+    except Exception as exc:
+        logger.warning("Chat with Gui failed: %s", type(exc).__name__)
+        return "unavailable"
+
 
 TAKEN_OVER_NOTE = "_Gui is answering you personally now; the reply will appear here._"
 

@@ -9,7 +9,11 @@
 //   * A chat that went quiet (10 minutes by default, sql/17) or whose tab closed ENDS: the header says so,
 //     everything stays saved, and "Delete chat…" (asked twice) removes the lines, thread and header.
 //
-// The visitor's words are untrusted (M2.2): shown inert in a code block; nothing here may ping.
+//   * "Chat with Gui" (sql/19): while the owner is online a visitor can ask to chat. drawCall() posts one
+//     message in #twin-live that pings the OWNER, with Accept (= Take over) / Not now buttons.
+//
+// The visitor's words are untrusted (M2.2): shown inert in a code block; nothing here may ping
+// anyone except the owner's own ping on a "Chat with Gui" request.
 import { type Deps, inert } from "./desk.ts";
 
 export type LiveInfo = {
@@ -188,6 +192,68 @@ export async function drawLive(deps: Deps, ev: { session_id?: string | null; day
   return `posted ${posted}`;
 }
 
+// --- "Chat with Gui" (sql/19) ----------------------------------------------------------------------
+export type CallInfo = {
+  session_id: string;
+  day: string;
+  visitor_no: number | null;
+  last_question: string | null;
+  call_state: "pending" | "accepted" | "declined" | null;
+  is_today: boolean;
+  live_channel_id: string | null;
+};
+
+export function callContent(info: Pick<CallInfo, "visitor_no" | "last_question">, ownerId: string): string {
+  const ping = ownerId ? `<@${ownerId}> ` : "";
+  const fence = "`".repeat(3);
+  const lines = [`${ping}📞 **Visitor ${info.visitor_no ?? "?"} wants to chat with you.**`];
+  if (info.last_question) {
+    lines.push("Their latest question:", `${fence}text`, inert(info.last_question, 300), fence);
+  }
+  lines.push("**Accept** takes over their chat (the bot stops answering them). " +
+    "**Not now** tells them you can't chat right now.");
+  return lines.join("\n");
+}
+
+export function callComponents(info: Pick<CallInfo, "session_id" | "day">): unknown[] {
+  return [{
+    type: 1,
+    components: [
+      { type: 2, style: 3, label: "Accept", custom_id: liveId("accept", info) },
+      { type: 2, style: 2, label: "Not now", custom_id: liveId("decline", info) },
+    ],
+  }];
+}
+
+/** A trigger event: a visitor pressed "Chat with Gui". Post the ping with Accept / Not now. */
+export async function drawCall(deps: Deps, ev: { session_id?: string | null; day: string }): Promise<string> {
+  const session = String(ev.session_id ?? "");
+  if (!LIVE_SESSION_RE.test(session) || !LIVE_DAY_RE.test(String(ev.day))) return "bad event";
+  const ci = (await deps.rpc("call_info", { p_session: session, p_day: ev.day })) as CallInfo | null;
+  if (!ci || !ci.live_channel_id) return "no live channel";
+  if (ci.call_state !== "pending" || !ci.is_today) return "nothing to ask";
+  const sent = await deps.discord("POST", `/channels/${ci.live_channel_id}/messages`, {
+    content: callContent(ci, deps.ownerId), components: callComponents(ci),
+    // Only the owner can be pinged, and only here.
+    allowed_mentions: deps.ownerId ? { parse: [] as string[], users: [deps.ownerId] } : LIVE_NO_PINGS,
+  });
+  return sent.status < 300 ? "pinged" : "ping failed";
+}
+
+async function answerCall(deps: Deps, session: string, day: string, action: "accept" | "decline") {
+  const result = await deps.rpc("call_answer", { p_session: session, p_day: day, p_action: action });
+  const ci = (await deps.rpc("call_info", { p_session: session, p_day: day })) as CallInfo | null;
+  const who = `Visitor ${ci?.visitor_no ?? "?"}`;
+  const done = (content: string) => ({ type: 7, data: { content, components: [], allowed_mentions: LIVE_NO_PINGS } });
+  if (result === "expired") return done("⌛ That day is over, so nothing changed.");
+  if (result === "already") return done(`ℹ️ ${who}'s request was already answered.`);
+  if (result !== "ok") return liveEphemeral("That didn't work. Try again.");
+  return action === "accept"
+    ? done(`🙋 **You accepted ${who}'s request.** The bot stopped answering them. Reply in their thread in this channel ` +
+      "(type there with the PC bot on, or press **Reply…** on their header).")
+    : done(`👍 **Not now.** ${who} was told you can't chat right now, and the assistant keeps helping.`);
+}
+
 function liveUser(interaction: any): string {
   return interaction?.member?.user?.id ?? interaction?.user?.id ?? "";
 }
@@ -209,6 +275,7 @@ export async function handleLiveComponent(deps: Deps, interaction: any) {
     return { type: 7, data: { content: "👍 Kept. Nothing was deleted.", components: [], allowed_mentions: LIVE_NO_PINGS } };
   }
   if (p.action === "delok") return await deleteChat(deps, p.session, p.day);
+  if (p.action === "accept" || p.action === "decline") return await answerCall(deps, p.session, p.day, p.action);
   if (p.action !== "take" && p.action !== "back") return liveEphemeral("Unknown choice.");
   const result = await deps.rpc("live_owner", { p_session: p.session, p_day: p.day, p_action: p.action, p_text: null });
   if (result === "expired") return liveEphemeral("⌛ That day is over.");

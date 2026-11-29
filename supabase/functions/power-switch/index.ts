@@ -13,7 +13,8 @@
 //
 // It also runs the "visitor desk" (desk.ts, sql/12): live cards per site visitor in #twin-review,
 // posted through the Twin Power bot, with buttons that work while the PC is off; and the live chat
-// view (live.ts, sql/14): a thread per visitor in #twin-live, with Take over / Reply / Hand back.
+// view (live.ts, sql/14): a thread per visitor in #twin-live, with Take over / Reply / Hand back, and the
+// "Chat with Gui" requests (sql/19): a ping with Accept / Not now.
 //
 // Secrets (Supabase > Edge Functions > Secrets): DISCORD_PUBLIC_KEY, OWNER_DISCORD_ID, and for the
 // visitor desk POWER_BOT_TOKEN (the Twin Power bot's token).
@@ -24,7 +25,7 @@
 import nacl from "npm:tweetnacl@1.0.3";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, drawCard, handleComponent, handleModal } from "./desk.ts";
-import { drawLive, handleLiveComponent, handleLiveModal } from "./live.ts";
+import { drawCall, drawLive, handleLiveComponent, handleLiveModal } from "./live.ts";
 import { drawAlert, siteCommand } from "./modes.ts";
 
 const PUBLIC_KEY = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
@@ -184,6 +185,7 @@ async function deskEvent(req: Request): Promise<Response> {
   try {
     const ev = await req.json();
     const outcome = ev?.desk === "live" ? await drawLive(deps, ev)
+      : ev?.desk === "call" ? await drawCall(deps, ev)
       : ev?.desk === "alert" ? await drawAlert(deps, ev)
       : await drawCard(deps, ev);
     return new Response(outcome, { status: 200 });

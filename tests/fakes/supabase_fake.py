@@ -49,7 +49,8 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "chat_usage": {"used": lambda: 0, "extra": lambda: 0, "unlimited": lambda: False, "visitor_no": lambda: None,
                        "recent": lambda: [], "card_message_id": lambda: None, "ping_message_id": lambda: None,
                        "taken_over": lambda: False, "last_owner_at": lambda: None, "thread_id": lambda: None,
-                       "chat_state": lambda: "open", "ended_at": lambda: None, "page_seen_at": lambda: None},
+                       "chat_state": lambda: "open", "ended_at": lambda: None, "page_seen_at": lambda: None,
+                       "call_state": lambda: None, "call_at": lambda: None, "call_count": lambda: 0},
         "chat_messages": {"posted": lambda: None, "created_at": now},
         "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
         "chat_limit_settings": {"per_session_daily": lambda: 20, "global_daily": lambda: 200,
@@ -583,6 +584,79 @@ def _live_owner_typed(db: FakeDB, params: dict[str, Any]) -> str:  # sql/16
     return "ok"
 
 
+def _owner_online(db: FakeDB) -> bool:  # the 90-second rule shared by chat_status and call_gui
+    from datetime import datetime as _dt
+    bot = next((r for r in db.rows("bot_status") if r.get("id") == 1), {})
+    seen = bot.get("owner_presence_at")
+    fresh = bool(seen) and (_now() - _dt.fromisoformat(str(seen).replace("Z", "+00:00"))).total_seconds() < 90
+    return bool(fresh and bot.get("owner_presence") == "online")
+
+
+def _call_gui(db: FakeDB, params: dict[str, Any]) -> str:  # sql/19
+    from datetime import datetime as _dt
+    desk = _Desk(db, params.get("p_session"))
+    if not _owner_online(db):
+        return "offline"
+    u = desk.usage(True)
+    _expire_takeover(db, u, desk.d)
+    if u["taken_over"]:
+        return "chatting"
+    if u.get("call_at"):
+        age = (_now() - _dt.fromisoformat(str(u["call_at"]).replace("Z", "+00:00"))).total_seconds()
+        if age < 600:
+            return "pending" if u.get("call_state") == "pending" else "wait"
+    if u.get("call_count", 0) >= 5:
+        return "limit"
+    if u.get("chat_state") == "ended":  # live_reopen
+        u["chat_state"], u["ended_at"] = "open", None
+        db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "note",
+                                     "text": "▶️ The visitor is back, so this chat is open again."})
+    u["call_state"], u["call_at"], u["call_count"] = "pending", _iso(_now()), u.get("call_count", 0) + 1
+    db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "system",
+                                 "text": "You asked to chat with Gui. Waiting for an answer…"})
+    return "sent"
+
+
+def _call_answer(db: FakeDB, params: dict[str, Any]) -> str:  # sql/19
+    import limits_store
+    action = params.get("p_action")
+    if action not in ("accept", "decline"):
+        return "bad"
+    if params.get("p_day") != limits_store.today().isoformat():
+        return "expired"
+    u = next((r for r in db.rows("chat_usage")
+              if r["session_id"] == params.get("p_session") and r["day"] == params.get("p_day")), None)
+    if u is None:
+        return "bad"
+    if u.get("call_state") != "pending":
+        return "already"
+    if action == "accept":
+        u["call_state"] = "accepted"
+        if not u["taken_over"]:  # live_owner 'take'
+            db._insert("chat_messages", {"session_id": u["session_id"], "day": u["day"], "role": "system",
+                                         "text": "Gui has joined the chat."})
+        u["taken_over"], u["last_owner_at"] = True, _iso(_now())
+    else:
+        u["call_state"] = "declined"
+        db._insert("chat_messages", {"session_id": u["session_id"], "day": u["day"], "role": "system",
+                                     "text": "Gui can't chat right now. The assistant is still here to help."})
+    return "ok"
+
+
+def _call_info(db: FakeDB, params: dict[str, Any]) -> dict[str, Any] | None:  # sql/19
+    import limits_store
+    u = next((r for r in db.rows("chat_usage")
+              if r["session_id"] == params.get("p_session") and r["day"] == params.get("p_day")), None)
+    if u is None:
+        return None
+    desk_cfg = next((r for r in db.rows("desk_config") if r.get("id") == 1), {})
+    recent = u.get("recent") or []
+    return {"session_id": u["session_id"], "day": u["day"], "visitor_no": u.get("visitor_no"),
+            "last_question": recent[0] if recent else None, "call_state": u.get("call_state"),
+            "is_today": u["day"] == limits_store.today().isoformat(),
+            "live_channel_id": desk_cfg.get("live_channel_id")}
+
+
 def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
     desk = _Desk(db, params.get("p_session"))
     u = desk.usage(True)
@@ -599,6 +673,9 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "chat_updates": (_chat_updates, {"anon", "service"}),
     "report_model_problem": (_report_model_problem, {"anon", "service"}),
     "live_owner_typed": (_live_owner_typed, {"service"}),
+    "call_gui": (_call_gui, {"anon", "service"}),     # sql/19
+    "call_answer": (_call_answer, {"service"}),
+    "call_info": (_call_info, {"service"}),
 }
 
 
