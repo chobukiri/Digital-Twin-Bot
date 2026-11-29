@@ -76,6 +76,7 @@ const INVISIBLE =
 
 export const SESSION_ACTIONS: Record<string, [string, number | null]> = {
   a10: ["add", 10], a25: ["add", 25], a50: ["add", 50], unl: ["unlimited", null], no: ["deny", null],
+  lim: ["limit", null], // back to the normal limit after "Unlimited today" (sql/13)
 };
 export const GLOBAL_ACTIONS: Record<string, [string, number | null]> = {
   a50: ["add", 50], a100: ["add", 100], no: ["deny", null],
@@ -141,7 +142,9 @@ export function cardComponents(c: Card): unknown[] {
   const row: unknown[] = [];
   if (c.kind === "global") {
     row.push(button("Yes, +50", "a50", c, 3), button("Yes, +100", "a100", c, 3), button("Custom…", "cus", c, 1));
-  } else if (c.allowed !== null) { // unlimited already: nothing to add
+  } else if (c.allowed === null) { // unlimited today: the only change left is going back
+    row.push(button("Back to normal limit", "lim", c, 2));
+  } else {
     row.push(button("+10", "a10", c, 3), button("+25", "a25", c, 3), button("+50", "a50", c, 3),
       button("Unlimited today", "unl", c, 1), button("Custom…", "cus", c, 1));
   }

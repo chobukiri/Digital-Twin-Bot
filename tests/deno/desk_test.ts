@@ -87,7 +87,7 @@ Deno.test("buttons: +10 +25 +50 Unlimited Custom, and No only when they asked", 
   const labels = (c: Card) => (cardComponents(c) as any[]).flatMap((r) => r.components.map((b: any) => b.label));
   eq(labels(baseCard()), ["+10", "+25", "+50", "Unlimited today", "Custom…"]);
   eq(labels(baseCard({ request: "pending" })), ["+10", "+25", "+50", "Unlimited today", "Custom…", "No"]);
-  eq(labels(baseCard({ allowed: null })), []);
+  eq(labels(baseCard({ allowed: null })), ["Back to normal limit"]);
   eq(labels(baseCard({ is_today: false, request: "pending" })), []);
   eq(labels(baseCard({ kind: "global", session_id: null, request: "pending" })), ["Yes, +50", "Yes, +100", "Custom…", "No"]);
 });
@@ -220,4 +220,17 @@ Deno.test("site-wide card: +100 and its buttons", async () => {
   eq(w.grants, [["add", 100]]);
   const bad: any = await handleComponent(w.deps, press(customId("unl", w.card)));
   eq(bad.data.flags, 64);
+});
+
+Deno.test("an unlimited visitor can be put back on the normal limit", async () => {
+  const w = world(baseCard({ allowed: null }));
+  const grant = w.deps.rpc;
+  w.deps.rpc = async (name, p: any) => {
+    if (name === "desk_grant" && p.p_action === "limit") { w.grants.push(["limit", null]); w.card.allowed = 20; return "ok"; }
+    return grant(name, p);
+  };
+  const res: any = await handleComponent(w.deps, press(customId("lim", w.card)));
+  eq(w.grants, [["limit", null]]);
+  const labels = res.data.components.flatMap((r: any) => r.components.map((b: any) => b.label));
+  eq(labels, ["+10", "+25", "+50", "Unlimited today", "Custom…"]);
 });
