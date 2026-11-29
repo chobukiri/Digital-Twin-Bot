@@ -12,7 +12,8 @@
 //   * Otherwise -> "The PC is not on" (or the bot was quit / stopped), so it can't be started.
 //
 // It also runs the "visitor desk" (desk.ts, sql/12): live cards per site visitor in #twin-review,
-// posted through the Twin Power bot, with buttons that work while the PC is off.
+// posted through the Twin Power bot, with buttons that work while the PC is off; and the live chat
+// view (live.ts, sql/14): a thread per visitor in #twin-live, with Take over / Reply / Hand back.
 //
 // Secrets (Supabase > Edge Functions > Secrets): DISCORD_PUBLIC_KEY, OWNER_DISCORD_ID, and for the
 // visitor desk POWER_BOT_TOKEN (the Twin Power bot's token).
@@ -23,6 +24,7 @@
 import nacl from "npm:tweetnacl@1.0.3";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, drawCard, handleComponent, handleModal } from "./desk.ts";
+import { drawLive, handleLiveComponent, handleLiveModal } from "./live.ts";
 
 const PUBLIC_KEY = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
 const OWNER_ID = Deno.env.get("OWNER_DISCORD_ID") ?? "";
@@ -134,7 +136,8 @@ async function deskEvent(req: Request): Promise<Response> {
   const deps = await deskDeps();
   if (!deps) return new Response("desk not set up (channel or POWER_BOT_TOKEN missing)", { status: 503 });
   try {
-    const outcome = await drawCard(deps, await req.json());
+    const ev = await req.json();
+    const outcome = ev?.desk === "live" ? await drawLive(deps, ev) : await drawCard(deps, ev);
     return new Response(outcome, { status: 200 });
   } catch (e) {
     console.error("desk event failed", e);
@@ -174,6 +177,18 @@ Deno.serve(async (req: Request) => {
     if (!OWNER_ID || userId !== OWNER_ID) return reply("Only the owner can use this.");
     const sub = interaction.data.options?.[0]?.name ?? "status";
     return await handle(sub === "start" ? "start" : "status");
+  }
+  // Take over / Reply / Hand back on a visitor's live chat (#twin-live), and the Reply form.
+  const liveCustomId: string = interaction.data?.custom_id ?? "";
+  if ((interaction.type === 3 && liveCustomId.startsWith("vl:")) || (interaction.type === 5 && liveCustomId.startsWith("vlm:"))) {
+    const deps = await deskDeps();
+    if (!deps) return reply("The visitor desk isn't set up yet (see PLAN.md).");
+    try {
+      return json(interaction.type === 3 ? await handleLiveComponent(deps, interaction) : await handleLiveModal(deps, interaction));
+    } catch (e) {
+      console.error("live button failed", e);
+      return reply("❌ Something went wrong. Try again in a moment.");
+    }
   }
   // Buttons and the "Custom..." form on visitor desk cards.
   const customId: string = interaction.data?.custom_id ?? "";

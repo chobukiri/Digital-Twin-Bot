@@ -1,5 +1,6 @@
 # app.py
 import os
+import time
 
 os.environ["TWIN_PUBLIC_SITE"] = "1"  # must come before `database` is imported: no service key here (P3)
 
@@ -9,6 +10,7 @@ from database import supabase  # noqa: E402
 import design  # noqa: E402
 import ai_service  # noqa: E402
 import limits_store  # noqa: E402
+import live_chat  # noqa: E402
 import visitor_id  # noqa: E402
 import twin_memory  # noqa: E402  (only TWIN_PHASES, to hide persona rows from the stat row)
 
@@ -341,6 +343,41 @@ def _request_more() -> None:
 if "chat_usage_info" not in st.session_state:
     _refresh_usage()
 
+LIVE_POLL_FOR_SEC = 30 * 60  # check for Gui's replies only while the visitor chatted recently
+
+
+def _poll_gui_replies() -> None:
+    """Gui's replies and joined/left notes from #twin-live (sql/14), added to this chat."""
+    last_sent = st.session_state.get("last_chat_at")
+    if not last_sent or time.time() - last_sent > LIVE_POLL_FOR_SEC:
+        return
+    got = live_chat.updates(st.session_state.visitor_id, st.session_state.get("live_after", 0))
+    if got is None:
+        return
+    st.session_state.gui_here = got.taken_over
+    for line in got.lines:
+        role = "gui" if line["role"] == "owner" else "note"
+        st.session_state.twin_messages.append({"role": role, "content": line["text"]})
+        st.session_state.live_after = max(st.session_state.get("live_after", 0), line["id"])
+
+
+@st.fragment(run_every="5s")
+def _chat_history() -> None:
+    """The conversation. Reruns by itself every 5 seconds, so Gui's replies appear without a reload."""
+    _poll_gui_replies()
+    if st.session_state.get("gui_here"):
+        st.caption("🙋 Gui is chatting with you now.")
+    with st.container(height=320, border=False):
+        for msg in st.session_state.twin_messages[-20:]:
+            if msg["role"] == "note":
+                st.caption(msg["content"])
+            elif msg["role"] == "gui":
+                with st.chat_message("Gui", avatar=":material/person:"):
+                    st.markdown(msg["content"])
+            else:
+                with st.chat_message(msg["role"]):
+                    st.markdown(msg["content"])
+
 with st.popover("🤖"):
     st.markdown("### Digital Twin")
     has_key = bool(ai_service.get_gemini_api_key())
@@ -354,11 +391,7 @@ with st.popover("🤖"):
         st.caption("🟢 Gui is online now, so requests are usually answered quickly." if usage.owner_online
                    else "⚪ Gui is away right now; requests are answered later.")
 
-    chat_box = st.container(height=320, border=False)
-    with chat_box:
-        for msg in st.session_state.twin_messages[-20:]:
-            with st.chat_message(msg["role"]):
-                st.markdown(msg["content"])
+    _chat_history()
 
     with st.form(key="floating_twin_form", clear_on_submit=True):
         typed_q = st.text_input(
@@ -403,6 +436,7 @@ with st.popover("🤖"):
     query = st.session_state.pop("pending_twin_query", None)
     if query:
         st.session_state.twin_messages.append({"role": "user", "content": query})
+        st.session_state.last_chat_at = time.time()
         ai_service.log_visitor_question(query)
 
         with st.spinner("Thinking..."):

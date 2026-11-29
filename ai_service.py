@@ -13,6 +13,7 @@ from typing import Any
 import requests
 
 import limits_store
+import live_chat
 import twin_core
 import untrusted
 import visitor_questions
@@ -115,6 +116,9 @@ def generate_twin_reply(question: str, session_id: str) -> str:
     """
     question = untrusted.clean(question)
     usage = limits_store.use_message(session_id, question)  # the owner's live card shows the question
+    if usage.status == "taken_over":  # Gui is answering this visitor personally (sql/14): no model call
+        live_chat.log_turn(session_id, question, None)
+        return live_chat.TAKEN_OVER_NOTE
     if not usage.ok:
         return limits_store.visitor_text(usage)
     reply = twin_core.answer_question(question, audience="public", record_unknown=False)
@@ -124,4 +128,5 @@ def generate_twin_reply(question: str, session_id: str) -> str:
     kind = reply.kind if reply.kind in visitor_questions.KINDS else "no_info"
     if unanswered and visitor_questions.submit(question, kind):
         text += "\n\n" + FORWARDED_NOTE
+    live_chat.log_turn(session_id, question, text)  # the owner watches it in #twin-live
     return text

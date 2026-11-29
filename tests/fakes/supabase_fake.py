@@ -47,7 +47,9 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "visitor_questions": {"status": lambda: "new", "source": lambda: "visitor", "kind": lambda: None,
                               "proposal_id": lambda: None, "handled_at": lambda: None, "created_at": now},
         "chat_usage": {"used": lambda: 0, "extra": lambda: 0, "unlimited": lambda: False, "visitor_no": lambda: None,
-                       "recent": lambda: [], "card_message_id": lambda: None, "ping_message_id": lambda: None},
+                       "recent": lambda: [], "card_message_id": lambda: None, "ping_message_id": lambda: None,
+                       "taken_over": lambda: False, "last_owner_at": lambda: None, "thread_id": lambda: None},
+        "chat_messages": {"posted": lambda: None, "created_at": now},
         "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
         "chat_limit_settings": {"per_session_daily": lambda: 20, "global_daily": lambda: 200,
                                 "monthly_budget": lambda: 3000, "max_open_requests": lambda: 10},
@@ -398,10 +400,24 @@ class _Desk:
         return "pending"
 
 
+def _expire_takeover(db: FakeDB, u: dict, d: str) -> None:  # sql/14 live_expire_takeover
+    from datetime import datetime as _dt
+    last = u.get("last_owner_at")
+    quiet = last is None or (_now() - _dt.fromisoformat(str(last).replace("Z", "+00:00"))).total_seconds() > 600
+    if u.get("taken_over") and quiet:
+        u["taken_over"] = False
+        db._insert("chat_messages", {"session_id": u["session_id"], "day": d, "role": "system",
+                                     "text": "Gui has left the chat. The assistant is answering again."})
+
+
 def _use_chat_message(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
     desk = _Desk(db, params.get("p_session"))
     g = desk.daily(True)
     u = desk.usage(True)
+    _expire_takeover(db, u, desk.d)
+    if u["taken_over"]:  # sql/14: nothing is counted while the owner answers
+        return [{"status": "taken_over", "request": "none", "used": u["used"],
+                 "allowed": None if u["unlimited"] else desk.s["per_session_daily"] + u["extra"]}]
     status, used, allowed, unl = desk.check()
     req = "none"
     if status == "global_limit":
@@ -431,6 +447,38 @@ def _chat_status(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
              "owner_online": bool(fresh and bot.get("owner_presence") == "online")}]
 
 
+def _chat_reply(db: FakeDB, params: dict[str, Any]) -> bool:  # sql/14
+    desk = _Desk(db, params.get("p_session"))
+    u = desk.usage(False)
+    question, answer = params.get("p_question") or "", params.get("p_answer")
+    if u is None or not question.strip():
+        return False
+    mine = [m for m in db.rows("chat_messages") if m["session_id"] == desk.session and m["day"] == desk.d]
+    if answer is None:
+        if not u["taken_over"]:
+            return False
+    elif sum(m["role"] == "bot" for m in mine) >= u["used"]:
+        return False
+    db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "visitor", "text": question[:500]})
+    if answer is not None and answer.strip():
+        db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "bot", "text": answer[:2000]})
+    return True
+
+
+def _chat_updates(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  # sql/14
+    desk = _Desk(db, params.get("p_session"))
+    u = desk.usage(False)
+    if u is not None:
+        _expire_takeover(db, u, desk.d)
+    taken = bool(u and u["taken_over"])
+    after = params.get("p_after") or 0
+    rows = [{"id": m["id"], "role": m["role"], "text": m["text"], "taken_over": taken}
+            for m in db.rows("chat_messages")
+            if m["session_id"] == desk.session and m["day"] == desk.d and m["id"] > after
+            and m["role"] in ("owner", "system")][:20]
+    return rows or [{"id": 0, "role": "", "text": "", "taken_over": taken}]
+
+
 def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
     desk = _Desk(db, params.get("p_session"))
     u = desk.usage(True)
@@ -443,6 +491,8 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "use_chat_message": (_use_chat_message, {"anon", "service"}),
     "chat_status": (_chat_status, {"anon", "service"}),
     "request_more": (_request_more, {"anon", "service"}),
+    "chat_reply": (_chat_reply, {"anon", "service"}),
+    "chat_updates": (_chat_updates, {"anon", "service"}),
 }
 
 

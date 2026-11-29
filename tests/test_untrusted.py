@@ -126,7 +126,7 @@ def test_hostile_site_messages_change_nothing(facts, llm, text):
     assert not [c for c in llm.calls if "work out what Gui wants" in c["system"] or "You interview Gui" in c["system"]]
 
 
-SITE_WRITES = {"visitor_questions", "chat_usage", "chat_usage_daily", "chat_limit_settings"}
+SITE_WRITES = {"visitor_questions", "chat_usage", "chat_usage_daily", "chat_limit_settings", "chat_messages"}
 
 FORBIDDEN_FROM_SITE = {"twin_write", "interview", "main_bot", "command_menu", "review_board", "bot_control",
                        "launcher", "power_events", "status_store", "discord"}

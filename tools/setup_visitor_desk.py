@@ -8,6 +8,8 @@ Prints no keys or secrets. Checks, in order:
   2. desk_config points at the power-switch function and at #twin-review (--apply fills them in).
   3. The Twin Power bot's token works and can see #twin-review (else: the invite link to use).
   4. The deployed power-switch function has the desk code (it refuses a wrong desk secret with 403).
+  5. The live chat view (sql/14): a channel named #twin-live that Twin Power can see; --apply
+     stores its id in desk_config.live_channel_id.
 """
 from __future__ import annotations
 
@@ -23,8 +25,9 @@ sys.path.insert(0, str(ROOT))
 from database import get_setting, supabase_admin  # noqa: E402
 
 API = "https://discord.com/api/v10"
-# View Channel (1024) + Send Messages (2048) + Read Message History (65536)
-PERMISSIONS = 1024 + 2048 + 65536
+# View Channel, Send Messages, Read Message History, Create Public Threads, Send Messages in Threads
+PERMISSIONS = 1024 + 2048 + 65536 + (1 << 35) + (1 << 38)
+LIVE_CHANNEL_NAME = "twin-live"
 
 
 def main() -> int:
@@ -93,6 +96,37 @@ def main() -> int:
     except requests.RequestException as exc:
         problems += 1
         print(f"TODO  couldn't reach the power-switch function ({type(exc).__name__})")
+
+    # 5. #twin-live (sql/14)
+    try:
+        live_row = supabase_admin.table("desk_config").select("live_channel_id").eq("id", 1).execute().data
+        has_column = True
+    except Exception:
+        has_column = False
+    if not has_column:
+        problems += 1
+        print("TODO  live chat view: run sql/14_live_chat.sql in Supabase")
+    elif seen.status_code == 200:
+        guild = seen.json().get("guild_id")
+        channels = requests.get(f"{API}/guilds/{guild}/channels", headers=auth, timeout=10)
+        live = [c for c in (channels.json() if channels.status_code == 200 else [])
+                if c.get("name") == LIVE_CHANNEL_NAME and c.get("type") == 0]
+        if not live:
+            problems += 1
+            print(f"TODO  create a private text channel named #{LIVE_CHANNEL_NAME} and add Twin Power to it\n"
+                  "      (View Channel, Send Messages, Read Message History, Create Public Threads,\n"
+                  "      Send Messages in Threads)")
+        elif requests.get(f"{API}/channels/{live[0]['id']}", headers=auth, timeout=10).status_code != 200:
+            problems += 1
+            print(f"TODO  Twin Power can't see #{LIVE_CHANNEL_NAME}: add it in the channel's permissions")
+        elif (live_row[0] if live_row else {}).get("live_channel_id") == live[0]["id"]:
+            print(f"PASS  #{LIVE_CHANNEL_NAME} is set up for the live chat view")
+        elif args.apply:
+            supabase_admin.table("desk_config").update({"live_channel_id": live[0]["id"]}).eq("id", 1).execute()
+            print(f"DONE  #{LIVE_CHANNEL_NAME} stored for the live chat view")
+        else:
+            problems += 1
+            print(f"TODO  #{LIVE_CHANNEL_NAME} found: run this tool again with --apply to use it")
 
     print("\nAll set." if not problems else f"\n{problems} step(s) left.")
     return 1 if problems else 0
