@@ -6,7 +6,7 @@
 //   * A database trigger calls drawLive() for every new chat line; it posts the visitor's unposted
 //     lines into the thread in order (live_claim lets only one call post at a time).
 //   * Buttons and the Reply form come back here: handleLiveComponent() / handleLiveModal().
-//   * A chat that went quiet for 20 minutes (or whose tab closed) ENDS (sql/16): the header says so,
+//   * A chat that went quiet (10 minutes by default, sql/17) or whose tab closed ENDS: the header says so,
 //     everything stays saved, and "Delete chat…" (asked twice) removes the lines, thread and header.
 //
 // The visitor's words are untrusted (M2.2): shown inert in a code block; nothing here may ping.
@@ -21,6 +21,7 @@ export type LiveInfo = {
   is_today: boolean;
   live_channel_id: string | null;
   ended?: boolean;
+  idle_minutes?: number; // quiet minutes that end a takeover and the chat (sql/17; 10 by default)
 };
 type Line = { id: number; role: "visitor" | "bot" | "owner" | "system" | "note"; text: string };
 
@@ -49,7 +50,7 @@ export function headerContent(info: LiveInfo): string {
   }
   return info.taken_over
     ? `${who}\n🙋 **You have taken over.** The bot isn't answering; type in the thread (PC bot on) or use ` +
-      "**Reply…**. It hands back by itself after 20 quiet minutes."
+      `**Reply…**. It hands back by itself after ${info.idle_minutes ?? 10} quiet minutes.`
     : `${who}\n🤖 The bot is answering. Press **Take over** to answer yourself.`;
 }
 

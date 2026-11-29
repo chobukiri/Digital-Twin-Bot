@@ -55,7 +55,8 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "chat_limit_settings": {"per_session_daily": lambda: 20, "global_daily": lambda: 200,
                                 "monthly_budget": lambda: 3000, "max_open_requests": lambda: 10,
                                 "site_mode": lambda: "normal", "mode_set_by": lambda: "owner",
-                                "mode_until": lambda: None, "mode_reason": lambda: None},
+                                "mode_until": lambda: None, "mode_reason": lambda: None,
+                                "idle_minutes": lambda: 10},
         "usage_alerts": {"posted": lambda: None, "created_at": now},
         "limit_requests": {"status": lambda: "pending", "review_message_id": lambda: None,
                            "decided_at": lambda: None, "created_at": now},
@@ -404,13 +405,15 @@ class _Desk:
         return "pending"
 
 
-def _expire_takeover(db: FakeDB, u: dict, d: str) -> None:  # sql/16 live_expire_takeover: 20 quiet minutes
+def _expire_takeover(db: FakeDB, u: dict, d: str) -> None:  # sql/17 live_expire_takeover: idle_minutes
     from datetime import datetime as _dt
     times = [m["created_at"] for m in db.rows("chat_messages")
              if m["session_id"] == u["session_id"] and m["day"] == d and m["role"] in ("visitor", "bot", "owner")]
     times += [u["last_owner_at"]] if u.get("last_owner_at") else []
     last = max(times) if times else None
-    quiet = last is None or (_now() - _dt.fromisoformat(str(last).replace("Z", "+00:00"))).total_seconds() > 1200
+    settings = next((r for r in db.rows("chat_limit_settings") if r.get("id") == 1), {})
+    idle = 60 * (settings.get("idle_minutes") or 10)  # sql/17: a setting, 10 minutes by default
+    quiet = last is None or (_now() - _dt.fromisoformat(str(last).replace("Z", "+00:00"))).total_seconds() > idle
     if u.get("taken_over") and quiet:
         u["taken_over"] = False
         db._insert("chat_messages", {"session_id": u["session_id"], "day": d, "role": "system",

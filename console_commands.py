@@ -273,7 +273,8 @@ async def handle_legacy_command(message, cmd: str, arg: str) -> None:
 LIMITS_HELP = (
     "Use: `!limits` to see them, or `!limits <name> <number>` to change one:\n"
     "• `visitor` messages per visitor per day · `daily` for all visitors per day · "
-    "`month` the monthly budget (a hard cap) · `requests` open requests at once"
+    "`month` the monthly budget (a hard cap) · `requests` open requests at once · "
+    "`idle` quiet minutes that end a live chat or takeover"
 )
 
 
@@ -300,5 +301,6 @@ def limits_command(arg: str) -> str:
             f"• per visitor per day: **{s['per_session_daily']}**\n"
             f"• all visitors per day: **{s['global_daily']}**\n"
             f"• monthly budget (hard cap): **{s['monthly_budget']:,}** · used this month: {month:,}\n"
-            f"• open requests at once: **{s.get('max_open_requests', 10)}**\n" + mode_line +
+            f"• open requests at once: **{s.get('max_open_requests', 10)}**\n"
+            f"• a live chat or takeover ends after **{s.get('idle_minutes', 10)}** quiet minutes\n" + mode_line +
             "To give one visitor more, use the buttons on their card in #twin-review.\n" + LIMITS_HELP)

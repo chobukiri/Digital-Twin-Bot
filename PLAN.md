@@ -214,6 +214,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open:**
+- **Idle time setup:** run `sql/17_idle_minutes.sql`, paste the rebuilt `supabase/dashboard/power-switch.ts` and Deploy, restart the bot; then `python tools/refresh_live_headers.py`.
 - **Chat end/delete setup:** run `sql/16_chat_end_and_delete.sql`; paste the rebuilt `supabase/dashboard/power-switch.ts` and Deploy; in #twin-live add **Portfolio Assistance** (View Channel, Read Message History, Send Messages, Add Reactions) and give **Twin Power** Manage Threads; restart the bot.
 - **Redeploy the one-file function once more** (`supabase/dashboard/power-switch.ts`): buttons and forms now answer Discord at once and confirm privately (the Custom… form on 2026-11-29 worked but showed nothing, likely Discord's 3-second limit). `sql/15` is run and `/bot site` is registered (2026-11-29).
 - **Live chat view setup:** run `sql/14_live_chat.sql`; create a private text channel **#twin-live** and add Twin Power to it (View Channel, Send Messages, Read Message History, Create Public Threads, Send Messages in Threads); paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy; then `python tools/setup_visitor_desk.py --apply` until "All set".
@@ -463,6 +464,8 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 - **Delete chat…** on every header asks first (privately): Yes, delete this chat / Keep it. Yes removes the chat's lines from the database and its thread and header from Discord (Twin Power needs **Manage Threads** in #twin-live). The visitor's message count stays.
 - Fixed: the privacy check counted the Twin Power bot as a person (it is a server member since the visitor desk) and warned wrongly; it now counts people only.
 - Tests: test_live_chat.py now 17, deno live_test.ts 13; 3 planted faults caught. Not testable offline: the SQL of the idle check (pg_cron); checked live after setup.
+
+**Idle time is a setting, 10 minutes (2026-11-29, sql/17):** the owner found 20 minutes too long. A takeover and a live chat now end after `idle_minutes` quiet minutes (default 10, 2-240), changed with `!limits idle <minutes>`; the header shows it. Live-tested before the change: the pg_cron job ended a quiet chat by itself (~2 minutes), a new visitor message reopened it, and a reply typed in the thread reached the visitor's page once (✅). `tools/refresh_live_headers.py` redraws today's headers after a deploy (older headers had no Delete chat… button).
 
 **Found in M2.1** (accepted for now):
 - The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.

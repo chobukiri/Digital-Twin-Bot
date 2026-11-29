@@ -184,3 +184,10 @@ Deno.test("deleting needs the owner", async () => {
   eq(res.data.flags, 64);
   eq(w.owner, []);
 });
+
+Deno.test("the header shows the idle minutes", () => {
+  const li: LiveInfo = { session_id: S, day: DAY, visitor_no: 2, thread_id: "1", taken_over: true, is_today: true,
+    live_channel_id: "5" };
+  assert(headerContent(li).includes("after 10 quiet minutes"));
+  assert(headerContent({ ...li, idle_minutes: 15 }).includes("after 15 quiet minutes"));
+});

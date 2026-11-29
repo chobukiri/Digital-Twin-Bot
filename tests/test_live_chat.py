@@ -95,27 +95,35 @@ def _age_lines(db, minutes):
         m["created_at"] = old
 
 
-def test_takeover_ends_after_twenty_quiet_minutes_on_both_sides(world, llm):
-    """sql/16: 20 minutes without a message from either side (it was 10 without an owner reply)."""
+def test_takeover_ends_after_ten_quiet_minutes_on_both_sides(world, llm):
+    """sql/17: the idle time is a setting, 10 minutes by default (20 was too long for the owner)."""
     site_reply("What is FPS-Mutation?", V)
+    take_over(world, minutes_ago=6)
+    _age_lines(world, 6)
+    assert live_chat.updates(V).taken_over is True  # 6 quiet minutes: still Gui's chat
     take_over(world, minutes_ago=11)
     _age_lines(world, 11)
-    assert live_chat.updates(V).taken_over is True  # 11 quiet minutes: still Gui's chat
-    take_over(world, minutes_ago=21)
-    _age_lines(world, 21)
     got = live_chat.updates(V)
     assert got.taken_over is False
     assert got.lines[-1]["text"].startswith("Gui has left the chat")
     assert "FPS-Mutation" in site_reply("What is FPS-Mutation?", V)  # the bot answers again
 
 
-def test_a_visitor_message_keeps_the_takeover_alive(world):
-    """Quiet means BOTH sides: a visitor writing at minute 15 keeps Gui's chat going past minute 20."""
+def test_the_idle_time_follows_the_setting(world):
+    world.seed("chat_limit_settings", {"id": 1, "idle_minutes": 30})
     site_reply("What is FPS-Mutation?", V)
-    take_over(world, minutes_ago=15)
-    _age_lines(world, 15)
+    take_over(world, minutes_ago=20)
+    _age_lines(world, 20)
+    assert live_chat.updates(V).taken_over is True
+
+
+def test_a_visitor_message_keeps_the_takeover_alive(world):
+    """Quiet means BOTH sides: a visitor writing at minute 8 keeps Gui's chat going past minute 10."""
+    site_reply("What is FPS-Mutation?", V)
+    take_over(world, minutes_ago=8)
+    _age_lines(world, 8)
     site_reply("Are you still there?", V)  # a fresh visitor line (logged while taken over)
-    take_over(world, minutes_ago=25)       # Gui's last reply is now 25 minutes old
+    take_over(world, minutes_ago=15)       # Gui's last reply is now 15 minutes old
     assert live_chat.updates(V).taken_over is True
 
 
@@ -230,3 +238,13 @@ def test_privacy_check_ignores_bot_members(bot, settings):
     assert bot.console_power.people_in(with_members) == 1
     a_friend = SimpleNamespace(member_count=4, members=[])
     assert bot.console_power.people_in(a_friend) == 2
+
+
+def test_limits_idle_sets_the_minutes(bot, db):
+    from helpers import say
+    db.seed("chat_limit_settings", {"id": 1})
+    say(bot, "!limits idle 15")
+    assert db.rows("chat_limit_settings")[0]["idle_minutes"] == 15
+    assert "ends after **15** quiet minutes" in bot.console.texts[-1]
+    say(bot, "!limits idle 1")
+    assert bot.console.texts[-1].startswith("⚠️") and db.rows("chat_limit_settings")[0]["idle_minutes"] == 15
