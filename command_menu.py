@@ -76,6 +76,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("unknown", "!unknown", "Unknown words", "words waiting for review"),
     # site and system
     Command("status", "!status", "Status", "is the bot and the database connected"),
+    Command("limits", "!limits", "Chat limits", "see or change the site's chat limits (`!limits visitor 30`)"),
     Command("log", "!log", "Log…", "add a note to the analytics log",
             (Field("note", "Event or note", paragraph=True, max_length=500),), "{note}", "!log <note>"),
     Command("journal", "!journal", "Journal…", "add an engineering-journal entry (shown on the site)",

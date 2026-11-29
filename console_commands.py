@@ -14,6 +14,7 @@ import interview
 import proposals_store
 import review_board
 import twin_core
+import limits_store
 import twin_write
 
 import console_state as state
@@ -52,6 +53,11 @@ async def handle_twin_command(message: discord.Message, cmd: str, arg: str) -> b
             await message.channel.send(f"⚠️ Use: `{cmd} <question>`")
             return True
         await console_chat.answer_in_channel(message.channel, arg, "owner" if cmd == "!ask" else "public")
+        return True
+
+    if cmd == "!limits":
+        text = await asyncio.to_thread(limits_command, arg)
+        await message.channel.send(text)
         return True
 
     if cmd in ("!facts", "!pending"):
@@ -262,3 +268,34 @@ async def handle_legacy_command(message, cmd: str, arg: str) -> None:
         except Exception as exc:
             logger.exception("Failed to fetch GitHub commit")
             await message.channel.send(f"❌ Connection error: {type(exc).__name__}")
+
+
+LIMITS_HELP = (
+    "Use: `!limits` to see them, or `!limits <name> <number>` to change one:\n"
+    "• `visitor` messages per visitor per day · `daily` for all visitors per day · "
+    "`month` the monthly budget (a hard cap) · `requests` open requests at once"
+)
+
+
+def limits_command(arg: str) -> str:
+    """!limits (show) and !limits <visitor|daily|month|requests> <number> (change one default)."""
+    parts = arg.split()
+    try:
+        if parts:
+            if len(parts) != 2 or parts[0].lower() not in limits_store.SETTING_NAMES or not parts[1].isdigit():
+                return "⚠️ " + LIMITS_HELP
+            limits_store.set_setting(limits_store.SETTING_NAMES[parts[0].lower()], int(parts[1]))
+        s = limits_store.settings()
+        month = limits_store.month_used()
+    except ValueError as exc:
+        return f"⚠️ {exc}"
+    except Exception as exc:
+        logger.exception("!limits failed")
+        return f"❌ Couldn't read the limits ({type(exc).__name__}). Did you run sql/11?"
+    head = "✅ Changed. " if parts else ""
+    return (f"{head}🚦 **Chat limits** (the site; Malaysia days)\n"
+            f"• per visitor per day: **{s['per_session_daily']}**\n"
+            f"• all visitors per day: **{s['global_daily']}**\n"
+            f"• monthly budget (hard cap): **{s['monthly_budget']:,}** · used this month: {month:,}\n"
+            f"• open requests at once: **{s.get('max_open_requests', 10)}**\n"
+            "To give one visitor more, use the buttons on their card in #twin-review.\n" + LIMITS_HELP)

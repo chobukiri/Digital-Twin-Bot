@@ -54,14 +54,28 @@ def _write(row: dict[str, Any]) -> bool:
     return True
 
 
-def heartbeat(state: str) -> bool:
-    """True if the database took it (also True while stopping, when nothing needs writing)."""
+_presence_column = True  # False after a write failed because sql/12 (owner_presence) isn't run yet
+
+
+def heartbeat(state: str, owner_presence: str | None = None) -> bool:
+    """True if the database took it (also True while stopping, when nothing needs writing).
+
+    `owner_presence` (online / idle / dnd / offline) is the owner's Discord status, shown on the site
+    as online or away. Before sql/12 the column doesn't exist; then it is left out.
+    """
+    global _presence_column
     if state not in STATES:
         raise ValueError(f"Unknown state {state!r}.")
     with _write_lock:
         if _quit_recorded:
             return True  # the program is stopping: "quit" must stay
-        return _write({"state": state, "last_seen": _now()})
+        row = {"state": state, "last_seen": _now()}
+        if owner_presence and _presence_column:
+            if _write({**row, "owner_presence": owner_presence, "owner_presence_at": _now()}):
+                return True
+            _presence_column = False
+            logger.warning("Could not store the owner's Discord status (did you run sql/12?); skipping it.")
+        return _write(row)
 
 
 def mark_quit(note: str) -> None:

@@ -1,6 +1,5 @@
 # app.py
 import os
-import uuid
 
 os.environ["TWIN_PUBLIC_SITE"] = "1"  # must come before `database` is imported: no service key here (P3)
 
@@ -9,6 +8,8 @@ import streamlit as st  # noqa: E402
 from database import supabase  # noqa: E402
 import design  # noqa: E402
 import ai_service  # noqa: E402
+import limits_store  # noqa: E402
+import visitor_id  # noqa: E402
 import twin_memory  # noqa: E402  (only TWIN_PHASES, to hide persona rows from the stat row)
 
 # 1. Page Config (Must remain at the very top)
@@ -323,8 +324,22 @@ if "twin_messages" not in st.session_state:
     st.session_state.twin_messages = [{"role": "assistant", "content": ai_service.GREETING}]
 if "pending_twin_query" not in st.session_state:
     st.session_state.pending_twin_query = None
-if "visitor_id" not in st.session_state:  # the chat limits count per browser session (M2.4)
-    st.session_state.visitor_id = uuid.uuid4().hex
+# The chat limits count per BROWSER (an id kept in localStorage), so reloading doesn't reset them.
+st.session_state.visitor_id = visitor_id.current()
+
+
+def _refresh_usage() -> None:
+    st.session_state.chat_usage_info = limits_store.status(st.session_state.visitor_id)
+
+
+def _request_more() -> None:
+    result = limits_store.request_more(st.session_state.visitor_id)
+    _refresh_usage()
+    st.session_state.request_more_result = result
+
+
+if "chat_usage_info" not in st.session_state:
+    _refresh_usage()
 
 with st.popover("🤖"):
     st.markdown("### Digital Twin")
@@ -334,6 +349,10 @@ with st.popover("🤖"):
     else:
         status_text = "🟢 Online" if has_key else "🟡 Offline mode"
     st.caption(status_text)
+    usage = st.session_state.get("chat_usage_info")
+    if usage is not None:
+        st.caption("🟢 Gui is online now, so requests are usually answered quickly." if usage.owner_online
+                   else "⚪ Gui is away right now; requests are answered later.")
 
     chat_box = st.container(height=320, border=False)
     with chat_box:
@@ -352,6 +371,22 @@ with st.popover("🤖"):
 
     if submitted and typed_q and typed_q.strip():
         st.session_state.pending_twin_query = typed_q.strip()
+
+    if usage is not None:
+        st.caption(limits_store.left_text(usage))
+        if usage.request == "pending":
+            st.caption("🙋 Your request for more messages has been sent to Gui.")
+        elif usage.request == "denied":
+            st.caption("Gui can't allow more messages today. Please come back tomorrow.")
+        elif usage.left is not None and usage.status != "monthly_budget":
+            st.button("Request more messages", key="request_more_btn", type="tertiary",
+                      icon=":material/add_comment:", on_click=_request_more)
+    sent = st.session_state.pop("request_more_result", None)
+    if sent == "pending":
+        st.toast("Request sent to Gui.", icon=":material/send:")
+    elif sent in ("none", "unavailable"):
+        st.toast("Couldn't send a request right now. Please try again later.", icon=":material/error:")
+    st.caption("Gui can read the questions asked here, to improve the answers.")
 
     st.pills(
         "Quick prompts",
@@ -374,6 +409,7 @@ with st.popover("🤖"):
             reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id)
 
         st.session_state.twin_messages.append({"role": "assistant", "content": reply})
+        _refresh_usage()
         st.rerun()
 
 # 5. Extra Bottom Scroll Runway

@@ -34,27 +34,114 @@ class Usage:
     status: str   # ok | session_limit | global_limit | monthly_budget | unavailable
     request: str  # none | pending | denied
     used: int = 0
-    allowed: int = 0
+    allowed: int | None = 0  # None = unlimited today (the owner said "Unlimited today")
+    owner_online: bool = False
 
     @property
     def ok(self) -> bool:
         return self.status == "ok"
 
+    @property
+    def left(self) -> int | None:
+        """Messages left today for this visitor (None = unlimited)."""
+        return None if self.allowed is None else max(0, self.allowed - self.used)
 
-def use_message(session_id: str) -> Usage:
-    """Count one visitor message. Fails CLOSED: if the limits can't be checked, don't answer."""
+
+def _usage(row: dict[str, Any]) -> Usage:
+    allowed = row.get("allowed")
+    return Usage(str(row["status"]), str(row.get("request") or "none"), int(row.get("used") or 0),
+                 None if allowed is None else int(allowed), bool(row.get("owner_online")))
+
+
+def _one(data: Any) -> dict[str, Any]:
+    return data[0] if isinstance(data, list) else data
+
+
+def use_message(session_id: str, question: str = "") -> Usage:
+    """Count one visitor message. Fails CLOSED: if the limits can't be checked, don't answer.
+
+    `question` (already cleaned, M2.2) is kept as one of the visitor's last 5 questions, which the
+    owner's live card in #twin-review shows (sql/12). Before sql/12 it is simply not sent.
+    """
     if supabase is None:
         return Usage("unavailable", "none")
     try:
-        rows = supabase.rpc("use_chat_message", {"p_session": session_id}).execute().data or []
-        row = rows[0] if isinstance(rows, list) else rows
-        return Usage(str(row["status"]), str(row["request"]), int(row["used"]), int(row["allowed"]))
+        try:
+            data = supabase.rpc("use_chat_message", {"p_session": session_id, "p_question": question}).execute().data
+        except Exception as exc:
+            if "p_question" not in str(exc) and "use_chat_message" not in str(exc):
+                raise
+            data = supabase.rpc("use_chat_message", {"p_session": session_id}).execute().data  # sql/11 only
+        return _usage(_one(data))
     except Exception as exc:  # sql/11 not run, database down, bad session id
         logger.warning("Chat limit check failed (%s); not answering.", type(exc).__name__)
         return Usage("unavailable", "none")
 
 
+def status(session_id: str) -> Usage | None:
+    """'N left' for the site, without counting (sql/12). None if it can't be read."""
+    if supabase is None:
+        return None
+    try:
+        return _usage(_one(supabase.rpc("chat_status", {"p_session": session_id}).execute().data))
+    except Exception as exc:
+        logger.warning("Chat status unavailable: %s", type(exc).__name__)
+        return None
+
+
+def request_more(session_id: str) -> str:
+    """The visitor's "Request more" button: pending | denied | none | unavailable."""
+    if supabase is None:
+        return "unavailable"
+    try:
+        data = supabase.rpc("request_more", {"p_session": session_id}).execute().data
+        return str(_one(data) if not isinstance(data, str) else data)
+    except Exception as exc:
+        logger.warning("Request for more messages failed: %s", type(exc).__name__)
+        return "unavailable"
+
+
+def desk_on_supabase() -> bool:
+    """True once the visitor desk (sql/12 + the edge function) is set up: then Supabase posts the
+    cards, and the PC bot must not post its own."""
+    try:
+        rows = _admin().table("desk_config").select("function_url, channel_id").eq("id", 1).execute().data
+    except Exception:
+        return False
+    return bool(rows and rows[0].get("function_url") and rows[0].get("channel_id"))
+
+
+def set_setting(name: str, value: int) -> dict[str, Any]:
+    """Change one default limit (!limits). Raises ValueError for a bad name or number."""
+    if name not in SETTING_NAMES.values():
+        raise ValueError("Unknown limit.")
+    low = 0 if name == "max_open_requests" else 1
+    if not low <= value <= 1_000_000:
+        raise ValueError(f"Use a whole number from {low} to 1,000,000.")
+    rows = _admin().table("chat_limit_settings").update({name: value}).eq("id", 1).execute().data
+    if not rows:
+        raise ValueError("The limits table is missing: run sql/11 first.")
+    return rows[0]
+
+
+# !limits names -> columns
+SETTING_NAMES = {"visitor": "per_session_daily", "daily": "global_daily", "month": "monthly_budget",
+                 "requests": "max_open_requests"}
+
+
 GITHUB_HINT = "Meanwhile, you can see Gui's work at https://github.com/chobukiri."
+
+
+def left_text(usage: Usage) -> str:
+    """The small line under the chat: how many messages are left, and that refreshing won't help."""
+    if usage.status == "monthly_budget":
+        return "The chat has reached its limit for this month."
+    if usage.status == "global_limit":
+        return "The chat has reached today's limit for all visitors."
+    if usage.left is None:
+        return "Unlimited messages today (Gui allowed more)."
+    note = "Reloading the page clears the conversation, not this count."
+    return f"{usage.left} of {usage.allowed} messages left today. {note}"
 
 
 def visitor_text(usage: Usage) -> str:

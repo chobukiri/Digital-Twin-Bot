@@ -368,10 +368,14 @@ def answer_question(
     if not result.ok:
         # Model unavailable: show the stored facts verbatim rather than nothing.
         listing = "\n".join(f"- {f['text']}" for f in facts)
-        why = f" ({result.error})" if audience == "owner" else ""  # visitors never see internals
+        if audience == "owner":
+            intro = f"I couldn't reach the language model ({result.error}), so here are the matching facts as stored:"
+        else:  # visitors never see internals; a friendlier note (Gemini answers 503 when it is busy)
+            intro = ("I'm a bit busy right now and can't put this into words, so here is what Gui has "
+                     "written on it. Please try again in a moment for a proper answer:")
         return TwinReply(
             "unavailable",
-            f"I couldn't reach the language model{why}, so here are the matching facts as stored:\n{listing}",
+            f"{intro}\n{listing}",
             label=_label_for(facts), used_fact_ids=list(by_id), topics=topics,
         )
 

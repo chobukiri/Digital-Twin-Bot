@@ -54,6 +54,8 @@ async def sync(client, channel_id: int | None) -> int:
         for row in await asyncio.to_thread(limits_store.expire_old):
             if row.get("review_message_id"):
                 await review_board.mark_message(client, channel_id, int(row["review_message_id"]), EXPIRED_NOTE)
+        if await asyncio.to_thread(limits_store.desk_on_supabase):
+            return 0  # the visitor desk (sql/12 + edge function) posts the cards, even with the PC off
         rows = await asyncio.to_thread(limits_store.new_requests)
         if not rows:
             return 0

@@ -11,19 +11,25 @@
 //     start_requested_at; the bot sees it within ~15 s and turns on.
 //   * Otherwise -> "The PC is not on" (or the bot was quit / stopped), so it can't be started.
 //
-// Secrets (Supabase > Edge Functions > Secrets): DISCORD_PUBLIC_KEY, OWNER_DISCORD_ID.
+// It also runs the "visitor desk" (desk.ts, sql/12): live cards per site visitor in #twin-review,
+// posted through the Twin Power bot, with buttons that work while the PC is off.
+//
+// Secrets (Supabase > Edge Functions > Secrets): DISCORD_PUBLIC_KEY, OWNER_DISCORD_ID, and for the
+// visitor desk POWER_BOT_TOKEN (the Twin Power bot's token).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 // Deploy with JWT verification OFF (Discord does not send a Supabase JWT); every request is
 // verified with Discord's Ed25519 signature instead.
 
 import nacl from "npm:tweetnacl@1.0.3";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { type Deps, drawCard, handleComponent, handleModal } from "./desk.ts";
 
 const PUBLIC_KEY = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
 const OWNER_ID = Deno.env.get("OWNER_DISCORD_ID") ?? "";
 const FRESH_SEC = 60;
 const MAX_REQUEST_AGE_SEC = 300; // a signed request older than this is refused (no replays)
 const EPHEMERAL = 64;
+const POWER_BOT_TOKEN = Deno.env.get("POWER_BOT_TOKEN") ?? "";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -77,8 +83,69 @@ async function handle(sub: string): Promise<Response> {
   return reply("⏳ The PC is on. Turning the bot on: it will say **Bot is on** in #twin-console within about 15 seconds.");
 }
 
+// --- the visitor desk --------------------------------------------------------------------------
+let config: { secret: string; channel_id: string; at: number } | null = null;
+
+async function deskConfig() {
+  if (config && Date.now() - config.at < 60_000) return config;
+  const { data } = await db.from("desk_config").select("secret, channel_id").eq("id", 1).maybeSingle();
+  config = data ? { secret: data.secret ?? "", channel_id: data.channel_id ?? "", at: Date.now() } : null;
+  return config;
+}
+
+function sameText(a: string, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function deskDeps(): Promise<Deps | null> {
+  const c = await deskConfig();
+  if (!c?.channel_id || !POWER_BOT_TOKEN) return null;
+  return {
+    ownerId: OWNER_ID,
+    channelId: c.channel_id,
+    rpc: async (name, params) => {
+      const { data, error } = await db.rpc(name, params);
+      if (error) throw new Error(`${name}: ${error.message}`);
+      return data;
+    },
+    discord: async (method, path, body) => {
+      const res = await fetch(`https://discord.com/api/v10${path}`, {
+        method,
+        headers: { Authorization: `Bot ${POWER_BOT_TOKEN}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await res.text();
+      let data: unknown = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (res.status >= 300 && res.status !== 404) console.warn(`Discord ${method} ${path}: ${res.status}`);
+      return { status: res.status, data };
+    },
+  };
+}
+
+async function deskEvent(req: Request): Promise<Response> {
+  const c = await deskConfig();
+  if (!c || !sameText(c.secret, req.headers.get("x-desk-secret") ?? "")) {
+    return new Response("forbidden", { status: 403 });
+  }
+  const deps = await deskDeps();
+  if (!deps) return new Response("desk not set up (channel or POWER_BOT_TOKEN missing)", { status: 503 });
+  try {
+    const outcome = await drawCard(deps, await req.json());
+    return new Response(outcome, { status: 200 });
+  } catch (e) {
+    console.error("desk event failed", e);
+    return new Response("desk event failed", { status: 500 });
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  // The database trigger (sql/12) calls with its shared secret instead of a Discord signature.
+  if (req.headers.has("x-desk-secret")) return await deskEvent(req);
   const signature = req.headers.get("X-Signature-Ed25519") ?? "";
   const timestamp = req.headers.get("X-Signature-Timestamp") ?? "";
   const body = await req.text();
@@ -107,6 +174,18 @@ Deno.serve(async (req: Request) => {
     if (!OWNER_ID || userId !== OWNER_ID) return reply("Only the owner can use this.");
     const sub = interaction.data.options?.[0]?.name ?? "status";
     return await handle(sub === "start" ? "start" : "status");
+  }
+  // Buttons and the "Custom..." form on visitor desk cards.
+  const customId: string = interaction.data?.custom_id ?? "";
+  if ((interaction.type === 3 && customId.startsWith("vd:")) || (interaction.type === 5 && customId.startsWith("vdm:"))) {
+    const deps = await deskDeps();
+    if (!deps) return reply("The visitor desk isn't set up yet (see PLAN.md).");
+    try {
+      return json(interaction.type === 3 ? await handleComponent(deps, interaction) : await handleModal(deps, interaction));
+    } catch (e) {
+      console.error("desk button failed", e);
+      return reply("❌ Something went wrong. Try again in a moment.");
+    }
   }
   return reply("Unknown command.");
 });

@@ -201,6 +201,17 @@ def slept(before: float, after: float) -> bool:
     return after - before > state.STATUS_EVERY_SEC + state.SLEEP_GAP_SEC
 
 
+def owner_presence() -> str | None:
+    """The owner's Discord status as the bot sees it (needs OWNER_PRESENCE=1), else None."""
+    if not state.TRACK_PRESENCE or not state.OWNER_DISCORD_ID:
+        return None
+    for guild in getattr(state.client, "guilds", []) or []:
+        member = guild.get_member(state.OWNER_DISCORD_ID)
+        if member is not None:
+            return str(member.status)
+    return None
+
+
 async def status_loop() -> None:
     """Heartbeat for /bot, the crash marker, /bot start requests, and 'the PC was asleep' detection.
 
@@ -217,7 +228,9 @@ async def status_loop() -> None:
             return
         status_store.write_marker(state.started_at, now)
         try:
-            written = await asyncio.wait_for(asyncio.to_thread(status_store.heartbeat, state.mode), state.DB_TIMEOUT_SEC)
+            presence = owner_presence()
+            beat = (state.mode,) if presence is None else (state.mode, presence)
+            written = await asyncio.wait_for(asyncio.to_thread(status_store.heartbeat, *beat), state.DB_TIMEOUT_SEC)
             await db_health(bool(written), "status updates fail")
             asked = await asyncio.wait_for(asyncio.to_thread(status_store.take_start_request), state.DB_TIMEOUT_SEC)
             if asked and state.mode != "on" and not state.stopping:

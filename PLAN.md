@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 is done. Milestone 2: M2.1 (site chat from public facts), M2.2 (visitor text is untrusted) and M2.3 (question forwarding) and M2.4 (usage limits) done, 472 tests. Next: M2.5 (deploy). See "Milestone 2: read this first" below.**
+Status: **Milestone 1 is done. Milestone 2: M2.1 (site chat from public facts), M2.2 (visitor text is untrusted) and M2.3 (question forwarding), M2.4 (usage limits) and the visitor desk done, 501 tests + 17 Deno tests. Next: finish the visitor desk setup (owner), then M2.5 (deploy). See "Milestone 2: read this first" below.**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -214,6 +214,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open:**
+- **Visitor desk setup** (one time; see "Visitor desk as built" below): run `sql/12_visitor_desk.sql`; deploy the new `power-switch` function (`index.ts` + `desk.ts`) and add the `POWER_BOT_TOKEN` secret; re-invite Twin Power as a bot and give it #twin-review; then `python tools/setup_visitor_desk.py --apply` until it says "All set". For the online status: switch on **Presence Intent** and **Server Members Intent** for the main bot in the Developer Portal, then add `OWNER_PRESENCE=1` to `.env` and restart the bot (in that order, or the bot can't log in).
 - **Run `sql/11_chat_limits.sql`** in the Supabase SQL editor (M2.4), then restart the bot. **Until then the site's chat refuses every message** (it fails closed). Then `python tools/run_question_list.py` checks it.
 - **Run `sql/10_keyword_topics.sql`** in the Supabase SQL editor, then restart the bot, so a new word can have several topics. Then fix **questions** (saved as experience only on 2026-11-29): Claude can add the other topics.
 - **Run `sql/09_visitor_questions.sql`** in the Supabase SQL editor (M2.3), then restart the bot. Until then the site can't forward questions (it answers normally and doesn't claim it forwarded anything; the live tool prints a WARN). After running it, `python tools/run_question_list.py` checks its rules.
@@ -422,6 +423,16 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 - **No answer means no.** The visitor stays blocked; an unanswered request expires at midnight and its card says so. Double clicks grant once. Only the owner can press the buttons.
 - Visitor messages (step 10 wording): "You've reached the chat limit. A request for more has been sent to the owner." / after No or when requests are capped: come back tomorrow, plus the GitHub link / the site-wide and monthly versions.
 - `tests/test_limits.py` (24 tests) against a Python copy of the SQL function in the fake (kept line by line with sql/11). 8 planted faults, all caught. The live tool checks the real function without counting anything (it must refuse a bad session id) and that the counters can't be read with the public key.
+
+**Visitor desk as built (2026-11-29, M2.4 follow-up; all four choices confirmed by the owner):**
+- **Cards work with the PC off.** Supabase draws them: a trigger (sql/12, pg_net) calls the `power-switch` edge function whenever a visitor's count, grant or request changes; the function posts or edits the card through the **Twin Power** bot, and the buttons come back to the same function (Twin Power's interactions endpoint). Every decision goes through the database function `desk_grant()`. The trigger's call carries a secret from `desk_config` (no public access) that the function checks. The PC bot stops posting its own limit cards once `desk_config` is filled in.
+- **One live card per visitor per day** in #twin-review: "Visitor N is chatting · used X of Y today", their last 5 questions (inert code block, M2.2), this month's total against the budget. Buttons: **+10 / +25 / +50 / Unlimited today / Custom…** (a form: any whole number 1-1000) and, once they asked, **No**. The site-wide card: **Yes, +50 / Yes, +100 / Custom… / No**. Cards from an earlier day close themselves when pressed. No ping for chatting; a **ping** (a reply to the card that mentions only the owner) when a visitor asks for more or reaches the limit, deleted once decided.
+- **The site:** "N of 20 messages left today. Reloading the page clears the conversation, not this count."; a **Request more messages** button (also before the limit), "request sent" once asked, "can't allow more today" after No; "Gui can read the questions asked here"; and **"Gui is online now" / "Gui is away"**, from the PC bot's view of the owner's Discord status (fresh within 90 s; only online/away is ever shown, the public key can't read bot_status).
+- **A visitor = a browser** now, not a page session: a random id kept in the browser's localStorage by a tiny CCv2 component (`visitor_id.py`), so reloading keeps the count. Clearing storage or another browser still gives a new id; the daily and monthly caps remain the backstop. Until the browser answers (first moments) or if storage is blocked, a per-session id is used.
+- **`!limits`** shows the defaults and this month's use; `!limits visitor 30`, `!limits daily 300`, `!limits month 5000`, `!limits requests 10` change them.
+- **Busy model, friendlier:** when Gemini can't answer (e.g. HTTP 503), visitors now get "I'm a bit busy right now … here is what Gui has written on it. Please try again in a moment" plus the matching facts; the owner still sees the technical reason.
+- Tests: `tests/test_visitor_desk.py` (29, the fake mirrors sql/12) and `tests/deno/desk_test.ts` (17; run `npx --yes deno@2 test tests/deno/`). 10 planted faults (5 Python, 5 edge function), all caught. Not testable here: the browser component's JavaScript (no browser) and the real trigger/function chain (needs the deploy); both are checked live after setup.
+- **Live question list on 2026-11-29: blocked**, Gemini answered HTTP 429 (the day's free-tier quota was used up by testing). Re-run after the quota resets. Worth knowing for the deploy: the free tier's daily request limit can be lower than the site's 200-per-day cap plus the owner's own use.
 
 **Found in M2.1** (accepted for now):
 - The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.

@@ -28,6 +28,14 @@ CONSOLE_CHANNEL_ID = parse_id("TWIN_CONSOLE_CHANNEL_ID")
 # 1. Enable Intents (only enable presences/members if toggled ON in Discord Developer Portal)
 intents = discord.Intents.default()
 intents.message_content = True
+# The site shows visitors whether the owner is online (M2.4 follow-up). Reading presence needs the
+# privileged "Presence Intent" and "Server Members Intent" switched on for the bot in the Discord
+# Developer Portal FIRST; otherwise Discord refuses the login. So it is off unless .env says
+# OWNER_PRESENCE=1.
+TRACK_PRESENCE = (get_setting("OWNER_PRESENCE") or "").strip() == "1"
+if TRACK_PRESENCE:
+    intents.presences = True
+    intents.members = True
 
 # No @everyone / @here or role pings from anything the bot posts, whatever text ends up in it
 # (M2.2: visitor text). Owner pings still work: they are user mentions (console_power).

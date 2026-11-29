@@ -114,7 +114,7 @@ def generate_twin_reply(question: str, session_id: str) -> str:
     runs: no model call, no forwarding. If the limits can't be checked, the chat doesn't answer.
     """
     question = untrusted.clean(question)
-    usage = limits_store.use_message(session_id)
+    usage = limits_store.use_message(session_id, question)  # the owner's live card shows the question
     if not usage.ok:
         return limits_store.visitor_text(usage)
     reply = twin_core.answer_question(question, audience="public", record_unknown=False)

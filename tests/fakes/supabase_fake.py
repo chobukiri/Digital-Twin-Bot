@@ -46,7 +46,8 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "categories": {"status": lambda: "active", "parent_id": lambda: None, "created_at": now},
         "visitor_questions": {"status": lambda: "new", "source": lambda: "visitor", "kind": lambda: None,
                               "proposal_id": lambda: None, "handled_at": lambda: None, "created_at": now},
-        "chat_usage": {"used": lambda: 0, "extra": lambda: 0, "unlimited": lambda: False},
+        "chat_usage": {"used": lambda: 0, "extra": lambda: 0, "unlimited": lambda: False, "visitor_no": lambda: None,
+                       "recent": lambda: [], "card_message_id": lambda: None, "ping_message_id": lambda: None},
         "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
         "chat_limit_settings": {"per_session_daily": lambda: 20, "global_daily": lambda: 200,
                                 "monthly_budget": lambda: 3000, "max_open_requests": lambda: 10},
@@ -337,55 +338,111 @@ def _public_category_tree(db: FakeDB) -> list[dict[str, Any]]:
     return [out[k] for k in sorted(out)]
 
 
-def _use_chat_message(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
-    """sql/11, line by line (keep the two in step)."""
-    import limits_store
-    session = params.get("p_session")
-    if not isinstance(session, str) or not re.fullmatch(r"[A-Za-z0-9-]{8,64}", session):
-        raise FakeAPIError("invalid session id")
-    settings = next((r for r in db.rows("chat_limit_settings") if r.get("id") == 1), None)
-    if settings is None:
-        settings = db._insert("chat_limit_settings", {"id": 1})
-        settings = db.rows("chat_limit_settings")[0]
-    d = limits_store.today().isoformat()
-    g = next((r for r in db.rows("chat_usage_daily") if r["day"] == d), None) or \
-        db.rows("chat_usage_daily")[db._insert("chat_usage_daily", {"day": d}) and -1]
-    u = next((r for r in db.rows("chat_usage") if r["session_id"] == session and r["day"] == d), None) or \
-        db.rows("chat_usage")[db._insert("chat_usage", {"session_id": session, "day": d}) and -1]
-    month_start = d[:8] + "01"
-    month_used = sum(r["used"] for r in db.rows("chat_usage_daily") if month_start <= r["day"] <= d)
-    allowed = settings["per_session_daily"] + u["extra"]
+_SESSION_RE = re.compile(r"[A-Za-z0-9-]{8,64}")
 
-    def result(status, req="none", used=None):
-        return [{"status": status, "request": req, "used": u["used"] if used is None else used, "allowed": allowed}]
 
-    def request(kind, sess):
-        mine = [r for r in db.rows("limit_requests") if r["kind"] == kind and r.get("session_id") == sess and r["day"] == d]
+class _Desk:
+    """sql/12 (which replaced sql/11's use_chat_message), function by function. Keep them in step."""
+
+    def __init__(self, db: FakeDB, session: Any) -> None:
+        import limits_store
+        if not isinstance(session, str) or not _SESSION_RE.fullmatch(session):
+            raise FakeAPIError("invalid session id")
+        self.db, self.session, self.d = db, session, limits_store.today().isoformat()
+        rows = [r for r in db.rows("chat_limit_settings") if r.get("id") == 1]
+        self.s = rows[0] if rows else db.rows("chat_limit_settings")[db._insert("chat_limit_settings", {"id": 1}) and -1]
+
+    def daily(self, create: bool) -> dict | None:
+        row = next((r for r in self.db.rows("chat_usage_daily") if r["day"] == self.d), None)
+        if row is None and create:
+            self.db._insert("chat_usage_daily", {"day": self.d})
+            row = self.db.rows("chat_usage_daily")[-1]
+        return row
+
+    def usage(self, create: bool) -> dict | None:  # desk_usage_row
+        row = next((r for r in self.db.rows("chat_usage") if r["session_id"] == self.session and r["day"] == self.d), None)
+        if row is None and create:
+            self.db._insert("chat_usage", {"session_id": self.session, "day": self.d})
+            row = self.db.rows("chat_usage")[-1]
+            row["visitor_no"] = sum(r["day"] == self.d for r in self.db.rows("chat_usage"))
+        return row
+
+    def check(self) -> tuple[str, int, int, bool]:  # desk_check
+        u, g = self.usage(False) or {}, self.daily(False) or {}
+        used, extra, unl = u.get("used", 0), u.get("extra", 0), u.get("unlimited", False)
+        allowed = self.s["per_session_daily"] + extra
+        month = sum(r["used"] for r in self.db.rows("chat_usage_daily") if self.d[:8] + "01" <= r["day"] <= self.d)
+        if month >= self.s["monthly_budget"]:
+            return "monthly_budget", used, allowed, unl
+        if g.get("used", 0) >= self.s["global_daily"] + g.get("extra", 0):
+            return "global_limit", used, allowed, unl
+        if not unl and used >= allowed:
+            return "session_limit", used, allowed, unl
+        return "ok", used, allowed, unl
+
+    def state(self, kind: str, session: str | None) -> str:  # desk_request_state
+        mine = [r for r in self.db.rows("limit_requests")
+                if r["kind"] == kind and (r.get("session_id") or "") == (session or "") and r["day"] == self.d]
         if any(r["status"] == "pending" for r in mine):
             return "pending"
-        if any(r["status"] == "denied" for r in mine):
-            return "denied"
-        if kind == "session" and sum(r["status"] == "pending" for r in db.rows("limit_requests")) >= settings["max_open_requests"]:
+        return "denied" if any(r["status"] == "denied" for r in mine) else "none"
+
+    def ask(self, kind: str, session: str | None, used: int) -> str:  # desk_ask
+        state = self.state(kind, session)
+        if state != "none":
+            return state
+        if kind == "session" and sum(r["status"] == "pending" and r["day"] == self.d
+                                     for r in self.db.rows("limit_requests")) >= self.s["max_open_requests"]:
             return "none"
-        db._insert("limit_requests", {"kind": kind, "session_id": sess, "day": d,
-                                      "used": g["used"] if kind == "global" else u["used"]})
+        self.db._insert("limit_requests", {"kind": kind, "session_id": session, "day": self.d, "used": used})
         return "pending"
 
-    if month_used >= settings["monthly_budget"]:
-        return result("monthly_budget")
-    if g["used"] >= settings["global_daily"] + g["extra"]:
-        return result("global_limit", request("global", None))
-    if not u["unlimited"] and u["used"] >= allowed:
-        return result("session_limit", request("session", session))
+
+def _use_chat_message(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
+    desk = _Desk(db, params.get("p_session"))
+    g = desk.daily(True)
+    u = desk.usage(True)
+    status, used, allowed, unl = desk.check()
+    req = "none"
+    if status == "global_limit":
+        req = desk.ask("global", None, g["used"])
+    elif status == "session_limit":
+        req = desk.ask("session", desk.session, u["used"])
+    shown = None if u["unlimited"] else desk.s["per_session_daily"] + u["extra"]
+    if status != "ok":
+        return [{"status": status, "request": req, "used": u["used"], "allowed": shown}]
+    question = re.sub(r"\s+", " ", params.get("p_question") or "")[:200]
     u["used"] += 1
+    if question:
+        u["recent"] = ([question] + list(u.get("recent") or []))[:5]
     g["used"] += 1
-    return result("ok", used=u["used"])
+    return [{"status": "ok", "request": desk.state("session", desk.session), "used": u["used"], "allowed": shown}]
+
+
+def _chat_status(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
+    from datetime import datetime as _dt
+    desk = _Desk(db, params.get("p_session"))
+    status, used, allowed, unl = desk.check()
+    bot = next((r for r in db.rows("bot_status") if r.get("id") == 1), {})
+    seen = bot.get("owner_presence_at")
+    fresh = bool(seen) and (_now() - _dt.fromisoformat(str(seen).replace("Z", "+00:00"))).total_seconds() < 90
+    request = desk.state("global", None) if status == "global_limit" else desk.state("session", desk.session)
+    return [{"status": status, "request": request, "used": used, "allowed": None if unl else allowed,
+             "owner_online": bool(fresh and bot.get("owner_presence") == "online")}]
+
+
+def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
+    desk = _Desk(db, params.get("p_session"))
+    u = desk.usage(True)
+    return desk.ask("session", desk.session, u["used"])
 
 
 # name -> (function(db, params), roles allowed to call it)
 RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "public_category_tree": (lambda db, params: _public_category_tree(db), {"anon", "service"}),
     "use_chat_message": (_use_chat_message, {"anon", "service"}),
+    "chat_status": (_chat_status, {"anon", "service"}),
+    "request_more": (_request_more, {"anon", "service"}),
 }
 
 
@@ -400,7 +457,8 @@ class _RpcCall:
             raise FakeAPIError(f"simulated failure: {role} rpc {self._name}")
         if self._name not in RPCS or role not in RPCS[self._name][1]:
             raise FakeAPIError(f"Could not find the function public.{self._name}")
-        return _Result(copy.deepcopy(RPCS[self._name][0](db, self._params)))
+        out = RPCS[self._name][0](db, self._params)
+        return _Result(copy.deepcopy(out))  # a scalar result comes back as itself, like PostgREST
 
 
 def _rpc(self: FakeClient, name: str, params: dict[str, Any] | None = None) -> _RpcCall:
