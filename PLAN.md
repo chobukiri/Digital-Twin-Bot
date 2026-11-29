@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 is done. Milestone 2: M2.1 (site chat from public facts), M2.2 (visitor text is untrusted) and M2.3 (question forwarding), M2.4 (usage limits), the visitor desk and the live chat view done, 513 tests + 27 Deno tests. Next: finish the visitor desk setup (owner), then M2.5 (deploy). See "Milestone 2: read this first" below.**
+Status: **Milestone 1 is done. Milestone 2: M2.1 (site chat from public facts), M2.2 (visitor text is untrusted) and M2.3 (question forwarding), M2.4 (usage limits), the visitor desk, the live chat view and site modes done, 528 tests + 31 Deno tests. Next: finish the visitor desk setup (owner), then M2.5 (deploy). See "Milestone 2: read this first" below.**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -214,6 +214,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open:**
+- **Site modes setup:** run `sql/15_site_modes.sql`; paste the rebuilt `supabase/dashboard/power-switch.ts` and Deploy; then Claude runs `python tools/register_power_command.py` (adds `/bot site`).
 - **Live chat view setup:** run `sql/14_live_chat.sql`; create a private text channel **#twin-live** and add Twin Power to it (View Channel, Send Messages, Read Message History, Create Public Threads, Send Messages in Threads); paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy; then `python tools/setup_visitor_desk.py --apply` until "All set".
 - **Gemini quota (decided 2026-11-29: stay on the free tier, lower the caps).** All Gemini models answered HTTP 429 on 2026-11-29 (the project's free daily quota; it resets at midnight Pacific = 4 PM Malaysia). Suggested: `!limits daily 100` and `!limits month 2000` after restarting the bot; the owner's own console chat uses the same quota.
 - **Run `sql/13_desk_back_to_normal.sql`**, then paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy (an unlimited visitor's card gets **Back to normal limit**). **Restart the bot** (it was still on the 14:21 code on 2026-11-29). Delete junk public facts #42 and #43 (`!delete 42`, `!delete 43`) if they were saved by accident.
@@ -443,6 +444,15 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 - **Takeover (buttons + reply form):** the header has **Take over** / **Reply…** and, while taken over, **Reply…** / **Hand back to the bot**. Reply opens a form (works from the phone with the PC off) and also takes over. While taken over the bot makes no model call and counts nothing; the visitor sees "Gui is answering you personally now" and Gui's replies appear on the page as **Gui** within about 5 seconds (the chat history is a `st.fragment(run_every="5s")` that checks `chat_updates`, only for visitors who chatted in the last 30 minutes). "Gui has joined / left the chat" notes appear on both sides. Takeover ends by itself after 10 minutes without an owner reply.
 - **Safety:** the public key can't read `chat_messages` or write it directly; `chat_reply` adds one bot line per counted message only (no padding), visitor-only lines only while taken over; a visitor's page only ever gets its own session's owner lines.
 - Tests: `tests/test_live_chat.py` (11) and `tests/deno/live_test.ts` (10); 6 planted faults, all caught. The one-file dashboard function now merges `desk.ts` and `live.ts`.
+
+**Usage warnings and site modes as built (2026-11-29; all choices confirmed by the owner):**
+- **Warnings** (posted by Supabase in #twin-review with a ping, PC on or off, each once): **20% left** and **used up** for today's cap (all visitors) and for the monthly budget; **Gemini out of quota** (the site saw HTTP 429; at most once an hour); and **a visitor left a message** while the site isn't in normal mode (once per visitor per day). Each says what was used and what to do.
+- **Modes:** **normal** (AI answers), **low usage** (no AI: the matching public facts as written, `twin_core.basic_answer`, plus "Your message has been passed on to Gui"; every message appears in #twin-live), **off** ("Gui has switched the assistant off for now", the GitHub link, and the message still reaches Gui). Nothing is counted in low or off mode. Visitors see a banner for low and off. Takeover works in every mode.
+- **Automatic low mode** when today's cap (until midnight), the monthly budget (until the 1st) or Gemini's quota (for an hour) runs out. It never overrides the owner's own choice, and ends by itself.
+- **Control: `/bot site`** (Twin Power, works from the phone with the PC off): without a mode it shows today's and this month's usage, visitors, open requests and the mode (and why/until when if automatic); `mode:normal|low|off` switches. `!limits` also shows the mode.
+- Behaviour change for M2.4: when today's cap runs out, the site no longer refuses but goes to low mode; the site-wide 🚦 request (+50) appears only if the owner switches back to normal while the cap is still used up.
+- Bug found by the tests and fixed before shipping: the message that used up a cap was logged as a "message left for Gui" (it was written after the switch to low mode) and pinged the owner.
+- Tests: `tests/test_site_modes.py` (15) and `tests/deno/modes_test.ts` (4); 7 planted faults, all caught.
 
 **Found in M2.1** (accepted for now):
 - The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.

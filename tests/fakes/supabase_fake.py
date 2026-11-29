@@ -52,7 +52,10 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "chat_messages": {"posted": lambda: None, "created_at": now},
         "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
         "chat_limit_settings": {"per_session_daily": lambda: 20, "global_daily": lambda: 200,
-                                "monthly_budget": lambda: 3000, "max_open_requests": lambda: 10},
+                                "monthly_budget": lambda: 3000, "max_open_requests": lambda: 10,
+                                "site_mode": lambda: "normal", "mode_set_by": lambda: "owner",
+                                "mode_until": lambda: None, "mode_reason": lambda: None},
+        "usage_alerts": {"posted": lambda: None, "created_at": now},
         "limit_requests": {"status": lambda: "pending", "review_message_id": lambda: None,
                            "decided_at": lambda: None, "created_at": now},
         "bot_status": {"state": lambda: "quit", "last_seen": lambda: None, "note": lambda: None,
@@ -410,6 +413,66 @@ def _expire_takeover(db: FakeDB, u: dict, d: str) -> None:  # sql/14 live_expire
                                      "text": "Gui has left the chat. The assistant is answering again."})
 
 
+def _desk_mode(db: FakeDB, s: dict) -> str:  # sql/15 desk_mode
+    from datetime import datetime as _dt
+    until = s.get("mode_until")
+    if (s.get("mode_set_by") == "auto" and s.get("site_mode") != "normal" and until
+            and _dt.fromisoformat(str(until).replace("Z", "+00:00")) <= _now()):
+        s.update(site_mode="normal", mode_set_by="owner", mode_until=None, mode_reason=None)
+    return s.get("site_mode") or "normal"
+
+
+def _alert(db: FakeDB, kind: str, period: str, text: str) -> bool:  # sql/15 desk_alert
+    if any(a["kind"] == kind and a["period"] == period for a in db.rows("usage_alerts")):
+        return False
+    db._insert("usage_alerts", {"kind": kind, "period": period, "text": text[:1800]})
+    return True
+
+
+def _auto_low(s: dict, reason: str, until) -> bool:  # sql/15 desk_auto_low
+    if s.get("site_mode") == "normal" or s.get("mode_set_by") == "auto":
+        s.update(site_mode="low", mode_set_by="auto", mode_until=_iso(until), mode_reason=reason)
+        return True
+    return False
+
+
+def _check_usage(desk: "_Desk") -> None:  # sql/15 desk_check_usage
+    import math
+    from datetime import date as _date, timedelta as _td
+    s, g, d = desk.s, desk.daily(False), desk.d
+    cap = s["global_daily"] + g["extra"]
+    day = _date.fromisoformat(d)
+    myt = timezone(timedelta(hours=8))
+    tomorrow = datetime.combine(day + _td(days=1), datetime.min.time(), myt)
+    first_next = (day.replace(day=1) + _td(days=32)).replace(day=1)
+    next_month = datetime.combine(first_next, datetime.min.time(), myt)
+    month = sum(r["used"] for r in desk.db.rows("chat_usage_daily") if d[:8] + "01" <= r["day"] <= d)
+    if g["used"] >= cap:
+        if _alert(desk.db, "daily_100", d, f"🛑 **Today's chat cap is used up** ({g['used']} of {cap} messages for all visitors). "):
+            switched = _auto_low(s, "today's cap is used up", tomorrow)
+            desk.db.rows("usage_alerts")[-1]["text"] += "The site switched itself to **low usage mode**" if switched else "The site stays in the mode you chose."
+    elif g["used"] >= math.ceil(cap * 0.8):
+        _alert(desk.db, "daily_80", d, f"⚠️ **20% of today's chat cap is left**: {g['used']} of {cap} messages used by all visitors.")
+    if month >= s["monthly_budget"]:
+        if _alert(desk.db, "month_100", d[:7], f"🛑 **This month's budget is used up** ({month} of {s['monthly_budget']} messages). "):
+            switched = _auto_low(s, "this month's budget is used up", next_month)
+            desk.db.rows("usage_alerts")[-1]["text"] += "The site switched itself to **low usage mode**" if switched else "The site stays in the mode you chose."
+    elif month >= math.ceil(s["monthly_budget"] * 0.8):
+        _alert(desk.db, "month_80", d[:7], f"⚠️ **20% of this month's budget is left**: {month} of {s['monthly_budget']} messages used.")
+
+
+def _report_model_problem(db: FakeDB, params: dict[str, Any]) -> str:  # sql/15
+    rows = [r for r in db.rows("chat_limit_settings") if r.get("id") == 1]
+    s = rows[0] if rows else db.rows("chat_limit_settings")[db._insert("chat_limit_settings", {"id": 1}) and -1]
+    if params.get("p_kind") != "quota":
+        return _desk_mode(db, s)
+    hour = _now().astimezone(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H")
+    if _alert(db, "model_quota", hour, "🛑 **Gemini is out of quota** (HTTP 429), so visitors can't get AI answers. "):
+        switched = _auto_low(s, "Gemini is out of quota", _now() + timedelta(hours=1))
+        db.rows("usage_alerts")[-1]["text"] += "The site switched itself to **low usage mode** for an hour" if switched else "The site stays in the mode you chose."
+    return _desk_mode(db, s)
+
+
 def _use_chat_message(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
     desk = _Desk(db, params.get("p_session"))
     g = desk.daily(True)
@@ -417,6 +480,10 @@ def _use_chat_message(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]
     _expire_takeover(db, u, desk.d)
     if u["taken_over"]:  # sql/14: nothing is counted while the owner answers
         return [{"status": "taken_over", "request": "none", "used": u["used"],
+                 "allowed": None if u["unlimited"] else desk.s["per_session_daily"] + u["extra"]}]
+    mode = _desk_mode(db, desk.s)
+    if mode != "normal":  # sql/15: nothing is counted in low or off mode
+        return [{"status": "off" if mode == "off" else "low_mode", "request": "none", "used": u["used"],
                  "allowed": None if u["unlimited"] else desk.s["per_session_daily"] + u["extra"]}]
     status, used, allowed, unl = desk.check()
     req = "none"
@@ -432,6 +499,7 @@ def _use_chat_message(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]
     if question:
         u["recent"] = ([question] + list(u.get("recent") or []))[:5]
     g["used"] += 1
+    _check_usage(desk)
     return [{"status": "ok", "request": desk.state("session", desk.session), "used": u["used"], "allowed": shown}]
 
 
@@ -444,7 +512,7 @@ def _chat_status(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
     fresh = bool(seen) and (_now() - _dt.fromisoformat(str(seen).replace("Z", "+00:00"))).total_seconds() < 90
     request = desk.state("global", None) if status == "global_limit" else desk.state("session", desk.session)
     return [{"status": status, "request": request, "used": used, "allowed": None if unl else allowed,
-             "owner_online": bool(fresh and bot.get("owner_presence") == "online")}]
+             "owner_online": bool(fresh and bot.get("owner_presence") == "online"), "mode": _desk_mode(db, desk.s)}]
 
 
 def _chat_reply(db: FakeDB, params: dict[str, Any]) -> bool:  # sql/14
@@ -454,11 +522,21 @@ def _chat_reply(db: FakeDB, params: dict[str, Any]) -> bool:  # sql/14
     if u is None or not question.strip():
         return False
     mine = [m for m in db.rows("chat_messages") if m["session_id"] == desk.session and m["day"] == desk.d]
-    if answer is None:
+    mode = _desk_mode(db, desk.s)
+    bots = sum(m["role"] == "bot" for m in mine)
+    if answer is not None and bots < u["used"]:
+        pass  # a counted message and its AI answer: logged as usual, whatever the mode is now
+    elif mode != "normal" and not u["taken_over"]:  # sql/15: messages in low/off mode reach the owner
+        if len(mine) >= 60:
+            return False
+        word = "off" if mode == "off" else "low usage"
+        _alert(db, "relay", f"{desk.session}:{desk.d}",
+               f"📨 **Visitor {u.get('visitor_no') or '?'} left a message** while the site is in {word} mode.")
+    elif answer is None:
         if not u["taken_over"]:
             return False
-    elif sum(m["role"] == "bot" for m in mine) >= u["used"]:
-        return False
+    else:
+        return False  # an AI answer for a message that was never counted
     db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "visitor", "text": question[:500]})
     if answer is not None and answer.strip():
         db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "bot", "text": answer[:2000]})
@@ -493,6 +571,7 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "request_more": (_request_more, {"anon", "service"}),
     "chat_reply": (_chat_reply, {"anon", "service"}),
     "chat_updates": (_chat_updates, {"anon", "service"}),
+    "report_model_problem": (_report_model_problem, {"anon", "service"}),
 }
 
 

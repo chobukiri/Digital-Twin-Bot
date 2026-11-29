@@ -36,6 +36,7 @@ class Usage:
     used: int = 0
     allowed: int | None = 0  # None = unlimited today (the owner said "Unlimited today")
     owner_online: bool = False
+    mode: str = "normal"     # the site's mode (sql/15): normal | low | off
 
     @property
     def ok(self) -> bool:
@@ -50,7 +51,8 @@ class Usage:
 def _usage(row: dict[str, Any]) -> Usage:
     allowed = row.get("allowed")
     return Usage(str(row["status"]), str(row.get("request") or "none"), int(row.get("used") or 0),
-                 None if allowed is None else int(allowed), bool(row.get("owner_online")))
+                 None if allowed is None else int(allowed), bool(row.get("owner_online")),
+                 str(row.get("mode") or "normal"))
 
 
 def _one(data: Any) -> dict[str, Any]:
@@ -132,8 +134,27 @@ SETTING_NAMES = {"visitor": "per_session_daily", "daily": "global_daily", "month
 GITHUB_HINT = "Meanwhile, you can see Gui's work at https://github.com/chobukiri."
 
 
+def report_model_problem(kind: str = "quota") -> None:
+    """The model refused for quota (HTTP 429): warn the owner and go to low mode for an hour (sql/15)."""
+    if supabase is None:
+        return
+    try:
+        supabase.rpc("report_model_problem", {"p_kind": kind}).execute()
+    except Exception as exc:
+        logger.warning("Could not report the model problem: %s", type(exc).__name__)
+
+
+MODE_BANNERS = {
+    "low": "🔋 **Low usage mode.** Gui has limited the assistant for now: you get Gui's own notes as "
+           "written, and your messages reach Gui.",
+    "off": "⏸ **Gui has switched the assistant off for now.** You can still leave a message for Gui here.",
+}
+
+
 def left_text(usage: Usage) -> str:
     """The small line under the chat: how many messages are left, and that refreshing won't help."""
+    if usage.mode in MODE_BANNERS:
+        return "Messages in this mode don't count towards your daily limit."
     if usage.status == "monthly_budget":
         return "The chat has reached its limit for this month."
     if usage.status == "global_limit":

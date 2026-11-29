@@ -293,9 +293,12 @@ def limits_command(arg: str) -> str:
         logger.exception("!limits failed")
         return f"❌ Couldn't read the limits ({type(exc).__name__}). Did you run sql/11?"
     head = "✅ Changed. " if parts else ""
+    mode = s.get("site_mode") or "normal"
+    mode_line = f"• site mode: **{mode}**" + (" (switched by itself)" if s.get("mode_set_by") == "auto" else "")
+    mode_line += " · change it with `/bot site`\n"
     return (f"{head}🚦 **Chat limits** (the site; Malaysia days)\n"
             f"• per visitor per day: **{s['per_session_daily']}**\n"
             f"• all visitors per day: **{s['global_daily']}**\n"
             f"• monthly budget (hard cap): **{s['monthly_budget']:,}** · used this month: {month:,}\n"
-            f"• open requests at once: **{s.get('max_open_requests', 10)}**\n"
+            f"• open requests at once: **{s.get('max_open_requests', 10)}**\n" + mode_line +
             "To give one visitor more, use the buttons on their card in #twin-review.\n" + LIMITS_HELP)

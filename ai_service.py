@@ -99,6 +99,8 @@ def log_visitor_question(question: str) -> None:
         logger.warning("Could not log visitor question: %s", exc)
 
 
+OFF_REPLY = "Gui has switched the assistant off for now, so I can't answer."
+MESSAGE_PASSED = "Your message has been passed on to Gui."
 FORWARDED_NOTE = "I've passed your question on to Gui, so the answer may be here next time."
 
 
@@ -119,9 +121,20 @@ def generate_twin_reply(question: str, session_id: str) -> str:
     if usage.status == "taken_over":  # Gui is answering this visitor personally (sql/14): no model call
         live_chat.log_turn(session_id, question, None)
         return live_chat.TAKEN_OVER_NOTE
+    if usage.status == "off":  # the owner switched the chat off (sql/15): no answer, the message reaches Gui
+        passed = live_chat.log_turn(session_id, question, None)
+        return OFF_REPLY + (" " + MESSAGE_PASSED if passed else "") + " " + limits_store.GITHUB_HINT
+    if usage.status == "low_mode":  # low usage mode: Gui's notes as written, no model call
+        basic = twin_core.basic_answer(question)
+        text = f"**{basic.label}**\n\n{basic.text}" if basic.label else basic.text
+        if live_chat.log_turn(session_id, question, text):
+            text += "\n\n" + MESSAGE_PASSED
+        return text
     if not usage.ok:
         return limits_store.visitor_text(usage)
     reply = twin_core.answer_question(question, audience="public", record_unknown=False)
+    if reply.kind == "unavailable" and "429" in (reply.error or ""):
+        limits_store.report_model_problem("quota")  # warns Gui, and the site goes to low mode for an hour
     unanswered = reply.kind in visitor_questions.KINDS or reply.unanswered
     # The label names the source of the facts used; a reply that used none gets no label.
     text = f"**{reply.label}**\n\n{reply.text}" if reply.label and not reply.unanswered else reply.text

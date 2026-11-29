@@ -387,6 +387,8 @@ with st.popover("🤖"):
         status_text = "🟢 Online" if has_key else "🟡 Offline mode"
     st.caption(status_text)
     usage = st.session_state.get("chat_usage_info")
+    if usage is not None and usage.mode in limits_store.MODE_BANNERS:
+        st.info(limits_store.MODE_BANNERS[usage.mode], icon=":material/info:")
     if usage is not None:
         st.caption("🟢 Gui is online now, so requests are usually answered quickly." if usage.owner_online
                    else "⚪ Gui is away right now; requests are answered later.")
@@ -411,7 +413,7 @@ with st.popover("🤖"):
             st.caption("🙋 Your request for more messages has been sent to Gui.")
         elif usage.request == "denied":
             st.caption("Gui can't allow more messages today. Please come back tomorrow.")
-        elif usage.left is not None and usage.status != "monthly_budget":
+        elif usage.left is not None and usage.status != "monthly_budget" and usage.mode == "normal":
             st.button("Request more messages", key="request_more_btn", type="tertiary",
                       icon=":material/add_comment:", on_click=_request_more)
     sent = st.session_state.pop("request_more_result", None)

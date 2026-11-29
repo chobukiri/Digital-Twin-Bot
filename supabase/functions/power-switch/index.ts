@@ -25,6 +25,7 @@ import nacl from "npm:tweetnacl@1.0.3";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, drawCard, handleComponent, handleModal } from "./desk.ts";
 import { drawLive, handleLiveComponent, handleLiveModal } from "./live.ts";
+import { drawAlert, siteCommand } from "./modes.ts";
 
 const PUBLIC_KEY = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
 const OWNER_ID = Deno.env.get("OWNER_DISCORD_ID") ?? "";
@@ -137,7 +138,9 @@ async function deskEvent(req: Request): Promise<Response> {
   if (!deps) return new Response("desk not set up (channel or POWER_BOT_TOKEN missing)", { status: 503 });
   try {
     const ev = await req.json();
-    const outcome = ev?.desk === "live" ? await drawLive(deps, ev) : await drawCard(deps, ev);
+    const outcome = ev?.desk === "live" ? await drawLive(deps, ev)
+      : ev?.desk === "alert" ? await drawAlert(deps, ev)
+      : await drawCard(deps, ev);
     return new Response(outcome, { status: 200 });
   } catch (e) {
     console.error("desk event failed", e);
@@ -176,6 +179,17 @@ Deno.serve(async (req: Request) => {
     const userId = interaction.member?.user?.id ?? interaction.user?.id;
     if (!OWNER_ID || userId !== OWNER_ID) return reply("Only the owner can use this.");
     const sub = interaction.data.options?.[0]?.name ?? "status";
+    if (sub === "site") { // usage and the site's mode (sql/15)
+      const deps = await deskDeps();
+      if (!deps) return reply("The visitor desk isn't set up yet (see PLAN.md).");
+      const mode = interaction.data.options?.[0]?.options?.find((o: any) => o.name === "mode")?.value ?? null;
+      try {
+        return reply(await siteCommand(deps, mode));
+      } catch (e) {
+        console.error("/bot site failed", e);
+        return reply("❌ Couldn't read or change the site's mode. Did you run sql/15_site_modes.sql?");
+      }
+    }
     return await handle(sub === "start" ? "start" : "status");
   }
   // Take over / Reply / Hand back on a visitor's live chat (#twin-live), and the Reply form.

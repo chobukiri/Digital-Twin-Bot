@@ -1,4 +1,4 @@
-"""Register the `/bot start` and `/bot status` commands for the "Twin Power" Discord app.
+"""Register the `/bot start`, `/bot status` and `/bot site` commands for the "Twin Power" Discord app.
 
 One-time setup (see PLAN.md, "Bot panel"). Run from the project folder:
     python tools/register_power_command.py
@@ -29,6 +29,12 @@ COMMAND = {
     "options": [
         {"type": 1, "name": "start", "description": "Turn the bot on (works when the PC is on)"},
         {"type": 1, "name": "status", "description": "Is the PC on, and is the bot on, asleep or off?"},
+        {"type": 1, "name": "site", "description": "The website chat: usage today and this month, and its mode",
+         "options": [{"type": 3, "name": "mode", "description": "Switch the chat's mode (leave empty to just look)",
+                      "required": False, "choices": [
+                          {"name": "normal (AI answers)", "value": "normal"},
+                          {"name": "low usage (no AI: your notes, messages reach you)", "value": "low"},
+                          {"name": "off (a notice; visitors can still leave a message)", "value": "off"}]}]},
     ],
 }
 
@@ -59,7 +65,7 @@ def main() -> int:
         print(f"Registering failed (HTTP {resp.status_code}): {resp.text[:300]}")
         print("Is the Twin Power app added to your server with the 'applications.commands' scope?")
         return 1
-    print("✅ Registered /bot start and /bot status for your server.")
+    print("✅ Registered /bot start, /bot status and /bot site for your server.")
     url = (get_setting("SUPABASE_URL") or "https://<your-project>.supabase.co").rstrip("/")
     print(f"Interactions Endpoint URL for the Twin Power app: {url}/functions/v1/power-switch")
     return 0

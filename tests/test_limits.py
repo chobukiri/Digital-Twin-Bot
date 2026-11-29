@@ -153,21 +153,37 @@ def test_only_the_owner_can_decide(bot, world, cards):
 
 
 # --- all visitors together, and the month --------------------------------------------------------------
+def back_to_normal(db):
+    """What `/bot site mode:normal` does (sql/15 desk_set_mode)."""
+    db.rows("chat_limit_settings")[0].update(site_mode="normal", mode_set_by="owner", mode_until=None)
+
+
+AI_ANSWER = "Gui built FPS-Mutation."
+
+
 def test_the_global_daily_limit_and_its_plus_50(bot, world, cards):
     settings(world, global_daily=5)
     replies = [site_reply("What is FPS-Mutation?", f"visitor-{i:04d}-x") for i in range(6)]
-    assert "a lot of visitors today" in replies[5] and "request for more" in replies[5]
+    # Since sql/15 the used-up cap switches the site to low usage mode (owner's choice 2026-11-29):
+    assert "Here is what Gui has written on that" in replies[5]
+    assert world.rows("chat_limit_settings")[0]["site_mode"] == "low"
+    back_to_normal(world)  # the owner wants AI answers again: then the 🚦 request appears, as before
+    reply = site_reply("What is FPS-Mutation?", "visitor-0006-x")
+    assert "a lot of visitors today" in reply and "request for more" in reply
     [card] = cards()
     assert "all visitors" in card.content
     assert [c.label for c in card.view.children] == ["Yes, +50 today", "No"]
     press(bot, card.view.children[0].custom_id, card)
-    assert "FPS-Mutation" in site_reply("What is FPS-Mutation?", "visitor-9999-x")
+    assert AI_ANSWER in site_reply("What is FPS-Mutation?", "visitor-9999-x")
     assert world.rows("chat_usage_daily")[0]["extra"] == 50
 
 
 def test_only_one_global_request_per_day(world):
     settings(world, global_daily=2)
-    for i in range(8):
+    for i in range(3):
+        site_reply("What is FPS-Mutation?", f"visitor-{i:04d}-x")
+    back_to_normal(world)
+    for i in range(3, 8):
         site_reply("What is FPS-Mutation?", f"visitor-{i:04d}-x")
     assert [r["kind"] for r in world.rows("limit_requests")] == ["global"]
 
@@ -178,8 +194,10 @@ def test_the_monthly_budget_beats_any_approval(bot, world, cards):
     [card] = cards()
     press(bot, card.view.children[1].custom_id, card)  # "Yes, for today"
     replies = ask(10)
-    assert sum("FPS-Mutation" in r for r in replies) == 5  # 20 + 5 = the budget of 25
-    assert "limit for this month" in replies[-1]
+    assert sum(AI_ANSWER in r for r in replies) == 5  # 20 + 5 = the budget of 25: no more AI after that
+    assert "Here is what Gui has written on that" in replies[-1]  # low usage mode (sql/15)
+    back_to_normal(world)
+    assert "limit for this month" in site_reply("What is FPS-Mutation?", VISITOR)  # still capped
 
 
 def test_open_requests_are_capped(world):

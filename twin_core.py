@@ -46,6 +46,8 @@ class TwinReply:
     # kind "answer", but the model cited no fact: it said it doesn't have the information.
     unanswered: bool = False
     offer_more_topic: str | None = None
+    # kind "unavailable": the model's error (e.g. "HTTP 429 for ..."). Never shown to visitors.
+    error: str | None = None
 
     def render(self) -> str:
         return f"**{self.label}**\n{self.text}" if self.label else self.text
@@ -376,7 +378,7 @@ def answer_question(
         return TwinReply(
             "unavailable",
             f"{intro}\n{listing}",
-            label=_label_for(facts), used_fact_ids=list(by_id), topics=topics,
+            label=_label_for(facts), used_fact_ids=list(by_id), topics=topics, error=result.error,
         )
 
     parsed = _parse_json_reply(result.text)
@@ -928,3 +930,37 @@ def visitor_card_text(payload: dict[str, Any]) -> str:
         "asks gets it. Nothing is sent back to this visitor."
     )
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Low usage mode (sql/15): an answer with NO model call, from the public facts as written
+# ---------------------------------------------------------------------------
+BASIC_MAX_FACTS = 5
+
+
+def _plain_fact(text: str) -> str:
+    """'Q: what is my favourite dessert | A: Ice Cream' -> 'what is my favourite dessert: Ice Cream'."""
+    question = question_of(text)
+    if question:
+        return f"{question}: {text.split('| A:', 1)[-1].strip()}"
+    return text
+
+
+def basic_answer(question: str) -> TwinReply:
+    """The public facts that match the question, as Gui wrote them. No model, so no prompt at all.
+
+    Used when the owner (or the site itself) has switched to low usage mode.
+    """
+    question = untrusted.clean(question)
+    analysis = vocab.analyze(question, "public")
+    if analysis.small_talk:
+        return TwinReply("small_talk", "Hi! Ask me about Gui's projects, skills, education, availability "
+                                       "or how to get in touch.")
+    if not analysis.topics:
+        return TwinReply("no_info", PUBLIC_NO_INFO)
+    facts = _rank(_facts_for("public", analysis.topics, question), question, BASIC_MAX_FACTS)
+    if not facts:
+        return TwinReply("no_info", PUBLIC_NO_INFO, topics=sorted(analysis.topics))
+    listing = "\n".join(f"- {_plain_fact(f['text'])}" for f in facts)
+    return TwinReply("basic", f"Here is what Gui has written on that:\n{listing}", label=LABEL_PUBLIC,
+                     used_fact_ids=[f["id"] for f in facts], topics=sorted(analysis.topics))
