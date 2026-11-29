@@ -1,4 +1,5 @@
 # app.py
+import math
 import os
 import time
 
@@ -230,12 +231,28 @@ with tab_lab:
         st.write(st.session_state.feedback)
 
 # 4. Bottom-Right Floating Circle Bot: answers only from Gui's public facts (twin_core)
+#
+# The popover holds one panel that refreshes itself every 5 seconds (a fragment), top to bottom:
+#   * a top bar: quick prompts, "Chat with Gui", request more messages, clear chat;
+#   * the chat: a tinted area of its own, the only part that scrolls;
+#   * the message box, and one line with the count left.
+# A sent message shows at once, then the assistant "types" (dots) until its reply replaces them.
 if "twin_messages" not in st.session_state:
     st.session_state.twin_messages = [{"role": "assistant", "content": ai_service.GREETING}]
 if "pending_twin_query" not in st.session_state:
     st.session_state.pending_twin_query = None
 # The chat limits count per BROWSER (an id kept in localStorage), so reloading doesn't reset them.
 st.session_state.visitor_id = visitor_id.current()
+
+LIVE_POLL_FOR_SEC = 30 * 60  # check for Gui's replies only while the visitor chatted recently
+CHAT_HEIGHT = 300            # px; design.py may shrink it on short screens
+TYPING_DOTS = '<div class="twin-typing" aria-label="The assistant is typing"><span></span><span></span><span></span></div>'
+CALL_TOASTS = {  # what a visitor is told when "Chat with Gui" doesn't send a request (sql/19)
+    "wait": ("You asked a moment ago. Please try again in a few minutes.", ":material/schedule:"),
+    "offline": ("Gui just went away. The assistant can still help.", ":material/info:"),
+    "limit": ("You've used today's requests to chat with Gui. The assistant can still help.", ":material/info:"),
+    "unavailable": ("Couldn't reach Gui right now. The assistant can still help.", ":material/error:"),
+}
 
 
 def _refresh_usage() -> None:
@@ -248,43 +265,22 @@ def _request_more() -> None:
     st.session_state.request_more_result = result
 
 
-CALL_TOASTS = {  # what a visitor is told when "Chat with Gui" doesn't send a request (sql/19)
-    "wait": ("You asked a moment ago. Please try again in a few minutes.", ":material/schedule:"),
-    "offline": ("Gui just went away. The assistant can still help.", ":material/info:"),
-    "limit": ("You've used today's requests to chat with Gui. The assistant can still help.", ":material/info:"),
-    "unavailable": ("Couldn't reach Gui right now. The assistant can still help.", ":material/error:"),
-}
+def _load_call_status(sync_lines: bool) -> None:
+    """Where this browser's "Chat with Gui" request stands (sql/20), so a reload keeps it.
 
-
-def _call_gui() -> None:
-    """The "Chat with Gui" button: Gui gets a notification and answers Accept or Not now."""
-    result = live_chat.call_gui(st.session_state.visitor_id)
-    st.session_state.call_result = result
-    if result in ("sent", "pending"):
-        st.session_state.call_sent_at = time.time()
-        st.session_state.call_declined = False
-        st.session_state.last_chat_at = time.time()  # from now on, check for Gui's answer
-
-
-def _call_box() -> None:
-    """Tells visitors they can chat with Gui while Gui is online, and shows how the request is going."""
-    result = st.session_state.pop("call_result", None)
-    if result == "sent":
-        st.toast("Gui has been notified.", icon=":material/notifications_active:")
-    elif result in CALL_TOASTS:
-        st.toast(CALL_TOASTS[result][0], icon=CALL_TOASTS[result][1])
-    if st.session_state.get("gui_here"):
-        return  # the chat itself is the answer
-    if time.time() - st.session_state.get("call_sent_at", 0) < live_chat.CALL_WAIT_SEC:
-        st.caption("🙏 Gui can't chat right now, but the assistant is here to help. You can ask again in a few minutes."
-                   if st.session_state.get("call_declined")
-                   else "📞 Gui has been notified and will answer here if available. Please stay on this page.")
+    sync_lines: on a (re)load, skip the notes and replies already sent before it; the reloaded
+    page starts a fresh conversation, so they must not reappear under the new messages."""
+    status = live_chat.call_status(st.session_state.visitor_id)
+    if status is None:
         return
-    usage = st.session_state.get("chat_usage_info")
-    if usage is not None and usage.owner_online:
-        st.info("🟢 **Gui is online right now.** Want to talk to Gui directly? "
-                "Press the button and Gui gets a notification.", icon=":material/chat:")
-        st.button("Chat with Gui", key="call_gui_btn", type="primary", icon=":material/call:", on_click=_call_gui)
+    st.session_state.call_state = status.state
+    st.session_state.call_ready_at = time.time() + status.wait_seconds
+    st.session_state.calls_left = status.calls_left
+    st.session_state.gui_here = status.taken_over
+    if sync_lines:
+        st.session_state.live_after = status.last_line_id
+    if status.taken_over or (status.state == "pending" and status.wait_seconds > 0):
+        st.session_state.last_chat_at = time.time()  # keep checking for Gui's answer
 
 
 # Also when the id changes: on a fresh load the first run has only the per-session fallback id, and
@@ -292,9 +288,8 @@ def _call_box() -> None:
 # although the browser's real count was lower (found on the live site, M2.5).
 if st.session_state.get("chat_usage_for") != st.session_state.visitor_id:
     _refresh_usage()
+    _load_call_status(sync_lines=True)
     st.session_state.chat_usage_for = st.session_state.visitor_id
-
-LIVE_POLL_FOR_SEC = 30 * 60  # check for Gui's replies only while the visitor chatted recently
 
 
 def _poll_gui_replies() -> None:
@@ -306,100 +301,187 @@ def _poll_gui_replies() -> None:
     if got is None:
         return
     st.session_state.gui_here = got.taken_over
+    if got.taken_over and st.session_state.get("call_state") == "pending":
+        st.session_state.call_state = "accepted"
     for line in got.lines:
-        if line["text"] == live_chat.CALL_DECLINED_TEXT:
-            st.session_state.call_declined = True
+        st.session_state.live_after = max(st.session_state.get("live_after", 0), line["id"])
+        if line["text"] in live_chat.CALL_LINES:  # the request's own status line shows these
+            if line["text"] == live_chat.CALL_DECLINED_TEXT:
+                st.session_state.call_state = "declined"
+            continue
         role = "gui" if line["role"] == "owner" else "note"
         st.session_state.twin_messages.append({"role": role, "content": line["text"]})
-        st.session_state.live_after = max(st.session_state.get("live_after", 0), line["id"])
+
+
+def _call_gui() -> None:
+    """The "Chat with Gui" button: Gui gets a notification and answers Accept or Not now."""
+    result = live_chat.call_gui(st.session_state.visitor_id)
+    st.session_state.call_result = result
+    if result == "sent":
+        st.session_state.call_state = "pending"
+        st.session_state.call_ready_at = time.time() + live_chat.CALL_WAIT_SEC
+        st.session_state.calls_left = max(0, st.session_state.get("calls_left", live_chat.CALLS_PER_DAY) - 1)
+        st.session_state.last_chat_at = time.time()  # from now on, check for Gui's answer
+    elif result in ("pending", "wait"):  # another tab asked: the database knows best
+        _load_call_status(sync_lines=False)
+    elif result == "limit":
+        st.session_state.calls_left = 0
+    elif result == "chatting":
+        st.session_state.gui_here = True
+        st.session_state.last_chat_at = time.time()
+    elif result == "offline":
+        _refresh_usage()
+
+
+def _clear_chat() -> None:
+    st.session_state.twin_messages = st.session_state.twin_messages[:1]
+
+
+def _send_typed() -> None:
+    typed = (st.session_state.get("twin_input") or "").strip()
+    if typed:
+        st.session_state.pending_twin_query = typed
+
+
+def _call_row() -> None:
+    """Chat with Gui, offered while Gui is online. After a press it stays, dimmed, until the visitor
+    may ask again (10 minutes), then lights up by itself (this panel refreshes every 5 seconds)."""
+    result = st.session_state.pop("call_result", None)
+    if result == "sent":
+        st.toast("Gui has been notified.", icon=":material/notifications_active:")
+    elif result in CALL_TOASTS:
+        st.toast(CALL_TOASTS[result][0], icon=CALL_TOASTS[result][1])
+    if st.session_state.get("gui_here"):
+        st.caption("🙋 **Gui is chatting with you now.**")
+        return
+    usage = st.session_state.get("chat_usage_info")
+    wait = max(0.0, st.session_state.get("call_ready_at", 0) - time.time())
+    left = st.session_state.get("calls_left", live_chat.CALLS_PER_DAY)
+    state = st.session_state.get("call_state")
+    if not (usage is not None and usage.owner_online) and not wait:
+        return  # Gui is away: nothing to offer
+    minutes = max(1, math.ceil(wait / 60))
+    if wait and state == "pending":
+        note = "📞 Gui has been notified. Gui's answer appears in the chat below."
+    elif wait and state == "declined":
+        note = f"Gui can't chat right now. You can ask again in about {minutes} min."
+    elif wait:
+        note = f"You can ask to chat with Gui again in about {minutes} min."
+    elif left <= 0:
+        note = "You've used today's requests to chat with Gui."
+    else:
+        note = "🟢 **Gui is online.** Want to talk to Gui directly? Gui gets a notification."
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
+        st.button("Chat with Gui", key="call_gui_btn", type="primary", icon=":material/call:",
+                  on_click=_call_gui, disabled=bool(wait) or left <= 0)
+        st.caption(note)
+
+
+def _show_message(msg: dict) -> None:
+    if msg["role"] == "note":
+        st.caption(msg["content"])
+    elif msg["role"] == "gui":
+        with st.chat_message("Gui", avatar=":material/person:"):
+            st.markdown(msg["content"])
+    else:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
 
 
 @st.fragment(run_every="5s")
-def _chat_history() -> None:
-    """The conversation. Reruns by itself every 5 seconds, so Gui's replies appear without a reload."""
+def _twin_panel() -> None:
+    """The whole chat panel. Reruns by itself every 5 seconds, so Gui's replies and the Chat with
+    Gui button's state update without a reload."""
     _poll_gui_replies()
-    if st.session_state.get("gui_here"):
-        st.caption("🙋 Gui is chatting with you now.")
-    _call_box()
-    with st.container(height=320, border=False):
-        for msg in st.session_state.twin_messages[-20:]:
-            if msg["role"] == "note":
-                st.caption(msg["content"])
-            elif msg["role"] == "gui":
-                with st.chat_message("Gui", avatar=":material/person:"):
-                    st.markdown(msg["content"])
-            else:
-                with st.chat_message(msg["role"]):
-                    st.markdown(msg["content"])
-
-with st.popover("🤖"):
-    st.markdown("### Digital Twin")
-    has_key = bool(ai_service.get_gemini_api_key())
-    if ai_service.site_owner_mode():  # .env hints are for the owner only (audit P7)
-        status_text = "🟢 Gemini key loaded" if has_key else "🟡 No GEMINI_API_KEY in .env"
-    else:
-        status_text = "🟢 Online" if has_key else "🟡 Offline mode"
-    st.caption(status_text)
     usage = st.session_state.get("chat_usage_info")
+
+    query = st.session_state.pop("pending_twin_query", None)
+    if query:  # shown at once; the reply is worked out at the end of this run
+        st.session_state.twin_messages.append({"role": "user", "content": query})
+        st.session_state.last_chat_at = time.time()
+
+    # --- header: title, status, and the two small tools ------------------------------------------
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_head"):
+        st.markdown("**Digital Twin**")
+        st.caption(_status_text(usage))
+        st.space("stretch")
+        if (usage is not None and usage.request == "none" and usage.left is not None
+                and usage.status != "monthly_budget" and usage.mode == "normal"):
+            st.button("More messages", key="request_more_btn", type="tertiary",
+                      icon=":material/add_comment:", on_click=_request_more,
+                      help="Ask Gui to allow you more messages today")
+        if len(st.session_state.twin_messages) > 1:
+            st.button("Clear", key="clear_floating_chat", type="tertiary",
+                      icon=":material/delete_sweep:", on_click=_clear_chat, help="Clear this conversation")
     if usage is not None and usage.mode in limits_store.MODE_BANNERS:
         st.info(limits_store.MODE_BANNERS[usage.mode], icon=":material/info:")
-    if usage is not None:
-        st.caption("🟢 Gui is online now, so requests are usually answered quickly." if usage.owner_online
-                   else "⚪ Gui is away right now; requests are answered later.")
 
-    _chat_history()
-
-    with st.form(key="floating_twin_form", clear_on_submit=True):
-        typed_q = st.text_input(
-            "Ask a question",
-            placeholder="Message Digital Twin (press Enter)...",
-            label_visibility="collapsed",
-            max_chars=ai_service.MAX_QUESTION_CHARS,
-        )
-        submitted = st.form_submit_button("Send", type="primary", width="stretch")
-
-    if submitted and typed_q and typed_q.strip():
-        st.session_state.pending_twin_query = typed_q.strip()
-
-    if usage is not None:
-        st.caption(limits_store.left_text(usage))
-        if usage.request == "pending":
-            st.caption("🙋 Your request for more messages has been sent to Gui.")
-        elif usage.request == "denied":
-            st.caption("Gui can't allow more messages today. Please come back tomorrow.")
-        elif usage.left is not None and usage.status != "monthly_budget" and usage.mode == "normal":
-            st.button("Request more messages", key="request_more_btn", type="tertiary",
-                      icon=":material/add_comment:", on_click=_request_more)
+    # --- top bar: quick prompts and Chat with Gui ------------------------------------------------
+    with st.container(key="twin_top", gap="small"):
+        st.pills("Quick prompts", list(QUICK_PROMPTS), key="floating_quick_q",
+                 on_change=_queue_quick_prompt, label_visibility="collapsed")
+        _call_row()
     sent = st.session_state.pop("request_more_result", None)
     if sent == "pending":
         st.toast("Request sent to Gui.", icon=":material/send:")
     elif sent in ("none", "unavailable"):
         st.toast("Couldn't send a request right now. Please try again later.", icon=":material/error:")
-    st.caption("Gui can read the questions asked here, to improve the answers.")
 
-    st.pills(
-        "Quick prompts",
-        list(QUICK_PROMPTS),
-        key="floating_quick_q",
-        on_change=_queue_quick_prompt,
-    )
+    # --- the chat --------------------------------------------------------------------------------
+    with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat"):
+        for msg in st.session_state.twin_messages[-30:]:
+            _show_message(msg)
+        typing = st.empty()
+        if query:
+            with typing.container():
+                with st.chat_message("assistant"):
+                    st.html(TYPING_DOTS)
 
-    if len(st.session_state.twin_messages) > 1:
-        if st.button("Clear Chat", key="clear_floating_chat"):
-            st.session_state.twin_messages = st.session_state.twin_messages[:1]
-            st.rerun()
+    # --- the message box -------------------------------------------------------------------------
+    with st.form(key="floating_twin_form", clear_on_submit=True, border=False):
+        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+            st.text_input("Ask a question", key="twin_input", placeholder="Message Digital Twin…",
+                          label_visibility="collapsed", max_chars=ai_service.MAX_QUESTION_CHARS)
+            st.form_submit_button("Send", type="primary", icon=":material/send:", on_click=_send_typed)
+    footnote = st.empty()
 
-    query = st.session_state.pop("pending_twin_query", None)
     if query:
-        st.session_state.twin_messages.append({"role": "user", "content": query})
-        st.session_state.last_chat_at = time.time()
-
-        with st.spinner("Thinking..."):
-            reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id)
-
+        reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id)
         st.session_state.twin_messages.append({"role": "assistant", "content": reply})
+        with typing.container():  # the reply takes the typing dots' place
+            _show_message({"role": "assistant", "content": reply})
         _refresh_usage()
-        st.rerun()
+        usage = st.session_state.get("chat_usage_info")
+    _footnote(footnote, usage)
+
+
+def _status_text(usage) -> str:
+    has_key = bool(ai_service.get_gemini_api_key())
+    if ai_service.site_owner_mode():  # .env hints are for the owner only (audit P7)
+        text = "🟢 Gemini key loaded" if has_key else "🟡 No GEMINI_API_KEY in .env"
+    else:
+        text = "🟢 Online" if has_key else "🟡 Offline mode"
+    if usage is not None:
+        text += " · Gui is online now" if usage.owner_online else " · Gui is away"
+    return text
+
+
+def _footnote(slot, usage) -> None:
+    """One short line under the box; the longer explanations are in its tooltip."""
+    parts = []
+    if usage is not None:
+        parts.append(limits_store.left_text(usage, short=True))
+        if usage.request == "pending":
+            parts.append("Your request for more messages has been sent to Gui.")
+        elif usage.request == "denied":
+            parts.append("Gui can't allow more messages today.")
+    parts.append("Gui can read these chats.")
+    slot.caption(" ".join(parts), help="Reloading the page clears the conversation, not the count of messages "
+                 "left. Gui can read the questions asked here, to improve the answers.")
+
+
+with st.popover("🤖"):
+    _twin_panel()
 
 # 5. Extra Bottom Scroll Runway
 design.render_bottom_space()

@@ -39,7 +39,8 @@ def test_site_says_april_2027(monkeypatch, tmp_path):
     page = " ".join(str(getattr(e, "value", "")) for e in at.markdown) + " ".join(
         str(c.value) for c in at.caption)
     assert "Feb 2027" not in page and "February 2027" not in page
-    assert any(c.value == "🟢 Online" for c in at.caption)  # no model name for visitors
+    status = next(c.value for c in at.caption if c.value.startswith("🟢 Online"))
+    assert "Gemini" not in status and "key" not in status  # no model name for visitors
 
 
 # --- B7: a database blip keeps the learned words -----------------------------------------------

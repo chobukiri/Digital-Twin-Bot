@@ -121,8 +121,11 @@ def test_the_page_shows_messages_left_and_the_request_button(world, monkeypatch,
     at = _page(monkeypatch, tmp_path).run()
     captions = " ".join(c.value for c in at.caption)
     assert "20 of 20 messages left today" in captions
-    assert "Gui can read the questions asked here" in captions
-    assert "Gui is away right now" in captions
+    assert "Gui can read these chats." in captions  # visible; the full sentence is in its tooltip
+    footnote = next(c for c in at.caption if "Gui can read these chats." in c.value)
+    assert "Gui can read the questions asked here" in footnote.proto.help
+    assert "Reloading the page clears the conversation, not the count" in footnote.proto.help
+    assert "Gui is away" in captions
     [button] = [b for b in at.button if b.key == "request_more_btn"]
     button.click().run()
     assert world.rows("limit_requests")[0]["status"] == "pending"

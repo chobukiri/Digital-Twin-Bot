@@ -657,6 +657,21 @@ def _call_info(db: FakeDB, params: dict[str, Any]) -> dict[str, Any] | None:  # 
             "live_channel_id": desk_cfg.get("live_channel_id")}
 
 
+def _call_status(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  # sql/20
+    import math
+    from datetime import datetime as _dt
+    desk = _Desk(db, params.get("p_session"))
+    u = desk.usage(False) or {}
+    wait = 0
+    if u.get("call_at"):
+        left = 600 - (_now() - _dt.fromisoformat(str(u["call_at"]).replace("Z", "+00:00"))).total_seconds()
+        wait = max(0, math.ceil(left))
+    ids = [m["id"] for m in db.rows("chat_messages") if m["session_id"] == desk.session and m["day"] == desk.d
+           and m["role"] in ("owner", "system")]
+    return [{"call_state": u.get("call_state"), "wait_seconds": wait, "calls_left": max(0, 5 - u.get("call_count", 0)),
+             "taken_over": bool(u.get("taken_over")), "last_line_id": max(ids, default=0)}]
+
+
 def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
     desk = _Desk(db, params.get("p_session"))
     u = desk.usage(True)
@@ -676,6 +691,7 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "call_gui": (_call_gui, {"anon", "service"}),     # sql/19
     "call_answer": (_call_answer, {"service"}),
     "call_info": (_call_info, {"service"}),
+    "call_status": (_call_status, {"anon", "service"}),  # sql/20
 }
 
 

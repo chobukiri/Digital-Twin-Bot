@@ -194,6 +194,17 @@ def check_chat_with_gui() -> int:
         refused = "invalid session id" in str(exc)
     failures += not refused
     print(f"{'PASS' if refused else 'FAIL'}  call_gui exists and refuses a bad session id")
+    try:  # sql/20: read-only, for the page after a reload
+        supabase.rpc("call_status", {"p_session": "bad id!"}).execute()
+        refused = False
+    except Exception as exc:
+        if "invalid session id" not in str(exc):
+            print("WARN  call_status missing: run sql/20 in Supabase. Until then a reload forgets a "
+                  "visitor's request (the database still enforces the wait).")
+            return failures
+        refused = True
+    failures += not refused
+    print(f"{'PASS' if refused else 'FAIL'}  call_status exists and refuses a bad session id")
     return failures
 
 

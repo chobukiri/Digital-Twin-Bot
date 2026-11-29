@@ -1,6 +1,7 @@
 """M2.5 follow-up: "Chat with Gui" (sql/19 mirrored in the fake; the Discord side is in
 tests/deno/call_test.ts). While the owner is online a visitor can ask to chat; the owner answers
 Accept (= take over) or Not now. The page tells visitors they can, and only while the owner is online."""
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -165,65 +166,176 @@ def test_the_info_for_the_ping_has_the_latest_question(world):
 
 
 # --- the page ---------------------------------------------------------------------------------------------
-def _page(monkeypatch, tmp_path):
+def _page(monkeypatch, tmp_path, session=None):
+    """The site in a fresh browser tab. session: the id this browser keeps (a reload keeps it)."""
     import twin_memory
+    import visitor_id
     from streamlit.testing.v1 import AppTest
     monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    if session:
+        monkeypatch.setattr(visitor_id, "current", lambda: session)
     return AppTest.from_file("../app.py", default_timeout=30).run()
 
 
-def _call_buttons(at):
-    return [b for b in at.button if b.key == "call_gui_btn"]
+def _call_button(at):
+    found = [b for b in at.button if b.key == "call_gui_btn"]
+    return found[0] if found else None
+
+
+def _captions(at):
+    return [c.value for c in at.caption]
+
+
+def _chat_texts(at):
+    return [m.markdown[0].value for m in at.chat_message if m.markdown] + _captions(at)
 
 
 def test_the_page_tells_visitors_they_can_chat_with_gui_while_gui_is_online(world, monkeypatch, tmp_path):
     at = _page(monkeypatch, tmp_path)
     assert not at.exception
-    assert any("Chat with Gui" in b.label for b in _call_buttons(at))
-    assert any("Gui is online right now" in i.value and "notification" in i.value for i in at.info)
+    button = _call_button(at)
+    assert button is not None and button.label == "Chat with Gui" and not button.disabled
+    assert any("Gui is online" in c and "notification" in c for c in _captions(at))
 
 
 def test_the_page_has_no_button_while_gui_is_away(world, monkeypatch, tmp_path):
     world.rows("bot_status")[0]["owner_presence"] = "idle"
     at = _page(monkeypatch, tmp_path)
-    assert _call_buttons(at) == []
-    assert not any("Gui is online right now" in i.value for i in at.info)
+    assert _call_button(at) is None
+    assert not any("Gui is online." in c for c in _captions(at))
 
 
-def test_pressing_the_button_notifies_gui_and_waits(world, monkeypatch, tmp_path):
+def test_after_a_press_the_button_stays_but_is_dimmed(world, monkeypatch, tmp_path):
     at = _page(monkeypatch, tmp_path)
-    _call_buttons(at)[0].click().run()
+    _call_button(at).click().run()
     assert not at.exception
     sid = at.session_state["visitor_id"]
     assert row(world, sid)["call_state"] == "pending"
-    assert _call_buttons(at) == []  # no second press while waiting
-    assert any("Gui has been notified" in c.value for c in at.caption)
+    assert _call_button(at).disabled is True  # still there, can't be pressed again
+    assert any("Gui has been notified" in c for c in _captions(at))
+    assert [t.value for t in at.toast] == ["Gui has been notified."]
+
+
+def test_the_button_lights_up_again_when_the_wait_is_over(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path, session=V)
+    _call_button(at).click().run()
+    answer("decline")
+    at.session_state["call_ready_at"] = time.time() - 1  # ten minutes later (the panel refreshes itself)
+    at.run()
+    assert _call_button(at).disabled is False
+
+
+def test_the_request_lines_stay_out_of_the_chat(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path, session=V)
+    _call_button(at).click().run()
+    answer("decline")
+    at.run()
+    chat = _chat_texts(at)
+    assert live_chat.CALL_WAITING_TEXT not in chat and live_chat.CALL_DECLINED_TEXT not in chat
+    assert any("can't chat right now" in c and "about 10 min" in c for c in _captions(at))  # said once, by the button
+    assert _call_button(at).disabled is True
+
+
+def test_a_reload_keeps_the_wait_and_does_not_replay_old_notes(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path, session=V)
+    _call_button(at).click().run()
+    answer("decline")
+    again = _page(monkeypatch, tmp_path, session=V)  # the visitor reloads the page
+    assert _call_button(again).disabled is True
+    assert any("can't chat right now" in c for c in _captions(again))
+    again.session_state["pending_twin_query"] = "What is FPS-Mutation?"
+    again.run()
+    chat = _chat_texts(again)
+    assert "What is FPS-Mutation?" in chat
+    assert live_chat.CALL_WAITING_TEXT not in chat and live_chat.CALL_DECLINED_TEXT not in chat
+
+
+def test_a_reload_after_the_wait_offers_the_button_again(world, monkeypatch, tmp_path):
+    live_chat.call_gui(V)
+    answer("decline")
+    row(world)["call_at"] = (_now() - timedelta(minutes=11)).isoformat()
+    at = _page(monkeypatch, tmp_path, session=V)
+    assert _call_button(at).disabled is False
+
+
+def test_no_requests_left_today_keeps_the_button_dimmed(world, monkeypatch, tmp_path):
+    live_chat.call_gui(V)
+    answer("decline")
+    row(world).update(call_count=5, call_at=(_now() - timedelta(minutes=11)).isoformat())
+    at = _page(monkeypatch, tmp_path, session=V)
+    assert _call_button(at).disabled is True
+    assert any("used today's requests" in c for c in _captions(at))
 
 
 def test_when_gui_accepts_the_page_shows_the_chat_with_gui(world, monkeypatch, tmp_path):
     at = _page(monkeypatch, tmp_path)
-    _call_buttons(at)[0].click().run()
+    _call_button(at).click().run()
     sid = at.session_state["visitor_id"]
     assert answer("accept", sid) == "ok"
     at.run()
-    assert "🙋 Gui is chatting with you now." in [c.value for c in at.caption]
-    assert _call_buttons(at) == []
+    assert "🙋 **Gui is chatting with you now.**" in _captions(at)
+    assert _call_button(at) is None
+    assert "Gui has joined the chat." in _captions(at)  # joined/left notes still show in the chat
 
 
-def test_when_gui_says_not_now_the_page_says_so_and_does_not_offer_again(world, monkeypatch, tmp_path):
-    at = _page(monkeypatch, tmp_path)
-    _call_buttons(at)[0].click().run()
-    sid = at.session_state["visitor_id"]
-    answer("decline", sid)
+def test_a_reload_while_gui_is_chatting_keeps_listening(world, monkeypatch, tmp_path):
+    live_chat.call_gui(V)
+    answer("accept")
+    at = _page(monkeypatch, tmp_path, session=V)
+    assert "🙋 **Gui is chatting with you now.**" in _captions(at)
+    world.seed("chat_messages", {"session_id": V, "day": limits_store.today().isoformat(), "role": "owner",
+                                 "text": "Hi, Gui here!"})
     at.run()
-    assert any("can't chat right now" in c.value for c in at.caption)
-    assert _call_buttons(at) == []
+    assert at.session_state["twin_messages"][-1] == {"role": "gui", "content": "Hi, Gui here!"}
 
 
 def test_a_failed_press_says_so_and_changes_nothing(world, monkeypatch, tmp_path):
     at = _page(monkeypatch, tmp_path)
     world.fail = lambda role, name, op: name == "call_gui"
-    _call_buttons(at)[0].click().run()
+    _call_button(at).click().run()
     assert not at.exception
     assert [t.value for t in at.toast] == ["Couldn't reach Gui right now. The assistant can still help."]
     assert world.rows("chat_messages") == []
+    assert _call_button(at).disabled is False
+
+
+def test_the_page_works_before_sql_20_is_run(world, monkeypatch, tmp_path):
+    world.fail = lambda role, name, op: name == "call_status"
+    at = _page(monkeypatch, tmp_path)
+    assert not at.exception and _call_button(at).disabled is False
+
+
+# --- the chat panel ---------------------------------------------------------------------------------------
+def test_a_message_and_its_reply_show_in_order_without_a_thinking_spinner(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path)
+    at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
+    at.run()
+    assert not at.exception
+    roles = [m.name for m in at.chat_message]
+    texts = [m.markdown[0].value if m.markdown else "" for m in at.chat_message]
+    assert roles[-2:] == ["user", "assistant"]
+    assert texts[-2] == "What is FPS-Mutation?" and "Gui built FPS-Mutation." in texts[-1]
+    assert at.get("spinner") == []  # the typing dots in the chat replaced "Thinking..."
+
+
+def test_the_count_updates_right_after_a_reply(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path)
+    at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
+    at.run()
+    assert any(c.startswith("19 of 20") for c in _captions(at))
+
+
+def test_typing_in_the_box_sends_the_message(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path)
+    at.text_input(key="twin_input").input("What is FPS-Mutation?")
+    next(b for b in at.button if b.label == "Send").click().run()
+    assert not at.exception
+    assert at.session_state["twin_messages"][-2] == {"role": "user", "content": "What is FPS-Mutation?"}
+
+
+def test_clear_chat_keeps_only_the_greeting(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path)
+    at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
+    at.run()
+    next(b for b in at.button if b.key == "clear_floating_chat").click().run()
+    assert len(at.session_state["twin_messages"]) == 1

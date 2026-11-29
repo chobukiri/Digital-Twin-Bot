@@ -466,6 +466,64 @@ def render_scroll_character_script():
             transform: scale(1.06);
             box-shadow: 0 18px 38px rgba(68, 38, 120, 0.36) !important;
         }
+
+        /* ── The chat panel inside the 🤖 popover (app.py `_twin_panel`) ── */
+        /* The popover may use the screen's height (above the 🤖 button); everything in it except the
+           chat has a fixed size, and the chat takes the rest, so only the chat scrolls. */
+        div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) {
+            max-height: min(720px, calc(100vh - 116px)) !important;
+            overflow-y: auto;
+        }
+        /* The chat's height is set on its wrapper (Streamlit sizes scrolling containers there). */
+        [data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat) {
+            --twin-chat-h: clamp(150px, calc(min(720px, 100vh - 116px) - 318px), 440px);
+            height: var(--twin-chat-h) !important;
+            flex: 0 0 var(--twin-chat-h) !important;
+        }
+        /* Phones: the header, quick prompts and Chat with Gui each wrap onto two lines. */
+        @media (max-width: 640px) {
+            [data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat) {
+                --twin-chat-h: clamp(140px, calc(min(720px, 100vh - 116px) - 440px), 440px);
+            }
+        }
+        /* The chat itself: a tinted area of its own, the only part that scrolls. */
+        .st-key-twin_chat {
+            background: linear-gradient(180deg, #F7F3FF 0%, #FBF3F8 100%);
+            border: 1px solid rgba(109, 74, 255, 0.16);
+            border-radius: 14px;
+            padding: 4px 10px !important;
+        }
+        .st-key-twin_head { min-height: 32px; }
+        .st-key-twin_head [data-testid="stMarkdownContainer"] p { margin: 0; font-size: 1.05rem; }
+        /* The top bar: quick prompts and the buttons, set apart by a thin line. */
+        .st-key-twin_top {
+            padding-bottom: 6px;
+            border-bottom: 1px solid rgba(24, 24, 27, 0.07);
+        }
+        /* "Chat with Gui" while the visitor has to wait: still red, just faded. */
+        .st-key-call_gui_btn button:disabled {
+            background-color: rgb(197, 57, 72) !important;
+            border-color: rgb(197, 57, 72) !important;
+            color: #FFFFFF !important;
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+        /* The assistant "typing": three bouncing dots, like a messenger. */
+        .twin-typing { display: inline-flex; align-items: center; gap: 5px; height: 26px; }
+        .twin-typing span {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #8E7CC3; opacity: 0.45;
+            animation: twin-typing 1.2s infinite ease-in-out;
+        }
+        .twin-typing span:nth-child(2) { animation-delay: 0.18s; }
+        .twin-typing span:nth-child(3) { animation-delay: 0.36s; }
+        @keyframes twin-typing {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+            30% { transform: translateY(-5px); opacity: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .twin-typing span { animation: none; opacity: 0.8; }
+        }
         </style>
         """
     )

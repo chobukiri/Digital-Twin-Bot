@@ -159,7 +159,7 @@ def test_the_page_shows_gui_replies(world, monkeypatch, tmp_path):
     at.run()
     messages = at.session_state["twin_messages"]
     assert messages[-1] == {"role": "gui", "content": "Hi, Gui here!"}
-    assert "🙋 Gui is chatting with you now." in [c.value for c in at.caption]
+    assert "🙋 **Gui is chatting with you now.**" in [c.value for c in at.caption]
 
 
 def test_the_page_does_not_poll_for_idle_visitors(world, monkeypatch, tmp_path):

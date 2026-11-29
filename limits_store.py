@@ -151,8 +151,9 @@ MODE_BANNERS = {
 }
 
 
-def left_text(usage: Usage) -> str:
-    """The small line under the chat: how many messages are left, and that refreshing won't help."""
+def left_text(usage: Usage, short: bool = False) -> str:
+    """The small line under the chat: how many messages are left, and that refreshing won't help.
+    short: without the reload note (the chat panel puts it in a tooltip)."""
     if usage.mode in MODE_BANNERS:
         return "Messages in this mode don't count towards your daily limit."
     if usage.status == "monthly_budget":
@@ -161,8 +162,8 @@ def left_text(usage: Usage) -> str:
         return "The chat has reached today's limit for all visitors."
     if usage.left is None:
         return "Unlimited messages today (Gui allowed more)."
-    note = "Reloading the page clears the conversation, not this count."
-    return f"{usage.left} of {usage.allowed} messages left today. {note}"
+    note = "" if short else " Reloading the page clears the conversation, not this count."
+    return f"{usage.left} of {usage.allowed} messages left today.{note}"
 
 
 def visitor_text(usage: Usage) -> str:
