@@ -1,6 +1,6 @@
 # Digital Twin Bot & Portfolio — Project Context
 
-> **Current work:** the plan lives in [PLAN.md](PLAN.md); read it before changing the bot. Milestone 1 is done; Milestone 2 is built and live-tested except M2.5 (deploy). The fact browser is built (type `facts`). **Next: M2.5** ("M2.5: read this first" in PLAN.md). Tests: `python -m pytest` (no network) and `npx --yes deno@2 test tests/deno/` (the Supabase edge function); live: `python tools/run_question_list.py`. The edge function is deployed by pasting the one-file build `supabase/dashboard/power-switch.ts` (`python tools/build_power_switch.py`). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
+> **Current work:** the plan lives in [PLAN.md](PLAN.md); read it before changing the bot. Milestone 1 is done; Milestone 2 is built and live-tested except M2.5 (deploy). The fact browser is built (type `facts`). **Now: M2.5**, code side done; the owner steps (sql/18, push, create the app, live checks) are in "M2.5: read this first" in PLAN.md. Tests: `python -m pytest` (no network) and `npx --yes deno@2 test tests/deno/` (the Supabase edge function); live: `python tools/run_question_list.py`. The edge function is deployed by pasting the one-file build `supabase/dashboard/power-switch.ts` (`python tools/build_power_switch.py`). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
 
 ## Owner & Goal
 - **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)

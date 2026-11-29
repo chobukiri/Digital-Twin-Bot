@@ -10,17 +10,6 @@ DOMAIN_COLORS = {
     "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#16A34A", "icon": "📱"},
 }
 
-LANG_COLORS = {
-    "Python":   "#3776AB",
-    "C#":       "#9B4993",
-    "Swift":    "#FA7343",
-    "Dart":     "#0175C2",
-    "GitHub Update": "#24292E",
-    "SQL":      "#E38C00",
-    "Unity":    "#222222",
-}
-
-
 def apply_styles():
     st.html(
         """
@@ -285,18 +274,6 @@ def apply_styles():
             line-height: 1.55;
         }
 
-        /* ── 10. Language tag badges ─────────────────────────────────────── */
-        .lang-badge {
-            display: inline-block;
-            font-size: 0.75rem;
-            font-weight: 700;
-            padding: 2px 10px;
-            border-radius: 999px;
-            color: #fff;
-            margin-right: 6px;
-            vertical-align: middle;
-        }
-
         /* ── 11. Stack icon cards ────────────────────────────────────────── */
         .stack-card {
             background: #F9F7FF;
@@ -325,27 +302,6 @@ def apply_styles():
             line-height: 1.5;
         }
 
-        /* ── 12. Analytics metric cards ──────────────────────────────────── */
-        .analytics-metric {
-            background: #F9F7FF;
-            border: 1px solid rgba(109,74,255,0.14);
-            border-radius: 12px;
-            padding: 0.75rem 1rem;
-            text-align: center;
-        }
-
-        .analytics-metric-val {
-            font-size: 1.6rem;
-            font-weight: 800;
-            color: #6D4AFF;
-        }
-
-        .analytics-metric-label {
-            font-size: 0.78rem;
-            font-weight: 600;
-            color: #71717A;
-        }
-
         /* ── 13. Typography ──────────────────────────────────────────────── */
         .stMarkdown p,
         .stMarkdown li,
@@ -369,11 +325,6 @@ def apply_styles():
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────
-
-def _lang_badge(lang: str) -> str:
-    color = LANG_COLORS.get(lang, "#6D4AFF")
-    return f'<span class="lang-badge" style="background:{color};">{lang}</span>'
-
 
 def _tech_badge(label: str, color: str, bg: str) -> str:
     return (
@@ -457,22 +408,6 @@ def render_project_card(proj: dict) -> None:
         st.link_button("Open GitHub Repo ↗", proj["repo"])
 
 
-def render_code_vault_item(item: dict) -> None:
-    lang = item.get("language", "Update")
-    summary = item.get("ai_summary", "")
-    snippet = (item.get("code_snippet") or "").strip()
-    preview = summary.splitlines()[0][:60] if summary else "Entry"
-    badge = _lang_badge(lang)
-    with st.expander(f"{preview}"):
-        st.html(f'<div style="margin-bottom:6px;">{badge}</div>')
-        st.write(summary)
-        if snippet:
-            if snippet.startswith(("http://", "https://")):
-                st.link_button("🔗 View Commit / Link", snippet)
-            else:
-                st.code(snippet)
-
-
 def render_stack_card(icon: str, title: str, items: list[str]) -> None:
     items_html = " · ".join(f"<b>{i}</b>" for i in items)
     st.html(
@@ -483,24 +418,6 @@ def render_stack_card(icon: str, title: str, items: list[str]) -> None:
         </div>
         """
     )
-
-
-def render_analytics_summary(total: int, top_cmd: str, last_date: str) -> None:
-    c1, c2, c3 = st.columns(3)
-    for col, val, label in [
-        (c1, str(total), "Total Events"),
-        (c2, top_cmd or "—", "Top Command"),
-        (c3, last_date or "—", "Last Activity"),
-    ]:
-        with col:
-            st.html(
-                f"""
-                <div class="analytics-metric">
-                    <div class="analytics-metric-val">{val}</div>
-                    <div class="analytics-metric-label">{label}</div>
-                </div>
-                """
-            )
 
 
 def render_scroll_character_script():

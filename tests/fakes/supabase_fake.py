@@ -73,12 +73,11 @@ ANON_POLICIES: dict[str, dict[str, Callable[[dict], bool]]] = {
     "custom_keywords": {"read": lambda r: r.get("status") == "active"},
     "code_vault": {"read": lambda r: True},
     "engineering_journal": {"read": lambda r: True},
-    "analytics_log": {"read": lambda r: True, "insert": lambda r: r.get("event_type") == "Visitor Chat"},
     # sql/09: insert only, and only these columns (column grant); the rest take their defaults.
     "visitor_questions": {"insert": lambda r: set(r) <= {"question", "kind"}
                           and 1 <= len(str(r.get("question", "")).strip()) <= 500
                           and r.get("kind") in (None, "no_info", "not_understood")},
-    # categories, proposals, unknown_terms, bot_status, chat_* and limit_requests (sql/11): no policies.
+    # analytics_log (sql/18), categories, proposals, unknown_terms, bot_status, chat_* and limit_requests (sql/11): no policies.
 }
 
 

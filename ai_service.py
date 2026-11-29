@@ -17,7 +17,7 @@ import live_chat
 import twin_core
 import untrusted
 import visitor_questions
-from database import get_setting, supabase
+from database import get_setting
 
 logger = logging.getLogger(__name__)
 
@@ -83,20 +83,6 @@ def fetch_public_repo_count() -> int | None:
     """Number of public non-fork repos, or None if GitHub is unreachable."""
     repos = fetch_public_repos()
     return len(repos) if repos is not None else None
-
-
-def log_visitor_question(question: str) -> None:
-    """Record visitor chat prompts in Supabase analytics_log."""
-    cleaned = untrusted.clean(question, 120)
-    if not cleaned or supabase is None:
-        return
-    try:
-        supabase.table("analytics_log").insert({
-            "event_type": "Visitor Chat",
-            "topic_tag": cleaned,
-        }).execute()
-    except Exception as exc:
-        logger.warning("Could not log visitor question: %s", exc)
 
 
 OFF_REPLY = "Gui has switched the assistant off for now, so I can't answer."

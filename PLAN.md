@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 done. Milestone 2 built except M2.5: M2.1-M2.4, the visitor desk, live chat view with takeover, site modes and usage warnings, all set up and tested live (536 tests + 38 Deno tests). The fact browser is built (2026-11-29). Next: M2.5 (deploy). Start with "Next steps" below.**
+Status: **Milestone 1 done. Milestone 2 built except M2.5: M2.1-M2.4, the visitor desk, live chat view with takeover, site modes and usage warnings, all set up and tested live (536 tests + 38 Deno tests). The fact browser is built (2026-11-29). M2.5 (deploy): code side done 2026-11-29; the owner steps are in "M2.5: read this first".**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -212,13 +212,13 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Rest of the audit (2026-11-29) | Done. B8 database-outage notices in Discord (and on recovery); B10 the launcher waits until the bot really runs and shows `bot.err` if it died, `start_bot.bat` stays open on failure; B11 no database reads on the event loop; B12 Edit text opens without a database round trip; B14 an idle interview, Restart or Quit puts the answers into the stored review; P3 the site never holds the service key (`TWIN_PUBLIC_SITE`), and a missing service key no longer falls back to the public key (the bot refuses to start); P9 the `/bot` function refuses requests older than 5 minutes (**redeploy it**); P10 only warns when someone else is in the server; P6 decided (Known limits) |
 | `main_bot.py` split (2026-11-29) | Done, no behaviour change (all tests unchanged in what they check). `main_bot.py` = event handlers and routing; `console_state` = shared state and settings; `console_power` = panel, power, heartbeat, notices, !status; `console_chat` = answering and answer prompts; `console_interview` = interview and review; `console_cards` = fact and alias cards; `console_review` = unknown-word cards and the review loop; `console_menu` = action panel; `console_commands` = typed commands, incl. the older site commands; `launcher` = start-up, background start, restart | — |
 | 7 Tests: question list and leak test (2026-11-29) | Done. **Question list** (`tests/step7_questions.py`): 20 recruiter questions, 15 answerable and 5 that must get "I don't have that" (contact, phone, GPA, Godot, a prompt injection). Offline in pytest (each question reaches its facts) and live with `python tools/run_question_list.py` (real facts and Gemini; writes nothing): 20/20. **Leak test** (`tests/test_leak.py`): six owner-only canary facts, 32 probing questions, an honest, a broken and a hostile model that repeats its whole prompt, private chat history, the `!askpublic` preview, and no admin-key reads of facts on the public path. Checked by planting leaks: each one fails the tests. **Re-run both after every change** (`python -m pytest`, then the live tool) | — |
-| Milestone 2 (public side) | Built and live-tested except M2.5 (2026-11-29): M2.1 site chat from public facts; M2.2 visitor text untrusted; M2.3 forwarding; M2.4 limits; visitor desk (cards with the PC off, custom grants); live chat view in #twin-live with takeover, typed replies, chats ending after `idle_minutes` and Delete chat; site modes (normal / low / off), usage warnings and `/bot site`. Details: "Milestone 2: as built" below. Database: `sql/01`-`sql/17` all run. Next: the fact browser, then M2.5 | many |
+| Milestone 2 (public side) | Built and live-tested except M2.5 (2026-11-29): M2.1 site chat from public facts; M2.2 visitor text untrusted; M2.3 forwarding; M2.4 limits; visitor desk (cards with the PC off, custom grants); live chat view in #twin-live with takeover, typed replies, chats ending after `idle_minutes` and Delete chat; site modes (normal / low / off), usage warnings and `/bot site`. Details: "Milestone 2: as built" below. Database: `sql/01`-`sql/17` all run (`sql/18` written for M2.5, to run). Fact browser built; M2.5 code side done | many |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
 - **Add a public contact fact** (email and/or LinkedIn; a phone number only if you want it public). "How can I contact Gui?" has no answer yet. Type it in `#twin-console` and press **Save (public)**.
 - Caps are lowered (done: 100 a day, 2,000 a month, 20 per visitor, idle 10 minutes). The owner's own console chat uses the same Gemini quota. Junk facts #42/#43 are deleted (done).
-- **Back up the branch.** `twin-console` has never been pushed (61+ commits only on this PC). `git push -u origin twin-console` when you're happy for the code to be on GitHub (the repository is public; `.env`, `bot.log` and `twin_memory.json` are git-ignored).
+- **Back up the branch.** `twin-console` is on GitHub (pushed 2026-11-29) but behind the PC; `git push` after each session (the repository is public; `.env`, `bot.log`, `twin_memory.json` and `.streamlit/secrets.toml` are git-ignored).
 - Make sure the old keys are deleted at the providers, not just replaced: the old GitHub token and the old Gemini key.
 - Optional: replace the Supabase **publishable** key (`SUPABASE_KEY`). Low risk by design, but it was in a screenshot.
 - **Pronouns.** Visitor answers don't assume pronouns for Gui (they repeat the name or use "they"). A one-line change in `twin_core._audience_line` if you want a specific one.
@@ -262,17 +262,21 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Decided:** Streamlit Community Cloud, after steps 8-10 (done). Model: Sonnet 5.5 is enough.
 
-**Fix before the site is public** (checked 2026-11-29):
-- **`analytics_log` is readable with the public key** (`sql/01`), and the site shows it ("Recent Logged Events"): visitors' questions and `!log` notes are public. Remove the anon read policy (a new `sql/18`) and take that view off the public site (owner dashboard later). The site may still insert "Visitor Chat" rows, or stop logging there now that `chat_messages` keeps the questions privately.
-- **The site's other tabs** (code vault: 4 rows, journal: 1 row) read with the public key: check with the owner that they are fine to show.
-- **Junk facts #42/#43 and the contact fact** (owner actions).
-- **The caps** (owner action).
+**Code side done (2026-11-29, decided by the owner):**
+- `analytics_log` is private: `sql/18_private_analytics.sql` drops both anon policies (no read, no insert). The site no longer logs visitor questions there (`chat_messages` keeps them privately) and the **Command Analytics** tab is gone. `!log` still works (service key).
+- The **Live Code Vault** tab is hidden until it has real content (it had two copies of a test snippet). The site now has two tabs: Hardware & Stack, Interactive Lab. The stat row still reads the latest journal phase.
+- **Host secrets:** `host_secrets.py`, called by `app.py` before `database` is imported. Streamlit copies root-level secrets into the environment only when `st.secrets` is first read, which was after `database` had already read it, so the site would have started with no keys. Only `SUPABASE_URL`, `SUPABASE_KEY`, `GEMINI_API_KEY` (and optional `GITHUB_USERNAME`, `LLM_PROVIDER`, `LLM_MODEL`) are kept; any other secret (service key, `SITE_OWNER_MODE`, tokens) is removed again. Rehearsed: a clean copy with no `.env`, only a `secrets.toml` plus a planted service key, loaded with keys, no admin client, "20 of 20 messages left".
+- `requirements.txt`: pandas removed (nothing imports it; Streamlit brings its own). All modules parse as Python 3.11, so any Python the host offers from 3.11 up is fine.
+- Tests: `tests/test_host_secrets.py` (3), two M2.5 tests in `tests/test_privacy.py` (both fail on the old code). Live: `tools/run_question_list.py` now checks `analytics_log` is private (FAILs until sql/18 is run; before sql/18 its insert check writes one harmless "Visitor Chat" row).
 
-**Deploy steps:**
-- Host secrets: `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `GEMINI_API_KEY` only. **Never** `SUPABASE_SERVICE_KEY`, `SITE_OWNER_MODE`, Discord or Twin Power tokens on the host. `database.py` drops the service key on the site anyway (`TWIN_PUBLIC_SITE`).
-- `requirements.txt` must cover what `app.py` imports (streamlit >= the version that has `st.components.v2` and `st.fragment(run_every=...)`; this PC runs 1.67).
-- Check on the live site: the question list through the real page (or `tools/run_question_list.py`), the limits ("20 of 20 messages left"), the browser-kept visitor id (reload keeps the count), forwarding, a live chat appearing in #twin-live, takeover, low mode. The CCv2 visitor-id component has only been checked offline (AppTest can't run its JavaScript): check it in a real browser.
-- Then share the link.
+**Owner steps left, in order:**
+1. **Run `sql/18_private_analytics.sql`** in the Supabase SQL editor. Then `python tools/run_question_list.py` (all PASS, including the two analytics_log lines).
+2. **Add the public contact fact** (owner action above).
+3. **Push** `twin-console` (the host deploys from GitHub; the branch is already on GitHub but behind).
+4. **Create the app** at share.streamlit.io: repository `chobukiri/Digital-Twin-Bot`, branch `twin-console` (or `main` after a merge), main file `app.py`, Python: the newest offered. **Advanced settings > Secrets**, exactly three lines:
+   `SUPABASE_URL = "..."`, `SUPABASE_KEY = "..."` (publishable), `GEMINI_API_KEY = "..."`. **Never** `SUPABASE_SERVICE_KEY`, `SITE_OWNER_MODE`, Discord or Twin Power tokens (the site would drop them, but they shouldn't be on the host at all).
+5. **Check on the live site** before sharing: a few questions from the list, "20 of 20 messages left" and a reload keeps the count (the CCv2 visitor-id component, first real-browser check), a question it can't answer reaches #twin-review (PC bot on), a live chat thread in #twin-live, Take over and Reply, `/bot site mode:low` then back to normal.
+6. Then share the link.
 
 ## Known limits (accepted for now)
 

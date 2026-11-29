@@ -6,7 +6,8 @@ Run from the project folder after any change to facts, prompts, vocabulary or th
 
 Writes nothing (unknown words are not recorded) and prints no keys. Also checks, live:
   * the publishable key sees exactly the public active facts (row-level security);
-  * no owner-only fact (if there are any) reaches a public prompt or reply.
+  * no owner-only fact (if there are any) reaches a public prompt or reply;
+  * analytics_log is private (sql/18), plus the checks of sql/08, 09 and 11.
 Exit code 1 if anything fails. The offline half runs with the normal tests (python -m pytest).
 """
 from __future__ import annotations
@@ -144,6 +145,28 @@ def check_chat_limits() -> int:
     return failures
 
 
+def check_analytics_private() -> int:
+    """sql/18: the publishable key can't read analytics_log (visitors' questions, !log notes).
+    The insert check sends a row the old rule (sql/01) accepted, so before sql/18 it writes one
+    harmless 'Visitor Chat' row; after sql/18 nothing is written."""
+    try:
+        readable = supabase.table("analytics_log").select("id").limit(1).execute().data
+    except Exception:
+        readable = []
+    try:
+        supabase.table("analytics_log").insert(
+            {"event_type": "Visitor Chat", "topic_tag": "run_question_list RLS check"},
+            returning="minimal").execute()
+        refused = False
+    except Exception:
+        refused = True
+    print(f"{'PASS' if not readable else 'FAIL'}  the publishable key can't read analytics_log"
+          + ("" if not readable else " (run sql/18 in Supabase)"))
+    print(f"{'PASS' if refused else 'FAIL'}  the publishable key can't add to analytics_log"
+          + ("" if refused else " (run sql/18 in Supabase)"))
+    return bool(readable) + (not refused)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--show", action="store_true", help="print every reply")
@@ -166,6 +189,7 @@ def main() -> int:
     failures += check_public_category_tree()
     failures += check_visitor_questions()
     failures += check_chat_limits()
+    failures += check_analytics_private()
 
     sent: list[str] = []
     errors: list[str] = []

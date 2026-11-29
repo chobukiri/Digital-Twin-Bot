@@ -4,7 +4,9 @@ import time
 
 os.environ["TWIN_PUBLIC_SITE"] = "1"  # must come before `database` is imported: no service key here (P3)
 
-import pandas as pd  # noqa: E402
+import host_secrets  # noqa: E402
+host_secrets.load()  # on the host: the allowed st.secrets into the environment, before `database` reads it
+
 import streamlit as st  # noqa: E402
 from database import supabase  # noqa: E402
 import design  # noqa: E402
@@ -21,40 +23,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-
-
-@st.cache_data(ttl=30, show_spinner=False)
-def load_code_vault(limit: int = 5) -> tuple[list[dict], str | None]:
-    if supabase is None:
-        return [], "Supabase is not configured."
-    try:
-        response = (
-            supabase.table("code_vault")
-            .select("*")
-            .order("created_at", desc=True)
-            .limit(limit)
-            .execute()
-        )
-        return response.data or [], None
-    except Exception as exc:
-        return [], f"Could not load code vault ({type(exc).__name__})."
-
-
-@st.cache_data(ttl=30, show_spinner=False)
-def load_analytics_log(limit: int = 50) -> tuple[list[dict], str | None]:
-    if supabase is None:
-        return [], "Supabase is not configured."
-    try:
-        response = (
-            supabase.table("analytics_log")
-            .select("*")
-            .order("created_at", desc=True)
-            .limit(limit)
-            .execute()
-        )
-        return response.data or [], None
-    except Exception as exc:
-        return [], f"Could not load analytics ({type(exc).__name__})."
 
 
 CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "Dart", "SQL"]
@@ -170,75 +138,15 @@ design.render_stat_row(
 st.write("")  # small spacer
 design.render_scroll_character_script()
 
-# 3. Main Interactive Tabs
-tab1, tab2, tab3, tab4 = st.tabs([
-    "🚀 Live Code Vault",
-    "📊 Command Analytics",
+# 3. Main Interactive Tabs. The Code Vault and Command Analytics tabs were removed for M2.5:
+# analytics_log is private (sql/18) and the vault had only test rows.
+tab_stack, tab_lab = st.tabs([
     "🛠️ Hardware & Stack",
     "🎮 Interactive Lab",
 ])
 
-# --- TAB 1: LIVE CODE VAULT ---
-with tab1:
-    st.subheader("Latest Autonomous Pushes")
-
-    vault_rows, vault_err = load_code_vault()
-    if vault_err:
-        st.warning(vault_err, icon=":material/warning:")
-    elif vault_rows:
-        for item in vault_rows:
-            design.render_code_vault_item(item)
-    else:
-        st.info("Vault is currently empty. Send a command in Discord to populate!")
-
-# --- TAB 2: COMMAND ANALYTICS ---
-with tab2:
-    st.subheader("Discord Bot Telemetry")
-
-    analytics_rows, analytics_err = load_analytics_log()
-    if analytics_err:
-        st.warning(analytics_err, icon=":material/warning:")
-    elif analytics_rows:
-        df = pd.DataFrame(analytics_rows)
-
-        # ── Metric summary cards ────────────────────────────────────────
-        total_events = len(df)
-        top_cmd = ""
-        last_date = ""
-        if "event_type" in df.columns:
-            top_cmd = df["event_type"].value_counts().idxmax()
-        if "created_at" in df.columns:
-            last_date = str(df["created_at"].iloc[0])[:10]
-        design.render_analytics_summary(total_events, top_cmd, last_date)
-        st.write("")
-
-        if "event_type" in df.columns:
-            st.bar_chart(
-                df["event_type"].value_counts(),
-                alt="Discord bot command and visitor chat event counts",
-            )
-
-        display_cols = [c for c in ["created_at", "event_type", "topic_tag"] if c in df.columns]
-        if display_cols:
-            st.caption("Recent Logged Events")
-            st.dataframe(
-                df[display_cols].head(10),
-                width="stretch",
-                hide_index=True,
-                alt="Recent Discord bot and visitor chat events",
-            )
-        else:
-            st.dataframe(
-                df,
-                width="stretch",
-                hide_index=True,
-                alt="Discord bot telemetry log",
-            )
-    else:
-        st.info("Awaiting telemetry data...")
-
-# --- TAB 3: HARDWARE & STACK ---
-with tab3:
+# --- HARDWARE & STACK ---
+with tab_stack:
     col1, col2 = st.columns(2)
     with col1:
         st.markdown("### 💻 Development Stack")
@@ -252,8 +160,8 @@ with tab3:
         design.render_stack_card("🔔", "Mobile Alerts", ["Galaxy S26 Ultra", "iPad Mini 7"])
         design.render_stack_card("🕹️", "VR & Testing Rig", ["Meta Quest", "Logitech G29 Wheel"])
 
-# --- TAB 4: INTERACTIVE PROJECTS & MINI-GAME ---
-with tab4:
+# --- INTERACTIVE PROJECTS & MINI-GAME ---
+with tab_lab:
     st.subheader("Interactive Project & Architecture Explorer")
 
     selected_domain = st.selectbox(
@@ -439,7 +347,6 @@ with st.popover("🤖"):
     if query:
         st.session_state.twin_messages.append({"role": "user", "content": query})
         st.session_state.last_chat_at = time.time()
-        ai_service.log_visitor_question(query)
 
         with st.spinner("Thinking..."):
             reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id)

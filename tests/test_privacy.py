@@ -142,3 +142,26 @@ def test_p1_p2_owner_mode_has_no_learning_controls_either(monkeypatch, tmp_path,
     at = _site(monkeypatch, tmp_path)
     assert [t.label for t in at.toggle] == []
     assert not any("Teach how I reply" in e.label for e in at.expander)
+
+
+# --- M2.5: analytics_log is private (sql/18) -------------------------------------------------------
+def test_m25_the_public_key_cannot_read_or_add_analytics(db):
+    from database import supabase
+    from fakes.supabase_fake import FakeAPIError
+    db.seed("analytics_log", {"event_type": "Discord Command", "topic_tag": "a private !log note"})
+    assert supabase.table("analytics_log").select("*").execute().data == []
+    with pytest.raises(FakeAPIError):
+        supabase.table("analytics_log").insert({"event_type": "Visitor Chat", "topic_tag": "hi"}).execute()
+
+
+def test_m25_the_site_never_touches_analytics_and_has_no_vault_or_analytics_tab(monkeypatch, tmp_path, db, llm):
+    import twin_memory
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    llm.on("Digital Twin", "Hello!")
+    at = AppTest.from_file("../app.py", default_timeout=30)
+    at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
+    at.run()
+    assert not at.exception
+    assert [t.label for t in at.tabs] == ["🛠️ Hardware & Stack", "🎮 Interactive Lab"]
+    assert not any(table in ("analytics_log", "code_vault") for _, table, _ in db.log)
