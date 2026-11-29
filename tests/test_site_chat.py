@@ -105,7 +105,7 @@ def test_site_chat_still_answers_before_sql_08_is_run(site, llm):
 
 # --- what visitors see ----------------------------------------------------------------------------
 def test_site_chat_says_no_information_instead_of_guessing(site, llm):
-    text = site_reply("How can I contact Gui?")
+    text = site_reply("What is Gui's GPA?")
     assert text == twin_core.PUBLIC_NO_INFO + "\n\n" + ai_service.FORWARDED_NOTE  # forwarded (M2.3)
     assert llm.calls_for(ANSWER) == []  # no model call when no public fact covers it
 

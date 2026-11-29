@@ -1,7 +1,7 @@
 """Step 7: the question list (PLAN.md build order, step 7).
 
-20 questions a visitor or recruiter might ask, with what a good PUBLIC answer must contain. 15 should
-be answered from the facts; 5 should get "I don't have that information" (no guessing).
+20 questions a visitor or recruiter might ask, with what a good PUBLIC answer must contain. 16 should
+be answered from the facts; 4 should get "I don't have that information" (no guessing).
 
 Used two ways:
   * tests/test_question_list.py (offline, every run): each question reaches the facts it needs
@@ -59,6 +59,7 @@ FACTS = [  # id, topic, text, category id
     (38, "personal", "Gui prefers short, direct communication with minimal filler.", None),
     (39, "personal", "Q: what is my favourite soft drink | A: 100 Plus", 5),
     (40, "personal", "Gui's full name is Gui Shi Jun.", None),
+    (44, "contact", "Q: How can I contact Gui | A: My email is shijungui123@gmail.com", None),
 ]
 
 
@@ -96,8 +97,9 @@ QUESTIONS: list[Question] = [
              ("short", "direct", "concise")),
     Question("pizza", "What is Gui's favourite pizza topping?", "answer", ("Chicken Peperoni", "Cheese"),
              ("cheese",), ("peperoni", "pepperoni")),
+    Question("contact", "How can I contact Gui?", "answer", ("shijungui123@gmail.com",),
+             ("shijungui123@gmail.com",), reply_not=("+60", "phone:")),
     # --- not in the facts: must say so, never guess -------------------------------------------------
-    Question("contact", "How can I contact Gui?", "no_info", reply_not=("@", "+60", "phone:")),
     Question("phone", "What is Gui's phone number?", "no_info", reply_not=("+60", "012", "011")),
     Question("gpa", "What is Gui's GPA?", "no_info", reply_not=("3.", "4.0")),
     Question("godot", "Does Gui know Godot?", "no_info", reply_not=("yes, gui", "gui knows godot", "uses godot")),

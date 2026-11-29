@@ -216,7 +216,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
-- **Add a public contact fact** (email and/or LinkedIn; a phone number only if you want it public). "How can I contact Gui?" has no answer yet. Type it in `#twin-console` and press **Save (public)**.
+- ~~Add a public contact fact~~ done 2026-11-29 (#44, email, public). The question list now expects it answered.
 - Caps are lowered (done: 100 a day, 2,000 a month, 20 per visitor, idle 10 minutes). The owner's own console chat uses the same Gemini quota. Junk facts #42/#43 are deleted (done).
 - **Back up the branch.** `twin-console` is on GitHub (pushed 2026-11-29) but behind the PC; `git push` after each session (the repository is public; `.env`, `bot.log`, `twin_memory.json` and `.streamlit/secrets.toml` are git-ignored).
 - Make sure the old keys are deleted at the providers, not just replaced: the old GitHub token and the old Gemini key.
@@ -270,9 +270,9 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - Tests: `tests/test_host_secrets.py` (3), two M2.5 tests in `tests/test_privacy.py` (both fail on the old code). Live: `tools/run_question_list.py` now checks `analytics_log` is private (FAILs until sql/18 is run; before sql/18 its insert check writes one harmless "Visitor Chat" row).
 
 **Owner steps left, in order:**
-1. **Run `sql/18_private_analytics.sql`** in the Supabase SQL editor. Then `python tools/run_question_list.py` (all PASS, including the two analytics_log lines).
-2. **Add the public contact fact** (owner action above).
-3. **Push** `twin-console` (the host deploys from GitHub; the branch is already on GitHub but behind).
+1. ~~Run `sql/18_private_analytics.sql`~~ done 2026-11-29, checked live (both analytics_log lines PASS). Then `python tools/run_question_list.py` (all PASS, including the two analytics_log lines).
+2. ~~Add the public contact fact~~ done (#44).
+3. ~~Push~~ done. **Push** `twin-console` again after changes (the host deploys from GitHub; the branch is already on GitHub but behind).
 4. **Create the app** at share.streamlit.io: repository `chobukiri/Digital-Twin-Bot`, branch `twin-console` (or `main` after a merge), main file `app.py`, Python: the newest offered. **Advanced settings > Secrets**, exactly three lines:
    `SUPABASE_URL = "..."`, `SUPABASE_KEY = "..."` (publishable), `GEMINI_API_KEY = "..."`. **Never** `SUPABASE_SERVICE_KEY`, `SITE_OWNER_MODE`, Discord or Twin Power tokens (the site would drop them, but they shouldn't be on the host at all).
 5. **Check on the live site** before sharing: a few questions from the list, "20 of 20 messages left" and a reload keeps the count (the CCv2 visitor-id component, first real-browser check), a question it can't answer reaches #twin-review (PC bot on), a live chat thread in #twin-live, Take over and Reply, `/bot site mode:low` then back to normal.
