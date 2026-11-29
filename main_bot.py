@@ -21,6 +21,7 @@ import console_power
 import console_chat
 import console_interview
 import console_cards
+import console_limits
 import console_review
 import console_menu
 import console_commands
@@ -72,6 +73,15 @@ async def on_interaction(interaction: discord.Interaction):
     if state.mode != "on":
         await interaction.response.send_message(
             bot_control.MSG_ASLEEP_REFUSE if state.mode == "sleep" else bot_control.MSG_OFF_REFUSE, ephemeral=True)
+        return
+
+    if area == "lim":  # "allow more?" cards for the site's chat limits (M2.4)
+        try:
+            await console_limits.handle(interaction, action, rest)
+        except Exception as exc:
+            logger.exception("Limit card %s failed", custom_id)
+            if interaction.response.is_done():
+                await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
         return
 
     if area in ("cmd", "cmdm"):  # command menu buttons, topic menu and forms

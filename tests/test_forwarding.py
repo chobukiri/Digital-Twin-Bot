@@ -16,7 +16,7 @@ import visitor_questions
 from fakes.discord_fake import custom_ids
 from fakes.llm_fake import ANSWER
 from fakes.supabase_fake import FakeAPIError
-from helpers import press, run
+from helpers import press, run, site_reply
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def cards(bot):
 
 # --- the site --------------------------------------------------------------------------------------
 def test_an_unanswerable_question_is_forwarded_and_the_visitor_told(world, llm):
-    text = ai_service.generate_twin_reply("How can I contact Gui?")
+    text = site_reply("How can I contact Gui?")
     assert text.endswith(ai_service.FORWARDED_NOTE)
     [row] = world.rows("visitor_questions")
     assert (row["question"], row["kind"], row["status"], row["source"]) == (
@@ -50,7 +50,7 @@ def test_an_unanswerable_question_is_forwarded_and_the_visitor_told(world, llm):
 
 
 def test_a_question_with_unknown_words_is_forwarded_too(world, llm):
-    ai_service.generate_twin_reply("What is a flibbertigibbet?")
+    site_reply("What is a flibbertigibbet?")
     assert world.rows("visitor_questions")[0]["kind"] == "not_understood"
 
 
@@ -58,7 +58,7 @@ def test_a_question_with_unknown_words_is_forwarded_too(world, llm):
 def test_answered_questions_and_small_talk_are_not_forwarded(world, llm, question):
     llm.on(ANSWER, {"reply": "Gui built FPS-Mutation.", "used_fact_ids": [1]})
     llm.on("small talk", "Hello!")
-    text = ai_service.generate_twin_reply(question)
+    text = site_reply(question)
     assert world.rows("visitor_questions") == [] and ai_service.FORWARDED_NOTE not in text
 
 
@@ -66,20 +66,20 @@ def test_a_model_reply_that_cites_no_fact_is_forwarded_without_a_label(world, ll
     # Found in the live end-to-end check: the topic matched, so the model was asked, and it said
     # "I don't have that information". That is unanswered too.
     llm.on(ANSWER, {"reply": "I don't have that information in Gui's facts.", "used_fact_ids": []})
-    text = ai_service.generate_twin_reply("What is Gui's favourite project engine colour?")
+    text = site_reply("What is Gui's favourite project engine colour?")
     assert text == "I don't have that information in Gui's facts.\n\n" + ai_service.FORWARDED_NOTE
     assert world.rows("visitor_questions")[0]["kind"] == "no_info"
 
 
 def test_a_clarifying_question_is_not_forwarded(world, llm):
     llm.on(ANSWER, {"reply": "Do you mean the game or the app?", "used_fact_ids": [], "asks_clarification": True})
-    ai_service.generate_twin_reply("Tell me about the project")
+    site_reply("Tell me about the project")
     assert world.rows("visitor_questions") == []
 
 
 def test_the_visitor_is_not_told_when_forwarding_failed(world, llm):
     world.fail = lambda role, table, op: table == "visitor_questions"  # e.g. sql/09 not run yet
-    text = ai_service.generate_twin_reply("How can I contact Gui?")
+    text = site_reply("How can I contact Gui?")
     assert text == twin_core.PUBLIC_NO_INFO
 
 
@@ -179,7 +179,7 @@ def test_answering_saves_a_fact_the_next_visitor_gets(bot, world, llm, fwd):
     assert "Saved the answer" in card.content and proposals_store.list_pending() == []
 
     llm.on(ANSWER, lambda s, m: {"reply": "You can email Gui at gui@example.com.", "used_fact_ids": [fact["id"]]})
-    text = ai_service.generate_twin_reply("How can I contact Gui?")
+    text = site_reply("How can I contact Gui?")
     assert "gui@example.com" in text and text.startswith(f"**{twin_core.LABEL_PUBLIC}**")
     assert len(world.rows("visitor_questions")) == 1  # answered now, so not forwarded again
 

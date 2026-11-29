@@ -7,7 +7,7 @@ import pytest
 import twin_core
 import twin_write
 from fakes.llm_fake import ANSWER
-from helpers import add_fact, press, run, say
+from helpers import add_fact, press, run, say, site_reply
 
 
 # --- the public "no information" reply ----------------------------------------------------------
@@ -25,7 +25,7 @@ def test_p7_site_fallback_hides_api_errors_from_visitors(db, llm):
     db.seed("facts", {"topic": "projects", "text": "Built FPS-Mutation with a 5-person team.",
                       "visibility": "public"})
     llm.on("Return JSON only", None)
-    reply = ai_service.generate_twin_reply("What is FPS-Mutation?")
+    reply = site_reply("What is FPS-Mutation?")
     assert "scripted failure" not in reply and "Gemini API notice" not in reply
     assert "FPS-Mutation" in reply
 

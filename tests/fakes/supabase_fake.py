@@ -46,6 +46,12 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "categories": {"status": lambda: "active", "parent_id": lambda: None, "created_at": now},
         "visitor_questions": {"status": lambda: "new", "source": lambda: "visitor", "kind": lambda: None,
                               "proposal_id": lambda: None, "handled_at": lambda: None, "created_at": now},
+        "chat_usage": {"used": lambda: 0, "extra": lambda: 0, "unlimited": lambda: False},
+        "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
+        "chat_limit_settings": {"per_session_daily": lambda: 20, "global_daily": lambda: 200,
+                                "monthly_budget": lambda: 3000, "max_open_requests": lambda: 10},
+        "limit_requests": {"status": lambda: "pending", "review_message_id": lambda: None,
+                           "decided_at": lambda: None, "created_at": now},
         "bot_status": {"state": lambda: "quit", "last_seen": lambda: None, "note": lambda: None,
                        "start_requested_at": lambda: None, "updated_at": now},
     }.get(table, {"created_at": now})
@@ -64,7 +70,7 @@ ANON_POLICIES: dict[str, dict[str, Callable[[dict], bool]]] = {
     "visitor_questions": {"insert": lambda r: set(r) <= {"question", "kind"}
                           and 1 <= len(str(r.get("question", "")).strip()) <= 500
                           and r.get("kind") in (None, "no_info", "not_understood")},
-    # categories, proposals, unknown_terms, bot_status: no policies.
+    # categories, proposals, unknown_terms, bot_status, chat_* and limit_requests (sql/11): no policies.
 }
 
 
@@ -180,6 +186,11 @@ class FakeQuery:
 
     def gte(self, col: str, value: Any) -> "FakeQuery":
         return self._filter(lambda r: r.get(col) is not None and r.get(col) >= value)
+
+    def is_(self, col: str, value: str) -> "FakeQuery":
+        if value == "null":
+            return self._filter(lambda r: r.get(col) is None)
+        raise NotImplementedError(value)
 
     def in_(self, col: str, values) -> "FakeQuery":
         values = list(values)
@@ -326,9 +337,55 @@ def _public_category_tree(db: FakeDB) -> list[dict[str, Any]]:
     return [out[k] for k in sorted(out)]
 
 
-# name -> (function, roles allowed to call it)
-RPCS: dict[str, tuple[Callable[[FakeDB], list[dict[str, Any]]], set[str]]] = {
-    "public_category_tree": (_public_category_tree, {"anon", "service"}),
+def _use_chat_message(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """sql/11, line by line (keep the two in step)."""
+    import limits_store
+    session = params.get("p_session")
+    if not isinstance(session, str) or not re.fullmatch(r"[A-Za-z0-9-]{8,64}", session):
+        raise FakeAPIError("invalid session id")
+    settings = next((r for r in db.rows("chat_limit_settings") if r.get("id") == 1), None)
+    if settings is None:
+        settings = db._insert("chat_limit_settings", {"id": 1})
+        settings = db.rows("chat_limit_settings")[0]
+    d = limits_store.today().isoformat()
+    g = next((r for r in db.rows("chat_usage_daily") if r["day"] == d), None) or \
+        db.rows("chat_usage_daily")[db._insert("chat_usage_daily", {"day": d}) and -1]
+    u = next((r for r in db.rows("chat_usage") if r["session_id"] == session and r["day"] == d), None) or \
+        db.rows("chat_usage")[db._insert("chat_usage", {"session_id": session, "day": d}) and -1]
+    month_start = d[:8] + "01"
+    month_used = sum(r["used"] for r in db.rows("chat_usage_daily") if month_start <= r["day"] <= d)
+    allowed = settings["per_session_daily"] + u["extra"]
+
+    def result(status, req="none", used=None):
+        return [{"status": status, "request": req, "used": u["used"] if used is None else used, "allowed": allowed}]
+
+    def request(kind, sess):
+        mine = [r for r in db.rows("limit_requests") if r["kind"] == kind and r.get("session_id") == sess and r["day"] == d]
+        if any(r["status"] == "pending" for r in mine):
+            return "pending"
+        if any(r["status"] == "denied" for r in mine):
+            return "denied"
+        if kind == "session" and sum(r["status"] == "pending" for r in db.rows("limit_requests")) >= settings["max_open_requests"]:
+            return "none"
+        db._insert("limit_requests", {"kind": kind, "session_id": sess, "day": d,
+                                      "used": g["used"] if kind == "global" else u["used"]})
+        return "pending"
+
+    if month_used >= settings["monthly_budget"]:
+        return result("monthly_budget")
+    if g["used"] >= settings["global_daily"] + g["extra"]:
+        return result("global_limit", request("global", None))
+    if not u["unlimited"] and u["used"] >= allowed:
+        return result("session_limit", request("session", session))
+    u["used"] += 1
+    g["used"] += 1
+    return result("ok", used=u["used"])
+
+
+# name -> (function(db, params), roles allowed to call it)
+RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
+    "public_category_tree": (lambda db, params: _public_category_tree(db), {"anon", "service"}),
+    "use_chat_message": (_use_chat_message, {"anon", "service"}),
 }
 
 
@@ -343,7 +400,7 @@ class _RpcCall:
             raise FakeAPIError(f"simulated failure: {role} rpc {self._name}")
         if self._name not in RPCS or role not in RPCS[self._name][1]:
             raise FakeAPIError(f"Could not find the function public.{self._name}")
-        return _Result(copy.deepcopy(RPCS[self._name][0](db)))
+        return _Result(copy.deepcopy(RPCS[self._name][0](db, self._params)))
 
 
 def _rpc(self: FakeClient, name: str, params: dict[str, Any] | None = None) -> _RpcCall:

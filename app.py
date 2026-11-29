@@ -1,5 +1,6 @@
 # app.py
 import os
+import uuid
 
 os.environ["TWIN_PUBLIC_SITE"] = "1"  # must come before `database` is imported: no service key here (P3)
 
@@ -322,6 +323,8 @@ if "twin_messages" not in st.session_state:
     st.session_state.twin_messages = [{"role": "assistant", "content": ai_service.GREETING}]
 if "pending_twin_query" not in st.session_state:
     st.session_state.pending_twin_query = None
+if "visitor_id" not in st.session_state:  # the chat limits count per browser session (M2.4)
+    st.session_state.visitor_id = uuid.uuid4().hex
 
 with st.popover("🤖"):
     st.markdown("### Digital Twin")
@@ -368,7 +371,7 @@ with st.popover("🤖"):
         ai_service.log_visitor_question(query)
 
         with st.spinner("Thinking..."):
-            reply = ai_service.generate_twin_reply(query)
+            reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id)
 
         st.session_state.twin_messages.append({"role": "assistant", "content": reply})
         st.rerun()

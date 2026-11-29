@@ -12,6 +12,7 @@ import vocab
 import console_state as state
 import console_chat
 import console_forward
+import console_limits
 import console_interview
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,10 @@ async def review_loop() -> None:
                 await console_forward.forward_new(state.client, state.REVIEW_CHANNEL_ID)  # visitors' questions (M2.3)
             except Exception:
                 logger.exception("Forwarding visitor questions failed")
+            try:
+                await console_limits.sync(state.client, state.REVIEW_CHANNEL_ID)  # "allow more?" cards (M2.4)
+            except Exception:
+                logger.exception("Limit requests failed")
             verify = False
         await asyncio.sleep(state.REVIEW_POLL_SEC)
 

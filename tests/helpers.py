@@ -45,3 +45,10 @@ def add_fact(db, text: str, topic: str = "personal", visibility: str = "public",
     """Seed one fact directly into the fake database."""
     return db.seed("facts", {"text": text, "topic": topic, "visibility": visibility,
                              "status": status, **extra})[0]
+
+
+def site_reply(question: str, session: str | None = None) -> str:
+    """The site's chat reply. Each call is a new visitor session unless `session` is given (M2.4 limits)."""
+    import uuid
+    import ai_service
+    return ai_service.generate_twin_reply(question, session or uuid.uuid4().hex)

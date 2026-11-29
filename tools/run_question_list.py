@@ -114,6 +114,36 @@ def check_visitor_questions() -> int:
     return failures
 
 
+def check_chat_limits() -> int:
+    """sql/11, without counting anything: the limit function refuses a bad session id, and the
+    publishable key can't read the counters."""
+    try:
+        supabase_admin.table("chat_limit_settings").select("*").eq("id", 1).execute()
+    except Exception:
+        print("WARN  chat limits missing: run sql/11 in Supabase. Until then the site's chat refuses every "
+              "message (it fails closed).")
+        return 0
+    failures = 0
+    try:
+        supabase.rpc("use_chat_message", {"p_session": "bad id!"}).execute()
+        refused = False
+    except Exception as exc:
+        refused = "invalid session id" in str(exc)
+    failures += not refused
+    print(f"{'PASS' if refused else 'FAIL'}  the limit function exists and refuses a bad session id")
+    for table in ("chat_usage", "chat_usage_daily", "limit_requests", "chat_limit_settings"):
+        try:
+            readable = supabase.table(table).select("*").limit(1).execute().data
+        except Exception:
+            readable = []
+        failures += bool(readable)
+        print(f"{'PASS' if not readable else 'FAIL'}  the publishable key can't read {table}")
+    s = supabase_admin.table("chat_limit_settings").select("*").eq("id", 1).execute().data[0]
+    print(f"      limits: {s['per_session_daily']} per visitor per day, {s['global_daily']} per day, "
+          f"{s['monthly_budget']} per month")
+    return failures
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--show", action="store_true", help="print every reply")
@@ -135,6 +165,7 @@ def main() -> int:
           f"({len(facts) - len(public_ids)} owner-only active)")
     failures += check_public_category_tree()
     failures += check_visitor_questions()
+    failures += check_chat_limits()
 
     sent: list[str] = []
     errors: list[str] = []

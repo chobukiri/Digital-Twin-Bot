@@ -1,6 +1,6 @@
 # Digital Twin Bot & Portfolio — Project Context
 
-> **Current work:** the private Discord console plan lives in [PLAN.md](PLAN.md). Read it before changing the bot. Status: Milestone 1 (steps 1–7) is done, plus the bot panel / power controls and the audit fixes (sessions 1–4 and a polish round; see the Status table in PLAN.md). Tests: `python -m pytest` (no network). Step 7: `python -m pytest` includes the question list and leak test; `python tools/run_question_list.py` runs the questions live. Milestone 2: M2.1 (site chat from public facts), M2.2 (visitor text untrusted) and M2.3 (question forwarding) done; next M2.4 (usage limits). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
+> **Current work:** the private Discord console plan lives in [PLAN.md](PLAN.md). Read it before changing the bot. Status: Milestone 1 (steps 1–7) is done, plus the bot panel / power controls and the audit fixes (sessions 1–4 and a polish round; see the Status table in PLAN.md). Tests: `python -m pytest` (no network). Step 7: `python -m pytest` includes the question list and leak test; `python tools/run_question_list.py` runs the questions live. Milestone 2: M2.1 (site chat from public facts), M2.2 (visitor text untrusted) and M2.3 (question forwarding) and M2.4 (usage limits) done; next M2.5 (deploy). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
 
 ## Owner & Goal
 - **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)

@@ -5,7 +5,7 @@ import pytest
 import twin_core
 from fakes.discord_fake import fake_message
 from fakes.llm_fake import ANSWER
-from helpers import OWNER_ID, add_fact, run
+from helpers import OWNER_ID, add_fact, run, site_reply
 
 DESSERT_Q = "what is my favourite dessert?"
 
@@ -114,7 +114,7 @@ def test_p1_site_chat_never_learns_from_visitors(db, llm, settings):
     import ai_service
     settings["SITE_OWNER_MODE"] = "1"  # not even in owner mode
     llm.on("Digital Twin", "Hello!")
-    ai_service.generate_twin_reply("I always answer in one short line")
+    site_reply("I always answer in one short line")
     assert not hasattr(ai_service, "schedule_style_learning")
     assert db.rows("engineering_journal") == [] and db.rows("facts") == []
 

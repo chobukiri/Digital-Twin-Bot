@@ -12,6 +12,7 @@ from typing import Any
 
 import requests
 
+import limits_store
 import twin_core
 import untrusted
 import visitor_questions
@@ -100,15 +101,22 @@ def log_visitor_question(question: str) -> None:
 FORWARDED_NOTE = "I've passed your question on to Gui, so the answer may be here next time."
 
 
-def generate_twin_reply(question: str) -> str:
+def generate_twin_reply(question: str, session_id: str) -> str:
     """The site chat's reply to one visitor message, as markdown, with its source label.
 
     Public facts only. The visitor's earlier messages are not passed on: answer_question drops
     history for the public audience. A question the public facts can't answer is forwarded to the
     owner (M2.3: sql/09, then a card in #twin-review); the reply says so only if that worked. The
     reply is the same whether or not a word was understood (audit P6).
+
+    `session_id` = this browser session (random, made by the site). Every message is counted in
+    Supabase first (M2.4, sql/11); over a limit, the visitor gets the limit message and nothing else
+    runs: no model call, no forwarding. If the limits can't be checked, the chat doesn't answer.
     """
     question = untrusted.clean(question)
+    usage = limits_store.use_message(session_id)
+    if not usage.ok:
+        return limits_store.visitor_text(usage)
     reply = twin_core.answer_question(question, audience="public", record_unknown=False)
     unanswered = reply.kind in visitor_questions.KINDS or reply.unanswered
     # The label names the source of the facts used; a reply that used none gets no label.

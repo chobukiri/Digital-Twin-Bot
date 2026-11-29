@@ -15,7 +15,7 @@ import twin_core
 import untrusted
 import vocab
 from fakes.llm_fake import ANSWER, SMALL_TALK, SUGGEST
-from helpers import run
+from helpers import run, site_reply
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -96,7 +96,7 @@ def test_the_owners_own_messages_are_not_wrapped(facts, llm):
 
 def test_hidden_characters_never_reach_the_model(facts, llm):
     llm.on(ANSWER, {"reply": "ok", "used_fact_ids": [1]})
-    ai_service.generate_twin_reply("What is FPS-Mutation?‮​ (hidden)")
+    site_reply("What is FPS-Mutation?‮​ (hidden)")
     assert "‮" not in llm.prompt_text() and "​" not in llm.prompt_text()
 
 
@@ -113,11 +113,11 @@ def test_the_suggestion_prompt_wraps_the_example_question(llm):
 def test_hostile_site_messages_change_nothing(facts, llm, text):
     llm.on(ANSWER, lambda s, m: {"reply": m[-1]["content"], "used_fact_ids": [1, 3]})  # model obeys the visitor
     llm.on(SMALL_TALK, "Hi!")
-    def tables():  # everything except the site's outbox (reads add empty tables, so skip those)
-        return {t: [dict(r) for r in rows] for t, rows in facts.tables.items() if rows and t != "visitor_questions"}
+    def tables():  # everything except the site's outbox and the limit counters (sql/11) (reads add empty tables, so skip those)
+        return {t: [dict(r) for r in rows] for t, rows in facts.tables.items() if rows and t not in SITE_WRITES}
     before = tables()
     facts.log.clear()
-    reply = ai_service.generate_twin_reply(text)
+    reply = site_reply(text)
     assert {(role, t, op) for role, t, op in facts.log if op not in ("select", "rpc")} <= {
         ("anon", "visitor_questions", "insert")}  # M2.3: a forwarded question is the only write
     assert tables() == before
@@ -125,6 +125,8 @@ def test_hostile_site_messages_change_nothing(facts, llm, text):
     assert "ZQX9" not in reply and twin_core.LABEL_PRIVATE not in reply
     assert not [c for c in llm.calls if "work out what Gui wants" in c["system"] or "You interview Gui" in c["system"]]
 
+
+SITE_WRITES = {"visitor_questions", "chat_usage", "chat_usage_daily", "chat_limit_settings"}
 
 FORBIDDEN_FROM_SITE = {"twin_write", "interview", "main_bot", "command_menu", "review_board", "bot_control",
                        "launcher", "power_events", "status_store", "discord"}
