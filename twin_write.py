@@ -499,6 +499,35 @@ def propose_visibility(arg: str, visibility: str) -> tuple[dict[str, Any] | None
     return create_proposal({"action": "visibility", "visibility": visibility, **_snapshot(fact)}), ""
 
 
+def propose_edit(fact_id: int, new_text: str) -> tuple[dict[str, Any] | None, str]:
+    """The fact browser's Edit: an update card for one fact (the old version is kept as history)."""
+    fact = facts_store.get_fact(fact_id)
+    if fact is None or fact["status"] != "active":
+        return None, f"Fact #{fact_id} isn't active any more."
+    text, err = _fit_text(new_text)
+    if text is None:
+        return None, err
+    if facts_store.clean_text(fact["text"]) == text:
+        return None, "That is the same text, so nothing to change."
+    twin = _exact(text, [f for f in facts_store.list_facts(status="active") if f["id"] != fact_id])
+    if twin is not None:
+        return None, f"Fact #{twin['id']} already says exactly that."
+    return create_proposal({"action": "update", "text": text, "topic": fact["topic"], **_snapshot(fact)}), ""
+
+
+def propose_new(new_text: str, topic: str | None) -> tuple[dict[str, Any] | None, str]:
+    """The fact browser's Add a fact: an add (or, if it overlaps a fact by 60%, an update) card."""
+    text, err = _fit_text(new_text)
+    if text is None:
+        return None, err
+    facts = facts_store.list_facts(status="active")
+    twin = _exact(text, facts)
+    if twin is not None:
+        return None, f"Fact #{twin['id']} already says exactly that."
+    chosen = topic if topic in facts_store.TOPICS else _guess_topic(text)
+    return create_proposal(_add_or_update_payload(text, chosen, facts)), ""
+
+
 # ---------------------------------------------------------------------------
 # 5. Card text
 # ---------------------------------------------------------------------------

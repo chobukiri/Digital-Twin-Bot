@@ -2,7 +2,7 @@
 Commands are typed in #twin-console (only the owner can use them).
 
 ## Panels
-**action** · the action panel: a button for every task. Page 1: interview, facts, categories, ask, unknown words, status, **Chat limits**, **Change a limit…**. **More ›** opens page 2: log, journal, vault, GitHub sync (**‹ Back** returns). **Close** hides it.
+**action** · the action panel: a button for every task. Page 1: interview, **Browse facts**, categories, ask, unknown words, status, **Chat limits**, **Change a limit…**. **More ›** opens page 2: log, journal, vault, GitHub sync (**‹ Back** returns). **Close** hides it.
 **bot panel** · Sleep, Restart, Turn off, Close
 **!commands** · list every command and what it does
 
@@ -14,6 +14,7 @@ If the bot program has quit (PC off, asleep or restarted, or **Quit completely**
 
 ## Chatting
 Just type: questions get answered, and facts you state become cards to **Save (owner only)**, **Save (public)**, **Edit** or **Cancel**.
-To change or remove something, say it: "update my internship to May 2027", "delete the hackathon fact". A card asks before anything changes.
-**!facts** · every fact with its number · **!delete / !hide / !share <number>** · remove, make private, make public (each asks first)
+**facts** · the fact browser: pick a topic, open a fact, then **Edit… / Make public or owner only / Delete… / Change category…**, or **Add a fact…**. Every change shows a card that asks first; old versions are kept.
+Or just say it: "update my internship to May 2027", "delete the hackathon fact".
+**!facts** · the plain list with numbers · **!delete / !hide / !share <number>** · remove, make private, make public
 **!interview <topic>** (or the dropdown in **action**) · I ask up to 15 questions, then you review and confirm every answer.

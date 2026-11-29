@@ -25,6 +25,7 @@ import console_limits
 import console_live
 import console_review
 import console_menu
+import console_browser
 import console_commands
 import launcher
 
@@ -83,6 +84,18 @@ async def on_interaction(interaction: discord.Interaction):
             logger.exception("Limit card %s failed", custom_id)
             if interaction.response.is_done():
                 await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+        return
+
+    if area in ("fb", "fbm"):  # the fact browser: screens, buttons, forms (console_browser.py)
+        try:
+            await console_browser.handle(interaction, area, action, rest)
+        except Exception as exc:
+            logger.exception("Fact browser %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
         return
 
     if area in ("cmd", "cmdm"):  # command menu buttons, topic menu and forms
@@ -297,6 +310,9 @@ async def on_message(message):
         return  # turned off: silent until "start bot" / "bot panel" / /bot start
     if command_menu.is_menu_request(content):  # "action": the menu of buttons (also mid-interview)
         await console_menu.send_menu(message.channel)
+        return
+    if command_menu.is_facts_request(content):  # "facts": the fact browser (also mid-interview)
+        await console_browser.open_browser(message.channel)
         return
     if state.interview is not None and state.interview.idle:
         async with state.chat_lock:

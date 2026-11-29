@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 done. Milestone 2 built except M2.5: M2.1-M2.4, the visitor desk, live chat view with takeover, site modes and usage warnings, all set up and tested live (536 tests + 38 Deno tests). Next: the fact browser (decided 2026-11-29, before M2.5), then M2.5 (deploy). Start with "Next steps" below.**
+Status: **Milestone 1 done. Milestone 2 built except M2.5: M2.1-M2.4, the visitor desk, live chat view with takeover, site modes and usage warnings, all set up and tested live (536 tests + 38 Deno tests). The fact browser is built (2026-11-29). Next: M2.5 (deploy). Start with "Next steps" below.**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -216,9 +216,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
-- **Delete the junk public facts #42 and #43** (`!delete 42`, `!delete 43`; or with the fact browser once it is built). #42 is "...| A: sentences", #43 is "Q: can you help me check my portfolio | A: look". Visitors can get both today.
 - **Add a public contact fact** (email and/or LinkedIn; a phone number only if you want it public). "How can I contact Gui?" has no answer yet. Type it in `#twin-console` and press **Save (public)**.
-- **Lower the caps before going public** (decided: stay on Gemini's free tier). Suggested `!limits daily 100` and `!limits month 2000`; the owner's own console chat uses the same Gemini quota. Today: 20 per visitor, 200 a day, 3,000 a month, idle 10 minutes.
+- Caps are lowered (done: 100 a day, 2,000 a month, 20 per visitor, idle 10 minutes). The owner's own console chat uses the same Gemini quota. Junk facts #42/#43 are deleted (done).
 - **Back up the branch.** `twin-console` has never been pushed (61+ commits only on this PC). `git push -u origin twin-console` when you're happy for the code to be on GitHub (the repository is public; `.env`, `bot.log` and `twin_memory.json` are git-ignored).
 - Make sure the old keys are deleted at the providers, not just replaced: the old GitHub token and the old Gemini key.
 - Optional: replace the Supabase **publishable** key (`SUPABASE_KEY`). Low risk by design, but it was in a screenshot.
@@ -229,19 +228,28 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-11-29, end of the Milestone 2 build sessions)
 
-1. **The fact browser** (decided by the owner 2026-11-29: in Discord, before M2.5). See "Fact browser (next)" below. One session; tests and a live check like every step.
-2. **Owner actions** above, especially #42/#43, the contact fact and the caps, before the site is public.
+1. ~~The fact browser~~ built 2026-11-29 (see "Fact browser (built)" below).
+2. **Owner actions** above, especially the contact fact, before the site is public.
 3. **M2.5: deploy** (Streamlit Community Cloud). See "M2.5: read this first" below.
 4. **After Milestone 2:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), then the owner dashboard.
 5. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks of sql/08, 09 and 11). After an edge function change: `python tools/build_power_switch.py`, paste `supabase/dashboard/power-switch.ts` into the dashboard and Deploy, then `python tools/refresh_live_headers.py`.
 
-## Fact browser (next; decided by the owner 2026-11-29)
+## Fact browser (built 2026-11-29; decided by the owner)
 
 **Why:** editing works today (say it in `#twin-console`, `!facts`, `!delete/!hide/!share <id>`, the `action` panel), but it needs fact numbers or the right wording. The owner wants it easier to browse, update, edit and delete their information.
 
 **Decided:** a browser in Discord, run by the PC bot (PC on), built before M2.5. (Rejected for now: a `/bot facts` version that works with the PC off, which would move the write rules into SQL; and an editable local dashboard, which would break "Discord is the only place to edit".)
 
-**Suggested design (confirm details with the owner at the start):**
+**As built (`fact_browser.py` logic, `console_browser.py` Discord, `tests/test_fact_browser.py`, 29 tests):**
+- Type **`facts`** (alone; `!facts` still prints the plain list) or press **Browse facts** on page 1 of the action panel. One message, edited in place, two screens.
+- **List:** a topic menu (all or one of the seven), a menu to open a fact (8 per page, with 🌐/🔒), **‹ Previous / Next ›**, a filter button cycling all / public only / owner only, **Search…** (words, kept plain, 30 characters), **Add a fact…**, **Close**. Q&A facts read plainly ("favourite dessert: Ice Cream").
+- **One fact:** its text, topic, visibility, category and date; **Edit…** (a form pre-filled with the text; makes the usual update card, old version kept as history), **Make public / Make owner only** and **Delete…** (the usual confirm cards, posted under the browser; nothing changes until the card's button is pressed), **Change category…** (immediate, like everywhere), **‹ Back to the list** (same page and filter).
+- **Add a fact…** (a form; the topic is the one being browsed, else guessed): the usual Save (owner only) / Save (public) card; an exact duplicate, or an edit to the same text, is refused with the number of the fact that already says it.
+- The screen's state (topic, filter, page, search) is written into every button's custom_id, so it survives restarts and needs no memory. Owner only; refused asleep or off like every button. Checked against the real 28 facts (read-only): 4 pages, every screen under Discord's limits.
+- Bug found by the tests before shipping: `!facts` also opened the browser (the word matcher ignored the `!`).
+- 7 planted faults, all caught. Live check: read-only against the real database; buttons are for the owner to try in Discord.
+
+**Original suggested design (kept for reference):**
 - Open it by typing `facts` (alone), and from a button in the `action` panel (the panel is full, 5x5: replace one button or add a second page).
 - A topic menu (projects, experience, education, skills, availability, contact, personal), plus "public only / private only" and a search by word.
 - Each fact as a short card (number, text, public or private, category) with **Edit**, **Make public / Make private**, **Delete**, **Change category**. Pages of about 5 cards with Previous / Next.

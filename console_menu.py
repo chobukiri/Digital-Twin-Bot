@@ -7,6 +7,7 @@ import discord
 import command_menu
 
 import console_state as state
+import console_browser
 import console_chat
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,10 @@ async def handle_menu(interaction: discord.Interaction, area: str, action: str) 
         await interaction.response.defer()
         topic = (data.get("values") or [""])[0]
         await run_as_typed(interaction, f"!interview {topic}")
+        return
+    if area == "cmd" and action == "facts":  # Browse facts: the browser instead of the plain list
+        await interaction.response.defer()
+        await console_browser.open_browser(interaction.channel)
         return
     if area == "cmd" and action == command_menu.CLOSE:
         await interaction.response.defer()

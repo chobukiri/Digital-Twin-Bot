@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 import facts_store
 
 MENU_WORDS = frozenset({"action", "actions"})
+FACTS_WORDS = frozenset({"facts", "fact", "browse facts", "fact browser", "facts browser", "my facts"})
 HELP_COMMANDS = frozenset({"!commands", "!help"})
 
 
@@ -43,7 +44,7 @@ _ID = Field("id", "Fact number", "e.g. 12  (the list is under Facts)", max_lengt
 
 COMMANDS: tuple[Command, ...] = (
     # facts
-    Command("facts", "!facts", "Facts", "list every active fact with its number"),
+    Command("facts", "!facts", "Browse facts", "list every active fact with its number (or type `facts` to browse them)"),
     Command("pending", "!pending", "Pending", "cards still waiting for a decision, with links"),
     Command("delete", "!delete", "Delete a fact…", "remove a fact (asks first; kept as history)",
             (_ID,), "{id}", "!delete <number>"),
@@ -116,8 +117,17 @@ PANEL_BUTTONS = {CLOSE: "Close", MORE: "More ›", BACK: "‹ Back"}
 INTERVIEW_TOPICS = facts_store.TOPICS
 
 
+def _words(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z ]+", "", (text or "").lower()).split())
+
+
 def is_menu_request(text: str) -> bool:
-    return " ".join(re.sub(r"[^a-z ]+", "", (text or "").lower()).split()) in MENU_WORDS
+    return _words(text) in MENU_WORDS
+
+
+def is_facts_request(text: str) -> bool:
+    """`facts` typed alone opens the fact browser (`!facts` still prints the plain list)."""
+    return not (text or "").lstrip().startswith("!") and _words(text) in FACTS_WORDS
 
 
 def build(command: Command, values: dict[str, str]) -> tuple[str | None, str]:
@@ -164,7 +174,9 @@ def commands_text() -> str:
                  "#twin-review · a card per visitor: +10 / +25 / +50 / Unlimited today / Custom… / No, and warnings\n"
                  "#twin-live · a thread per visitor's chat: Take over / Reply… / Hand back / Delete chat… "
                  "(or type in the thread while the PC bot runs)")
-    lines.append("\n**Typed words**\n`action` · the action panel (buttons) · `bot panel` · sleep, restart, turn off · "
+    lines.append("\n**Typed words**\n`facts` · the fact browser: pick a topic, open a fact, then Edit / Make public or owner only / "
+                 "Delete / Change category, or Add a fact · `action` · the action panel (buttons) · "
+                 "`bot panel` · sleep, restart, turn off · "
                  "`start bot` · turn a sleeping or turned-off bot on · `/bot start` · the same, from any device")
     lines.append("Anything else you type is chat: questions are answered, and facts you state become cards to save.")
     return "\n".join(lines)

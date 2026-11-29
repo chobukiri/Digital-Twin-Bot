@@ -18,8 +18,10 @@ def test_action_opens_the_panel(bot):
 def test_a_plain_button_runs_the_command(bot, db):
     add_fact(db, "I live in Kuala Lumpur.", visibility="owner_only")
     panel = _panel(bot)
-    press(bot, "tw:cmd:facts:0", panel)
-    assert "1 active fact(s)" in bot.console.texts[-1] and "Kuala Lumpur" in bot.console.texts[-1]
+    press(bot, "tw:cmd:facts:0", panel)  # Browse facts: since the fact browser, this opens it
+    assert bot.console.sent[-1].content.startswith("📚 **Fact browser**") and "Kuala Lumpur" in bot.console.texts[-1]
+    say(bot, "!facts")  # the plain list is still there
+    assert "1 active fact(s)" in bot.console.texts[-1]
 
 
 def test_a_button_with_input_opens_a_form_and_checks_it(bot, db):
