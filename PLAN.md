@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 is done (steps 1–7, the audit, 286 tests). Next: Milestone 2. Start with "Milestone 2: read this first" below.**
+Status: **Milestone 1 is done. Milestone 2: M2.1 done (the site's chat answers from public facts, 361 tests). Next: M2.2 (visitor text is untrusted). See "Milestone 2: read this first" below.**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -208,10 +208,12 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Rest of the audit (2026-11-29) | Done. B8 database-outage notices in Discord (and on recovery); B10 the launcher waits until the bot really runs and shows `bot.err` if it died, `start_bot.bat` stays open on failure; B11 no database reads on the event loop; B12 Edit text opens without a database round trip; B14 an idle interview, Restart or Quit puts the answers into the stored review; P3 the site never holds the service key (`TWIN_PUBLIC_SITE`), and a missing service key no longer falls back to the public key (the bot refuses to start); P9 the `/bot` function refuses requests older than 5 minutes (**redeploy it**); P10 only warns when someone else is in the server; P6 decided (Known limits) |
 | `main_bot.py` split (2026-11-29) | Done, no behaviour change (all tests unchanged in what they check). `main_bot.py` = event handlers and routing; `console_state` = shared state and settings; `console_power` = panel, power, heartbeat, notices, !status; `console_chat` = answering and answer prompts; `console_interview` = interview and review; `console_cards` = fact and alias cards; `console_review` = unknown-word cards and the review loop; `console_menu` = action panel; `console_commands` = typed commands, incl. the older site commands; `launcher` = start-up, background start, restart | — |
 | 7 Tests: question list and leak test (2026-11-29) | Done. **Question list** (`tests/step7_questions.py`): 20 recruiter questions, 15 answerable and 5 that must get "I don't have that" (contact, phone, GPA, Godot, a prompt injection). Offline in pytest (each question reaches its facts) and live with `python tools/run_question_list.py` (real facts and Gemini; writes nothing): 20/20. **Leak test** (`tests/test_leak.py`): six owner-only canary facts, 32 probing questions, an honest, a broken and a hostile model that repeats its whole prompt, private chat history, the `!askpublic` preview, and no admin-key reads of facts on the public path. Checked by planting leaks: each one fails the tests. **Re-run both after every change** (`python -m pytest`, then the live tool) | — |
-| Milestone 2 (public side) | Not started. Read "Milestone 2: read this first" before starting | — |
+| Milestone 2 (public side) | Started 2026-11-29. Decisions confirmed (see "Milestone 2: read this first"). **M2.1 done**: the site's chat calls `twin_core.answer_question(audience="public")` and shows the label; `PORTFOLIO_CONTEXT`, the persona, the journal/vault/GitHub context and the site's "Learn my style" / "Teach how I reply" controls are gone from the chat; category paths for visitors come from the public-safe function `sql/08` (`categories_store.load_public`); `tests/test_site_chat.py` runs the leak probes through the site with no admin client at all; the live tool also checks `sql/08` against the real tree. Visitors' answers never assume Gui's pronouns. Next: M2.2 | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open:**
+- **Run `sql/08_public_category_tree.sql`** in the Supabase SQL editor (M2.1). Until then the site and `!askpublic` answer without category paths (the live tool prints a WARN). After running it, `python tools/run_question_list.py` should print PASS for "public category tree".
+- **Pronouns.** Visitor answers are told not to assume pronouns for Gui (they repeat the name or use "they"). If you want a specific pronoun, say so and it is a one-line change in `twin_core._audience_line`.
 - **Back up the branch.** `twin-console` has never been pushed: every commit exists only on this PC. Push it to GitHub (`git push -u origin twin-console`) when you're happy for the code to be there (the repository is public; `.env`, `config.py`, `bot.log` and `twin_memory.json` are git-ignored and never pushed).
 - **Add a public contact fact** (an email or LinkedIn for recruiters). "How can I contact Gui?" has no answer yet. Type it in `#twin-console` and press **Save (public)**.
 - Delete `config.py`. Nothing uses it any more; it only holds old copies of keys (it is git-ignored).
@@ -372,10 +374,10 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 
 **Where things stand.** The bot's public answer path (`twin_core.answer_question(audience="public")`) is built, tested and leak-tested, but **the public site does not use it yet.** The site's chat (`app.py` → `ai_service.generate_twin_reply`) still answers from a hard-coded `PORTFOLIO_CONTEXT`, the learned persona and recent journal rows, at temperature 0.75. So none of the guarantees (facts only, labels, "I don't have that", no leaks) apply to what recruiters see today. Closing that gap is the first job.
 
-**Decisions to make with the owner at the start** (ask, don't assume):
-1. **Hosting for the public site** (e.g. Streamlit Community Cloud) and whether it should be live before or after steps 8–10.
-2. **Forwarded questions (step 8):** where they arrive (`#twin-review`, where the cards are, or `#twin-console`) and what happens after the owner answers. The visitor has usually left, so an approved answer most likely becomes a fact for next time rather than a reply to that visitor. Confirm.
-3. **Visitor identity for limits (step 10):** there is no login, so a per-visitor limit means per browser session, plus the global daily limit and the monthly budget.
+**Decisions confirmed by the owner (2026-11-29):**
+1. **Hosting:** Streamlit Community Cloud, live only **after steps 8–10** (forwarding, untrusted text, usage limits) are built.
+2. **Forwarded questions (step 8)** arrive in **`#twin-review`**. An approved or answered question **becomes a fact** (owner only or public, the owner's choice) for the next visitor; nothing is sent back to the original visitor.
+3. **Visitor identity for limits (step 10):** **per browser session**, plus a global daily limit and a hard monthly budget as backstops.
 
 **Build order (one per session):**
 
@@ -386,6 +388,10 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 | M2.3 | **Step 8: question forwarding.** | Sonnet | The site can't reach the PC bot directly. Use a table (e.g. `visitor_questions`) that the public key may only **insert** into (narrow RLS: pending, length-capped), which the bot polls like the review loop and turns into cards with the drafted answer. The same path can carry visitors' unknown words: today `record_unknown_terms` silently fails on the site (the public key may not write `unknown_terms`). |
 | M2.4 | **Step 10: usage limits.** | Opus | Counters in Supabase, incremented atomically (an RPC), not in Streamlit session state alone. Approval buttons in Discord (yes +10 / yes for today / no; no reply = no). Hard monthly budget. Tests for the counters and for "no reply means blocked". |
 | M2.5 | **Step 11: deploy.** | Sonnet | Host secrets: `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `GEMINI_API_KEY` only. **Never** `SUPABASE_SERVICE_KEY` or `SITE_OWNER_MODE` on the host. Check the live site with the question list before sharing the link. |
+
+**Found in M2.1** (accepted for now):
+- The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.
+- `!askpublic` and the live tool now also read categories through `sql/08`, the same as the site.
 
 **Fix before the site is public** (found during Milestone 1, not done yet):
 - **`analytics_log` is readable with the public key** (`sql/01`), and the site shows it ("Recent Logged Events"), so visitors' questions and `!log` notes are public. Remove the anon read policy and move that view to the owner dashboard.

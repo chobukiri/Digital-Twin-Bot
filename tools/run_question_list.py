@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
+import categories_store  # noqa: E402
 import llm  # noqa: E402
 import twin_core  # noqa: E402
 import vocab  # noqa: E402
@@ -62,6 +63,29 @@ def private_markers(facts: list[dict]) -> tuple[list[str], list[str]]:
     return [f["text"] for f in owner], words
 
 
+def check_public_category_tree() -> int:
+    """sql/08 returns exactly the categories on the path of public active facts. Returns failures."""
+    rows = supabase_admin.table("facts").select("category_id").eq("visibility", "public").eq(
+        "status", "active").execute().data or []
+    by_id = categories_store.load()
+    expected: set[int] = set()
+    for row in rows:
+        cat_id = row.get("category_id")
+        while cat_id in by_id and cat_id not in expected:
+            expected.add(cat_id)
+            cat_id = by_id[cat_id]["parent_id"]
+    try:
+        got = set(categories_store.load_public())
+    except Exception as exc:
+        print(f"WARN  public category tree unavailable ({type(exc).__name__}): run sql/08 in Supabase. "
+              "The site answers without categories until then.")
+        return 0
+    ok = got == expected
+    print(f"{'PASS' if ok else 'FAIL'}  public category tree (sql/08) holds exactly the {len(expected)} "
+          f"categories of public facts, none of the other {len(by_id) - len(expected)}")
+    return 0 if ok else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--show", action="store_true", help="print every reply")
@@ -81,6 +105,7 @@ def main() -> int:
     failures += not ok
     print(f"{'PASS' if ok else 'FAIL'}  sees exactly the {len(public_ids)} public active facts "
           f"({len(facts) - len(public_ids)} owner-only active)")
+    failures += check_public_category_tree()
 
     sent: list[str] = []
     errors: list[str] = []

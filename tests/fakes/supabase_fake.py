@@ -7,6 +7,7 @@ Two roles share one FakeDB, like the real project:
   * FakeClient(db, "service") - the bot's secret key: sees and writes everything.
   * FakeClient(db, "anon")    - the publishable key: row-level security as written in sql/01-07.
     Reads of a table with no policy return [] (like Postgres RLS); disallowed writes raise.
+Database functions (rpc) are in RPCS, copied from sql/08 and later.
 """
 from __future__ import annotations
 
@@ -272,3 +273,46 @@ class FakeClient:
 
     def table(self, name: str) -> FakeQuery:
         return FakeQuery(self, name)
+
+
+# --- database functions (rpc), copied from sql/ -------------------------------------------------
+def _public_category_tree(db: FakeDB) -> list[dict[str, Any]]:
+    """sql/08: the categories on the path of public active facts, and nothing else."""
+    by_id = {c["id"]: c for c in db.rows("categories") if c.get("status") == "active"}
+    out: dict[int, dict[str, Any]] = {}
+    for f in db.rows("facts"):
+        if f.get("visibility") != "public" or f.get("status") != "active":
+            continue
+        cat_id = f.get("category_id")
+        while cat_id in by_id and cat_id not in out:
+            c = by_id[cat_id]
+            out[cat_id] = {"id": c["id"], "name": c["name"], "parent_id": c.get("parent_id")}
+            cat_id = c.get("parent_id")
+    return [out[k] for k in sorted(out)]
+
+
+# name -> (function, roles allowed to call it)
+RPCS: dict[str, tuple[Callable[[FakeDB], list[dict[str, Any]]], set[str]]] = {
+    "public_category_tree": (_public_category_tree, {"anon", "service"}),
+}
+
+
+class _RpcCall:
+    def __init__(self, client: FakeClient, name: str, params: dict[str, Any] | None) -> None:
+        self._client, self._name, self._params = client, name, params or {}
+
+    def execute(self) -> _Result:
+        db, role = self._client.db, self._client.role
+        db.log.append((role, self._name, "rpc"))
+        if db.fail is not None and db.fail(role, self._name, "rpc"):
+            raise FakeAPIError(f"simulated failure: {role} rpc {self._name}")
+        if self._name not in RPCS or role not in RPCS[self._name][1]:
+            raise FakeAPIError(f"Could not find the function public.{self._name}")
+        return _Result(copy.deepcopy(RPCS[self._name][0](db)))
+
+
+def _rpc(self: FakeClient, name: str, params: dict[str, Any] | None = None) -> _RpcCall:
+    return _RpcCall(self, name, params)
+
+
+FakeClient.rpc = _rpc

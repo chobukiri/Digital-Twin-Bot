@@ -226,7 +226,8 @@ def load_category_keywords(audience: str = "owner") -> dict[str, set[str]]:
         return cached[1]
     result: dict[str, set[str]] = {}
     try:
-        by_id = categories_store.load()
+        # The public audience reads the public-safe tree (sql/08), never the admin one.
+        by_id = categories_store.load() if audience == "owner" else categories_store.load_public()
         if by_id:
             facts = facts_store.list_facts() if audience == "owner" else facts_store.list_public_facts()
             for fact in facts:

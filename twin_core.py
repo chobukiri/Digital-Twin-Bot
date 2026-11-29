@@ -51,7 +51,8 @@ class TwinReply:
 def _audience_line(audience: str) -> str:
     if audience == "owner":
         return "You are talking with Gui, the owner, in a private console. Address Gui as 'you'."
-    return "You are talking with a visitor to Gui Shi Jun's public portfolio. Refer to Gui by name."
+    return ("You are talking with a visitor to Gui Shi Jun's public portfolio. Refer to Gui by name, "
+            "and don't assume pronouns for Gui: repeat the name or use 'they'.")
 
 
 def _label_for(facts: list[dict[str, Any]]) -> str | None:
@@ -63,13 +64,13 @@ def _label_for(facts: list[dict[str, Any]]) -> str | None:
     return LABEL_PUBLIC
 
 
-def _attach_paths(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Add 'category_path' to each fact. Only paths of the facts passed in are revealed,
-    so the public view never sees categories that hold only owner-only facts."""
+def _attach_paths(rows: list[dict[str, Any]], audience: str) -> list[dict[str, Any]]:
+    """Add 'category_path' to each fact. Only paths of the facts passed in are revealed, and the
+    public audience reads the public-safe tree (sql/08), never the admin one."""
     if not any(r.get("category_id") for r in rows):
         return rows
     try:
-        paths = categories_store.all_paths()
+        paths = categories_store.all_paths(audience)
     except Exception as exc:  # table missing until sql/06 is run: answer without categories
         logger.warning("Categories unavailable: %s", type(exc).__name__)
         return rows
@@ -102,7 +103,7 @@ def _facts_for(audience: str, topics: set[str], question: str = "") -> list[dict
     else:
         # Public view: publishable key + RLS. Never touches owner_only rows.
         rows = [dict(r, visibility="public") for r in facts_store.list_public_facts()]
-    in_topics = _attach_paths([r for r in rows if r.get("topic") in topics])
+    in_topics = _attach_paths([r for r in rows if r.get("topic") in topics], audience)
     return _rank(in_topics, question, MAX_FACTS_IN_PROMPT)
 
 

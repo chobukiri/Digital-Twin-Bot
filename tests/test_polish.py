@@ -19,12 +19,15 @@ def test_public_no_info_points_to_github_and_stays_identical(db, llm):
 
 
 # --- P7: the site shows visitors no internals ----------------------------------------------------
-def test_p7_site_fallback_hides_api_errors_from_visitors(settings):
+def test_p7_site_fallback_hides_api_errors_from_visitors(db, llm):
+    # The site's chat goes through twin_core now (M2.1); see also test_site_chat.py.
     import ai_service
-    reply = ai_service._synthesized_reply("hi", "", "", "HTTP 403 for gemini-x")
-    assert "403" not in reply and "Gemini API notice" not in reply
-    settings["SITE_OWNER_MODE"] = "1"
-    assert "HTTP 403" in ai_service._synthesized_reply("hi", "", "", "HTTP 403 for gemini-x")
+    db.seed("facts", {"topic": "projects", "text": "Built FPS-Mutation with a 5-person team.",
+                      "visibility": "public"})
+    llm.on("Return JSON only", None)
+    reply = ai_service.generate_twin_reply("What is FPS-Mutation?")
+    assert "scripted failure" not in reply and "Gemini API notice" not in reply
+    assert "FPS-Mutation" in reply
 
 
 def test_site_says_april_2027(monkeypatch, tmp_path):

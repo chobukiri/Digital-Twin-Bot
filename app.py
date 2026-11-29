@@ -8,7 +8,7 @@ import streamlit as st  # noqa: E402
 from database import supabase  # noqa: E402
 import design  # noqa: E402
 import ai_service  # noqa: E402
-import twin_memory  # noqa: E402
+import twin_memory  # noqa: E402  (only TWIN_PHASES, to hide persona rows from the stat row)
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(
@@ -139,10 +139,19 @@ def load_latest_phase() -> str | None:
     return None
 
 
+# Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
+QUICK_PROMPTS = {
+    "GitHub projects": "What projects has Gui built?",
+    "AR iOS car app": "What is the AR iOS automotive app?",
+    "FPS-Mutation": "What is FPS-Mutation?",
+    "Apr 2027 internship": "When is Gui available for an internship?",
+}
+
+
 def _queue_quick_prompt() -> None:
     selected = st.session_state.get("floating_quick_q")
     if selected:
-        st.session_state.pending_twin_query = selected
+        st.session_state.pending_twin_query = QUICK_PROMPTS.get(selected, selected)
         st.session_state.floating_quick_q = None
 
 
@@ -308,28 +317,17 @@ with tab4:
     if st.session_state.feedback:
         st.write(st.session_state.feedback)
 
-# 4. Bottom-Right Floating Circle Bot (Gemini-Style Chat + Style Learning)
+# 4. Bottom-Right Floating Circle Bot: answers only from Gui's public facts (twin_core)
 if "twin_messages" not in st.session_state:
-    st.session_state.twin_messages = [
-        {
-            "role": "assistant",
-            "content": "Hey! Chat with me like Gemini, or ask about Gui's projects & GitHub anytime.",
-        }
-    ]
-if "gemini_model_cache" not in st.session_state:
-    st.session_state.gemini_model_cache = {}
+    st.session_state.twin_messages = [{"role": "assistant", "content": ai_service.GREETING}]
 if "pending_twin_query" not in st.session_state:
     st.session_state.pending_twin_query = None
 
 with st.popover("🤖"):
     st.markdown("### Digital Twin")
     has_key = bool(ai_service.get_gemini_api_key())
-    active_model = st.session_state.gemini_model_cache.get("model")
-    if ai_service.site_owner_mode():  # model names and .env hints are for the owner only (audit P7)
-        status_text = (
-            f"🟢 Gemini Live ({active_model})" if active_model
-            else ("🟢 Gemini Ready" if has_key else "🟡 Offline Synthesis (no .env key)")
-        )
+    if ai_service.site_owner_mode():  # .env hints are for the owner only (audit P7)
+        status_text = "🟢 Gemini key loaded" if has_key else "🟡 No GEMINI_API_KEY in .env"
     else:
         status_text = "🟢 Online" if has_key else "🟡 Offline mode"
     st.caption(status_text)
@@ -353,64 +351,15 @@ with st.popover("🤖"):
 
     st.pills(
         "Quick prompts",
-        ["4 GitHub repos", "AR iOS car app", "FPS-Mutation", "Apr 2027 internship"],
+        list(QUICK_PROMPTS),
         key="floating_quick_q",
         on_change=_queue_quick_prompt,
     )
 
-    # Learning and teaching change what every later visitor is told, so they exist only for the
-    # owner (SITE_OWNER_MODE=1 in .env). Visitors never see them and their chat is never learned.
-    owner_mode = ai_service.site_owner_mode()
-    learn_mode = False
-    with st.container(horizontal=True, vertical_alignment="center"):
-        if owner_mode:
-            learn_mode = st.toggle(
-                "Learn my style",
-                value=False,
-                key="twin_learn_mode",
-                help="Owner only: learns your phrasing and preferences while you chat.",
-            )
-        if len(st.session_state.twin_messages) > 1:
-            if st.button("Clear Chat", key="clear_floating_chat"):
-                st.session_state.twin_messages = st.session_state.twin_messages[:1]
-                st.rerun()
-
-    if owner_mode:
-        with st.expander("🧠 Teach how I reply"):
-            mem = twin_memory.load_memory()
-            st.caption(
-                f"Learned: {len(mem['style_traits'])} style traits · "
-                f"{len(mem['reply_examples'])} reply examples · "
-                f"{len(mem['learned_facts'])} notes"
-            )
-            with st.form(key="teach_style_form", clear_on_submit=True):
-                sample_prompt = st.text_input(
-                    "If someone says (optional for style rule)",
-                    placeholder="e.g. How do you handle tight deadlines?",
-                )
-                sample_reply = st.text_input(
-                    "How I reply / style rule",
-                    placeholder="e.g. I break it down fast and ship a working build first.",
-                )
-                teach_submitted = st.form_submit_button("Save Style / Example", width="stretch")
-            if teach_submitted and sample_reply.strip():
-                if sample_prompt.strip():
-                    twin_memory.add_reply_example(sample_prompt, sample_reply, sync_supabase=True)
-                else:
-                    twin_memory.add_style_trait(sample_reply, sync_supabase=True)
-                st.toast("Saved to Digital Twin memory!", icon=":material/check:")
-                st.rerun()
-
-            if mem["style_traits"] or mem["reply_examples"] or mem["learned_facts"]:
-                for t in mem["style_traits"][-3:]:
-                    st.caption(f"• Style: {t}")
-                for ex in mem["reply_examples"][-2:]:
-                    st.caption(f"• \"{ex.get('prompt', '')}\" → \"{ex.get('reply', '')}\"")
-                for f in mem["learned_facts"][-2:]:
-                    st.caption(f"• Note: {f}")
-                if st.button("Reset Local Learned Style", key="reset_twin_memory"):
-                    twin_memory.clear_local_memory()
-                    st.rerun()
+    if len(st.session_state.twin_messages) > 1:
+        if st.button("Clear Chat", key="clear_floating_chat"):
+            st.session_state.twin_messages = st.session_state.twin_messages[:1]
+            st.rerun()
 
     query = st.session_state.pop("pending_twin_query", None)
     if query:
@@ -418,12 +367,7 @@ with st.popover("🤖"):
         ai_service.log_visitor_question(query)
 
         with st.spinner("Thinking..."):
-            reply, _ = ai_service.generate_twin_reply(
-                query,
-                chat_history=st.session_state.twin_messages[:-1],
-                model_cache=st.session_state.gemini_model_cache,
-                learn_from_user=learn_mode,
-            )
+            reply = ai_service.generate_twin_reply(query)
 
         st.session_state.twin_messages.append({"role": "assistant", "content": reply})
         st.rerun()

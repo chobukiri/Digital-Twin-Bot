@@ -6,7 +6,9 @@
         Dessert        <- fact: Q: what is my favourite dessert | A: Ice Cream
         Pizza topping
 
-Owner-only: uses the admin client. The public key has no access to this table.
+Owner-only: uses the admin client. The public key has no access to this table. The one public
+read is load_public(), through the sql/08 function that returns only the categories on the path of
+public active facts.
 Rules enforced here: at most 3 levels, names up to 40 characters, no duplicate
 names under the same parent, and a category can't be moved inside itself.
 """
@@ -16,7 +18,7 @@ import logging
 import re
 from typing import Any
 
-from database import supabase_admin
+from database import supabase, supabase_admin
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +58,18 @@ def load() -> dict[int, dict[str, Any]]:
     return {r["id"]: r for r in rows}
 
 
+def load_public() -> dict[int, dict[str, Any]]:
+    """Public view (publishable key): only categories on the path of PUBLIC active facts (sql/08).
+
+    Never uses the admin key, so it works on the public site. Raises if the function is missing
+    (sql/08 not run yet); callers then answer without categories.
+    """
+    if supabase is None:
+        return {}
+    rows = supabase.rpc("public_category_tree").execute().data or []
+    return {r["id"]: {**r, "status": "active"} for r in rows}
+
+
 def names_for(by_id: dict[int, dict[str, Any]], cat_id: int) -> list[str]:
     """Names from the top genre down to this category."""
     names: list[str] = []
@@ -71,9 +85,10 @@ def format_path(names: list[str]) -> str:
     return SEP.join(names)
 
 
-def all_paths() -> dict[int, str]:
-    """category id -> 'Genre › Sub-genre › Item'."""
-    by_id = load()
+def all_paths(audience: str) -> dict[int, str]:
+    """category id -> 'Genre › Sub-genre › Item'. No default audience on purpose: "public" gets the
+    public-safe tree (sql/08), "owner" the whole one."""
+    by_id = load() if audience == "owner" else load_public()
     return {cid: format_path(names_for(by_id, cid)) for cid in by_id}
 
 

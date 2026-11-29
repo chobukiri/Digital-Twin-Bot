@@ -109,23 +109,14 @@ def test_p4_teach_saves_nothing(bot, db, monkeypatch, tmp_path):
 
 
 # --- P1, P2: the public site never learns from visitors -------------------------------------------
-def test_p1_chat_is_never_learned_without_owner_mode(monkeypatch, llm):
+def test_p1_site_chat_never_learns_from_visitors(db, llm, settings):
+    # Since M2.1 the site's chat answers from facts only; the persona learning is gone from it.
     import ai_service
-    learned = []
-    monkeypatch.setattr(ai_service, "schedule_style_learning", learned.append)
+    settings["SITE_OWNER_MODE"] = "1"  # not even in owner mode
     llm.on("Digital Twin", "Hello!")
-    ai_service.generate_twin_reply("I always answer in one short line", learn_from_user=True)
-    assert learned == []
-
-
-def test_p1_chat_can_be_learned_in_owner_mode(monkeypatch, llm, settings):
-    import ai_service
-    settings["SITE_OWNER_MODE"] = "1"
-    learned = []
-    monkeypatch.setattr(ai_service, "schedule_style_learning", learned.append)
-    llm.on("Digital Twin", "Hello!")
-    ai_service.generate_twin_reply("I always answer in one short line", learn_from_user=True)
-    assert learned == ["I always answer in one short line"]
+    ai_service.generate_twin_reply("I always answer in one short line")
+    assert not hasattr(ai_service, "schedule_style_learning")
+    assert db.rows("engineering_journal") == [] and db.rows("facts") == []
 
 
 def _site(monkeypatch, tmp_path):
@@ -145,9 +136,9 @@ def test_p1_p2_visitors_see_no_learning_or_teaching_controls(monkeypatch, tmp_pa
     assert not any(b.key == "reset_twin_memory" for b in at.button)
 
 
-def test_p1_p2_owner_mode_shows_them_with_learning_off(monkeypatch, tmp_path, settings):
+def test_p1_p2_owner_mode_has_no_learning_controls_either(monkeypatch, tmp_path, settings):
+    # M2.1: the persona no longer feeds the chat, so the site has no learning controls at all.
     settings["SITE_OWNER_MODE"] = "1"
     at = _site(monkeypatch, tmp_path)
-    assert [t.label for t in at.toggle] == ["Learn my style"]
-    assert at.toggle[0].value is False
-    assert any("Teach how I reply" in e.label for e in at.expander)
+    assert [t.label for t in at.toggle] == []
+    assert not any("Teach how I reply" in e.label for e in at.expander)
