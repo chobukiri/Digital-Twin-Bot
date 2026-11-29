@@ -62,6 +62,21 @@ def test_answered_questions_and_small_talk_are_not_forwarded(world, llm, questio
     assert world.rows("visitor_questions") == [] and ai_service.FORWARDED_NOTE not in text
 
 
+def test_a_model_reply_that_cites_no_fact_is_forwarded_without_a_label(world, llm):
+    # Found in the live end-to-end check: the topic matched, so the model was asked, and it said
+    # "I don't have that information". That is unanswered too.
+    llm.on(ANSWER, {"reply": "I don't have that information in Gui's facts.", "used_fact_ids": []})
+    text = ai_service.generate_twin_reply("What is Gui's favourite project engine colour?")
+    assert text == "I don't have that information in Gui's facts.\n\n" + ai_service.FORWARDED_NOTE
+    assert world.rows("visitor_questions")[0]["kind"] == "no_info"
+
+
+def test_a_clarifying_question_is_not_forwarded(world, llm):
+    llm.on(ANSWER, {"reply": "Do you mean the game or the app?", "used_fact_ids": [], "asks_clarification": True})
+    ai_service.generate_twin_reply("Tell me about the project")
+    assert world.rows("visitor_questions") == []
+
+
 def test_the_visitor_is_not_told_when_forwarding_failed(world, llm):
     world.fail = lambda role, table, op: table == "visitor_questions"  # e.g. sql/09 not run yet
     text = ai_service.generate_twin_reply("How can I contact Gui?")

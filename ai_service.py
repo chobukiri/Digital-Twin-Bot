@@ -110,7 +110,10 @@ def generate_twin_reply(question: str) -> str:
     """
     question = untrusted.clean(question)
     reply = twin_core.answer_question(question, audience="public", record_unknown=False)
-    text = f"**{reply.label}**\n\n{reply.text}" if reply.label else reply.text
-    if reply.kind in visitor_questions.KINDS and visitor_questions.submit(question, reply.kind):
+    unanswered = reply.kind in visitor_questions.KINDS or reply.unanswered
+    # The label names the source of the facts used; a reply that used none gets no label.
+    text = f"**{reply.label}**\n\n{reply.text}" if reply.label and not reply.unanswered else reply.text
+    kind = reply.kind if reply.kind in visitor_questions.KINDS else "no_info"
+    if unanswered and visitor_questions.submit(question, kind):
         text += "\n\n" + FORWARDED_NOTE
     return text

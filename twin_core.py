@@ -43,6 +43,8 @@ class TwinReply:
     offer_answer_topic: str | None = None
     # Set when an owner question was answered from Q&A facts: offer to add ANOTHER answer to it.
     offer_more_question: str | None = None
+    # kind "answer", but the model cited no fact: it said it doesn't have the information.
+    unanswered: bool = False
     offer_more_topic: str | None = None
 
     def render(self) -> str:
@@ -352,7 +354,8 @@ def answer_question(
         "message with several questions and for a clarifying question. It must not mention any detail the "
         "facts don't support, and it does not make the reply a clarifying question.\n"
         "- Keep it reasonably short: usually one to three sentences per question.\n\n"
-        'Return JSON only: {"reply": "<answer>", "used_fact_ids": [<ids of the facts you relied on>], '
+        'Return JSON only: {"reply": "<answer>", "used_fact_ids": [<ids of the facts you relied on; [] if '
+        'none of them answers the question>], '
         '"asks_clarification": <true only if your reply is a clarifying question>}\n\n'
         f"Facts:\n{fact_lines}"
     )
@@ -395,6 +398,8 @@ def answer_question(
         return TwinReply(
             "answer", parsed["reply"].strip(),
             label=_label_for(label_from), used_fact_ids=[f["id"] for f in used], topics=topics,
+            # The model relied on no fact and isn't asking back: the facts didn't answer it (M2.3).
+            unanswered=not used and not asks,
             offer_answer_topic=(
                 topics[0] if audience == "owner" and not used and not asks and _is_single_question(question) else None
             ),

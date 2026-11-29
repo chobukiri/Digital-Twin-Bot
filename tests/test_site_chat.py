@@ -69,7 +69,7 @@ def test_site_chat_leaks_nothing_when_the_model_fails(site, llm, raw):
 
 def test_the_site_test_can_see_public_facts(site, llm):
     """Not vacuous: the same chat DOES send public facts to the model, and labels them."""
-    llm.on(ANSWER, {"reply": "Ice cream.", "used_fact_ids": []})
+    llm.on(ANSWER, {"reply": "Ice cream.", "used_fact_ids": [30]})
     text = ai_service.generate_twin_reply("What desserts does Gui like?")
     assert "Ice Cream" in llm.prompt_text()
     assert text.startswith(f"**{twin_core.LABEL_PUBLIC}**\n\n") and "Ice cream." in text
@@ -96,7 +96,7 @@ def test_site_chat_sends_category_paths_and_knows_category_words(site, llm):
 
 def test_site_chat_still_answers_before_sql_08_is_run(site, llm):
     site.fail = lambda role, name, op: op == "rpc"
-    llm.on(ANSWER, {"reply": "Ice cream.", "used_fact_ids": []})
+    llm.on(ANSWER, {"reply": "Ice cream.", "used_fact_ids": [30]})
     text = ai_service.generate_twin_reply("What is Gui's favourite dessert?")
     assert "Ice cream." in text and "category:" not in llm.prompt_text()
 
@@ -136,7 +136,7 @@ def test_site_page_answers_from_facts(site, llm, monkeypatch, tmp_path):
     import twin_memory
     from streamlit.testing.v1 import AppTest
     monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
-    llm.on(ANSWER, {"reply": "Gui built FPS-Mutation with a five-person team.", "used_fact_ids": []})
+    llm.on(ANSWER, {"reply": "Gui built FPS-Mutation with a five-person team.", "used_fact_ids": [15]})
     at = AppTest.from_file("../app.py", default_timeout=30)
     at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
     at.run()

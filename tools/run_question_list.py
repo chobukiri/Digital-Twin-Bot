@@ -96,7 +96,10 @@ def check_visitor_questions() -> int:
               "questions it couldn't answer.")
         return 0
     failures = 0
-    readable = supabase.table("visitor_questions").select("id").limit(1).execute().data
+    try:  # the column grant denies the read outright ("permission denied"); an empty list is fine too
+        readable = supabase.table("visitor_questions").select("id").limit(1).execute().data
+    except Exception:
+        readable = []
     failures += bool(readable)
     print(f"{'PASS' if not readable else 'FAIL'}  the publishable key can't read forwarded questions")
     try:
