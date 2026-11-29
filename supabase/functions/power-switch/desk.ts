@@ -35,7 +35,7 @@ export type Deps = {
   sleep?: (ms: number) => Promise<unknown>;
 };
 
-const EPHEMERAL = 64;
+const DESK_EPHEMERAL = 64;
 const NO_PINGS = { parse: [] as string[] };
 const SESSION_RE = /^[A-Za-z0-9-]{8,64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -143,7 +143,7 @@ export function customModal(c: Pick<Card, "kind" | "session_id" | "day">) {
 }
 
 function ephemeral(content: string) {
-  return { type: 4, data: { content, flags: EPHEMERAL, allowed_mentions: NO_PINGS } };
+  return { type: 4, data: { content, flags: DESK_EPHEMERAL, allowed_mentions: NO_PINGS } };
 }
 
 async function loadCard(deps: Deps, kind: string, session: string | null, day: string): Promise<Card> {

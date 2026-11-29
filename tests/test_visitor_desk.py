@@ -200,3 +200,16 @@ def test_the_visitor_id_component_is_v2_and_valid():
     import visitor_id
     assert "export default function" in visitor_id._JS and "localStorage" in visitor_id._JS
     assert "Streamlit.setComponentValue" not in visitor_id._JS  # v1 API must not appear
+
+
+def test_the_one_file_dashboard_function_is_up_to_date():
+    """supabase/dashboard/power-switch.ts must match the sources (run tools/build_power_switch.py)."""
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("build_power_switch", root / "tools" / "build_power_switch.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    built = (root / "supabase" / "dashboard" / "power-switch.ts").read_text(encoding="utf-8")
+    assert built.replace("\r\n", "\n") == module.build().replace("\r\n", "\n"), "rebuild it"
+    assert 'from "./desk.ts"' not in built
