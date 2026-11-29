@@ -248,8 +248,12 @@ def _request_more() -> None:
     st.session_state.request_more_result = result
 
 
-if "chat_usage_info" not in st.session_state:
+# Also when the id changes: on a fresh load the first run has only the per-session fallback id, and
+# the browser's kept id arrives a moment later. Without this the box showed "20 of 20" after a reload
+# although the browser's real count was lower (found on the live site, M2.5).
+if st.session_state.get("chat_usage_for") != st.session_state.visitor_id:
     _refresh_usage()
+    st.session_state.chat_usage_for = st.session_state.visitor_id
 
 LIVE_POLL_FOR_SEC = 30 * 60  # check for Gui's replies only while the visitor chatted recently
 

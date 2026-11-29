@@ -242,3 +242,20 @@ def test_the_site_page_uses_one_random_session(monkeypatch, tmp_path, world, llm
     at.run()
     sid = at.session_state["visitor_id"]
     assert len(sid) == 32 and world.rows("chat_usage")[0]["session_id"] == sid
+
+
+def test_the_count_is_looked_up_again_when_the_browser_id_arrives(monkeypatch, tmp_path, world, llm):
+    """Live bug (M2.5): after a reload the first run has only the per-session fallback id; the
+    browser's kept id arrives on the next run. The box must then show that browser's real count."""
+    import twin_memory
+    import visitor_id
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    ask(2, session="browser-kept-id-1")  # this browser asked twice before the reload
+    ids = iter(["0" * 32, "browser-kept-id-1"])  # run 1: fallback; run 2: the browser has answered
+    monkeypatch.setattr(visitor_id, "current", lambda: next(ids))
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    assert any(c.value.startswith("20 of 20") for c in at.caption)
+    at.run()
+    assert not at.exception
+    assert any(c.value.startswith("18 of 20") for c in at.caption)
