@@ -56,14 +56,14 @@ def _audience_line(audience: str) -> str:
             "and don't assume pronouns for Gui: repeat the name or use 'they'.")
 
 
-def _visitor_rule(audience: str) -> str:
+def _visitor_rule(wrap: bool) -> str:
     """The untrusted-text rule (M2.2), added to every prompt that carries a visitor's message."""
-    return "" if audience == "owner" else "\n" + untrusted.PROMPT_RULE
+    return "\n" + untrusted.PROMPT_RULE if wrap else ""
 
 
-def _user_message(question: str, audience: str) -> dict[str, str]:
+def _user_message(question: str, wrap: bool) -> dict[str, str]:
     """The question as the model's user turn: the owner's as typed, a visitor's wrapped as data."""
-    return {"role": "user", "content": question if audience == "owner" else untrusted.for_prompt(question)}
+    return {"role": "user", "content": untrusted.for_prompt(question) if wrap else question}
 
 
 def _label_for(facts: list[dict[str, Any]]) -> str | None:
@@ -229,16 +229,22 @@ def answer_question(
     audience: str,
     record_unknown: bool = True,
     history: list[dict[str, str]] | None = None,
+    untrusted_text: bool = False,
 ) -> TwinReply:
     """Answer one question for `audience` ("owner" or "public"). There is no default audience on
     purpose: a caller that forgets it must fail, not get owner-only facts.
 
     `history` = recent chat turns [{"role": "user"|"assistant", "content": ...}] for follow-ups.
+    `untrusted_text=True`: the question was written by a visitor even though the owner's facts are
+    used (the private-notes draft for a forwarded question). Visitor text is always treated as data.
     """
     if audience not in AUDIENCES:
         raise ValueError(f"Unknown audience {audience!r}")
     if audience != "owner":
         history = None  # the owner's private chat must never reach a public answer
+    wrap = audience != "owner" or untrusted_text
+    if wrap:
+        history = None
         question = untrusted.clean(question)  # visitor text: visible characters only, length-capped
     analysis = vocab.analyze(question, audience)
     unknown_source = "owner" if audience == "owner" else "visitor"
@@ -260,8 +266,8 @@ def answer_question(
             "You are the Digital Twin assistant for Gui Shi Jun. " + _audience_line(audience) +
             " Reply briefly and warmly to this small talk, and offer to answer questions about "
             "Gui's projects, skills, education or availability. Do not state any facts about Gui."
-            + _visitor_rule(audience),
-            [_user_message(question, audience)],
+            + _visitor_rule(wrap),
+            [_user_message(question, wrap)],
             temperature=0.8, max_tokens=150,
         )
         text = result.text if result.ok else (
@@ -302,7 +308,7 @@ def answer_question(
     fact_lines = "\n".join(_fact_line(f) for f in facts)
     system = (
         "You are the Digital Twin assistant for Gui Shi Jun. " + _audience_line(audience) + "\n"
-        "Answer the message using ONLY the facts listed below." + _visitor_rule(audience) + "\n\n"
+        "Answer the message using ONLY the facts listed below." + _visitor_rule(wrap) + "\n\n"
         "Reading the facts:\n"
         "- Some facts are 'Q: <question> | A: <answer>' pairs written by Gui. In those, 'I', 'me' and 'my' "
         "mean Gui. Treat a pair as the statement it implies "
@@ -351,7 +357,7 @@ def answer_question(
         f"Facts:\n{fact_lines}"
     )
     result = llm.generate(
-        system, _history_messages(history) + [_user_message(question, audience)],
+        system, _history_messages(history) + [_user_message(question, wrap)],
         temperature=ANSWER_TEMPERATURE, max_tokens=1024, json_mode=True,
     )
     by_id = {f["id"]: f for f in facts}
@@ -813,3 +819,69 @@ def ignore_answer_offer(proposal_id: int) -> tuple[bool, str]:
             return True, "👍 OK, leaving it as it is."
         return True, "⏭️ Ignored. Nothing was saved."
     return False, "This prompt was already handled."
+
+
+# ---------------------------------------------------------------------------
+# Forwarded visitor questions (PLAN.md step 8, M2.3). Each one is a "teach the answer" prompt in
+# #twin-review: Answer (owner only) / Answer (public) / Ignore. An answer becomes a Q&A fact for
+# the next visitor; nothing is sent back to the visitor who asked.
+# ---------------------------------------------------------------------------
+def visitor_question_key(question: str) -> str:
+    """Repeats of one question share a card: same words, ignoring case and punctuation."""
+    return vocab.normalize_term(untrusted.clean(question))
+
+
+def draft_from_private_notes(question: str) -> str | None:
+    """A draft answer from the owner's OWNER-ONLY facts, shown only to the owner on the card.
+
+    The public site already found no public fact for the question, so only private notes can help.
+    No model call unless an owner-only fact sits in a matching topic.
+    """
+    analysis = vocab.analyze(untrusted.clean(question), "owner")
+    if not analysis.topics:
+        return None
+    private = [f for f in facts_store.list_facts(visibility="owner_only") if f.get("topic") in analysis.topics]
+    if not private:
+        return None
+    reply = answer_question(question, audience="owner", record_unknown=False, untrusted_text=True)
+    if reply.kind != "answer" or reply.label != LABEL_PRIVATE:
+        return None
+    return reply.text
+
+
+def new_visitor_offer(question: str, kind: str | None) -> dict[str, Any]:
+    """Create the card's proposal (an 'answer' prompt flagged as a visitor's question)."""
+    text = untrusted.clean(question)
+    topics = sorted(vocab.analyze(text, "owner").topics)
+    draft = None
+    try:
+        draft = draft_from_private_notes(text)
+    except Exception as exc:
+        logger.warning("Draft for a visitor question failed: %s", type(exc).__name__)
+    return proposals_store.create("answer", {
+        "topic": topics[0] if topics else "personal",
+        "question": " ".join(text.split())[:200],  # stored with the answer, as "Q: ... | A: ..."
+        "more": False,
+        "visitor": True,
+        "visitor_text": text,  # as written (cleaned), shown inert on the card
+        "visitor_kind": kind,
+        "key": visitor_question_key(text),
+        "seen": 1,
+        "draft": draft,
+    })
+
+
+def visitor_card_text(payload: dict[str, Any]) -> str:
+    seen = int(payload.get("seen") or 1)
+    lines = [
+        "🌐 **A visitor asked something the site couldn't answer**"
+        + (f" · asked {seen}×" if seen > 1 else ""),
+        "Visitor wrote:\n" + untrusted.for_discord(payload.get("visitor_text") or payload.get("question", "")),
+    ]
+    if payload.get("draft"):
+        lines.append(f"📝 Draft from your private notes (only you see this): {payload['draft'][:600]}")
+    lines.append(
+        f"Answer it to save it as a fact (topic: {payload.get('topic', 'personal')}); the next visitor who "
+        "asks gets it. Nothing is sent back to this visitor."
+    )
+    return "\n".join(lines)

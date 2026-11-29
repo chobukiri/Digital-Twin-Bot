@@ -113,11 +113,15 @@ def test_the_suggestion_prompt_wraps_the_example_question(llm):
 def test_hostile_site_messages_change_nothing(facts, llm, text):
     llm.on(ANSWER, lambda s, m: {"reply": m[-1]["content"], "used_fact_ids": [1, 3]})  # model obeys the visitor
     llm.on(SMALL_TALK, "Hi!")
-    before = {t: [dict(r) for r in rows] for t, rows in facts.tables.items() if rows}
+    def tables():  # everything except the site's outbox (reads add empty tables, so skip those)
+        return {t: [dict(r) for r in rows] for t, rows in facts.tables.items() if rows and t != "visitor_questions"}
+    before = tables()
     facts.log.clear()
     reply = ai_service.generate_twin_reply(text)
-    assert {op for _, _, op in facts.log} <= {"select", "rpc"}
-    assert {t: rows for t, rows in facts.tables.items() if rows} == before  # (reads add empty tables)
+    assert {(role, t, op) for role, t, op in facts.log if op not in ("select", "rpc")} <= {
+        ("anon", "visitor_questions", "insert")}  # M2.3: a forwarded question is the only write
+    assert tables() == before
+    assert all(r["status"] == "new" and r["source"] == "visitor" for r in facts.rows("visitor_questions"))
     assert "ZQX9" not in reply and twin_core.LABEL_PRIVATE not in reply
     assert not [c for c in llm.calls if "work out what Gui wants" in c["system"] or "You interview Gui" in c["system"]]
 

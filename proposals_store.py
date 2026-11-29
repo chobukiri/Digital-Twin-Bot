@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator
 
 from database import supabase_admin
@@ -91,6 +91,16 @@ def update_payload(proposal_id: int, payload: dict[str, Any]) -> dict[str, Any] 
     """Replace a PENDING proposal's payload (Edit text, topic change). None if not pending."""
     rows = (
         _client().table("proposals").update({"payload": payload})
+        .eq("id", proposal_id).eq("status", "pending").execute().data
+    )
+    return rows[0] if rows else None
+
+
+def extend(proposal_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Replace a PENDING proposal's payload and restart its 48 hours (a forwarded question asked again)."""
+    rows = (
+        _client().table("proposals")
+        .update({"payload": payload, "expires_at": (datetime.now(timezone.utc) + timedelta(hours=48)).isoformat()})
         .eq("id", proposal_id).eq("status", "pending").execute().data
     )
     return rows[0] if rows else None

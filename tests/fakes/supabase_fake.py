@@ -44,6 +44,8 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "term_aliases": {"status": lambda: "active", "created_by": lambda: "owner", "created_at": now},
         "custom_keywords": {"status": lambda: "active", "created_at": now},
         "categories": {"status": lambda: "active", "parent_id": lambda: None, "created_at": now},
+        "visitor_questions": {"status": lambda: "new", "source": lambda: "visitor", "kind": lambda: None,
+                              "proposal_id": lambda: None, "handled_at": lambda: None, "created_at": now},
         "bot_status": {"state": lambda: "quit", "last_seen": lambda: None, "note": lambda: None,
                        "start_requested_at": lambda: None, "updated_at": now},
     }.get(table, {"created_at": now})
@@ -58,6 +60,10 @@ ANON_POLICIES: dict[str, dict[str, Callable[[dict], bool]]] = {
     "code_vault": {"read": lambda r: True},
     "engineering_journal": {"read": lambda r: True},
     "analytics_log": {"read": lambda r: True, "insert": lambda r: r.get("event_type") == "Visitor Chat"},
+    # sql/09: insert only, and only these columns (column grant); the rest take their defaults.
+    "visitor_questions": {"insert": lambda r: set(r) <= {"question", "kind"}
+                          and 1 <= len(str(r.get("question", "")).strip()) <= 500
+                          and r.get("kind") in (None, "no_info", "not_understood")},
     # categories, proposals, unknown_terms, bot_status: no policies.
 }
 
@@ -131,7 +137,8 @@ class FakeQuery:
         self._columns = None if cols == ["*"] else cols
         return self
 
-    def insert(self, values: dict[str, Any]) -> "FakeQuery":
+    def insert(self, values: dict[str, Any], returning: str = "representation") -> "FakeQuery":
+        self._returning = getattr(returning, "value", returning)
         self._op, self._values = "insert", dict(values)
         return self
 
@@ -226,7 +233,13 @@ class FakeQuery:
                 if not (policy and policy(self._values)):
                     raise FakeAPIError(f"new row violates row-level security policy for table {self._table}")
             self._check_unique(self._values)
-            return _Result([db._insert(self._table, dict(self._values))])
+            row = db._insert(self._table, dict(self._values))
+            if self._returning == "minimal":
+                return _Result([])
+            if role != "service" and not self._visible(row):
+                # PostgREST reads the new row back by default; without read access that fails.
+                raise FakeAPIError(f"new row violates row-level security policy for table {self._table}")
+            return _Result([row])
 
         if self._op == "update":
             if role != "service":

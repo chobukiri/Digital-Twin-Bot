@@ -35,6 +35,7 @@ import facts_store
 import llm
 import proposals_store
 import twin_core
+import untrusted
 import vocab
 
 logger = logging.getLogger(__name__)
@@ -812,6 +813,9 @@ def _pending_line(row: dict[str, Any]) -> str:
     kind = row["kind"]
     if kind == "alias":
         return f"🧠 learn word **{p.get('alias')}** → **{p.get('canonical')}**"
+    if kind == "answer" and p.get("visitor"):  # a visitor's words: inert inline code (M2.2)
+        shown = untrusted.clean(str(p.get("question", "")), 80).replace("`", "ˋ").replace("\n", " ")
+        return f"🌐 visitor asked: `{shown}`"
     if kind == "answer":
         return f"💡 teach an answer: {str(p.get('question', ''))[:80]}"
     action = p.get("action")

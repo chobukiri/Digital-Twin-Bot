@@ -14,6 +14,7 @@ import requests
 
 import twin_core
 import untrusted
+import visitor_questions
 from database import get_setting, supabase
 
 logger = logging.getLogger(__name__)
@@ -96,12 +97,20 @@ def log_visitor_question(question: str) -> None:
         logger.warning("Could not log visitor question: %s", exc)
 
 
+FORWARDED_NOTE = "I've passed your question on to Gui, so the answer may be here next time."
+
+
 def generate_twin_reply(question: str) -> str:
     """The site chat's reply to one visitor message, as markdown, with its source label.
 
     Public facts only. The visitor's earlier messages are not passed on: answer_question drops
-    history for the public audience. Unknown words are not recorded yet (the site can't write
-    `unknown_terms`; that comes with question forwarding, M2.3).
+    history for the public audience. A question the public facts can't answer is forwarded to the
+    owner (M2.3: sql/09, then a card in #twin-review); the reply says so only if that worked. The
+    reply is the same whether or not a word was understood (audit P6).
     """
-    reply = twin_core.answer_question(untrusted.clean(question), audience="public", record_unknown=False)
-    return f"**{reply.label}**\n\n{reply.text}" if reply.label else reply.text
+    question = untrusted.clean(question)
+    reply = twin_core.answer_question(question, audience="public", record_unknown=False)
+    text = f"**{reply.label}**\n\n{reply.text}" if reply.label else reply.text
+    if reply.kind in visitor_questions.KINDS and visitor_questions.submit(question, reply.kind):
+        text += "\n\n" + FORWARDED_NOTE
+    return text

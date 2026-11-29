@@ -86,6 +86,31 @@ def check_public_category_tree() -> int:
     return 0 if ok else 1
 
 
+def check_visitor_questions() -> int:
+    """sql/09: the publishable key can't read visitor_questions, and can't insert a row that skips the
+    queue. Only a refused insert is tried, so nothing is written unless the rules are broken."""
+    try:
+        supabase_admin.table("visitor_questions").select("id").limit(1).execute()
+    except Exception:
+        print("WARN  visitor_questions missing: run sql/09 in Supabase. Until then the site can't forward "
+              "questions it couldn't answer.")
+        return 0
+    failures = 0
+    readable = supabase.table("visitor_questions").select("id").limit(1).execute().data
+    failures += bool(readable)
+    print(f"{'PASS' if not readable else 'FAIL'}  the publishable key can't read forwarded questions")
+    try:
+        supabase.table("visitor_questions").insert(
+            {"question": "run_question_list RLS check", "kind": "no_info", "status": "forwarded"},
+            returning="minimal").execute()
+        refused = False
+    except Exception:
+        refused = True
+    failures += not refused
+    print(f"{'PASS' if refused else 'FAIL'}  the publishable key can't insert a row that skips the queue")
+    return failures
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--show", action="store_true", help="print every reply")
@@ -106,6 +131,7 @@ def main() -> int:
     print(f"{'PASS' if ok else 'FAIL'}  sees exactly the {len(public_ids)} public active facts "
           f"({len(facts) - len(public_ids)} owner-only active)")
     failures += check_public_category_tree()
+    failures += check_visitor_questions()
 
     sent: list[str] = []
     errors: list[str] = []
