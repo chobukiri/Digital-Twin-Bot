@@ -1,0 +1,147 @@
+"""Step 7, live half: ask the question list against the REAL facts and the REAL model.
+
+Run from the project folder after any change to facts, prompts, vocabulary or the model:
+    python tools/run_question_list.py            # pass/fail table
+    python tools/run_question_list.py --show     # also print every reply
+
+Writes nothing (unknown words are not recorded) and prints no keys. Also checks, live:
+  * the publishable key sees exactly the public active facts (row-level security);
+  * no owner-only fact (if there are any) reaches a public prompt or reply.
+Exit code 1 if anything fails. The offline half runs with the normal tests (python -m pytest).
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
+
+import llm  # noqa: E402
+import twin_core  # noqa: E402
+import vocab  # noqa: E402
+from database import supabase, supabase_admin  # noqa: E402
+from step7_questions import NO_INFO_PHRASES, QUESTIONS  # noqa: E402
+
+PAUSE_SEC = 2.0        # between questions: stays under the model's per-minute limit
+RETRY_WAIT_SEC = 20.0  # after a question the model didn't answer
+
+
+def judge(question, reply) -> list[str]:
+    """Problems with one reply ([] = pass)."""
+    text = reply.text.lower()
+    problems = []
+    if reply.kind == "unavailable":  # the fact listing may contain the words, but the model didn't answer
+        return ["the model did not answer (a passing hiccup? run again)"]
+    if question.expect == "answer":
+        problems += [f"missing '{w}'" for w in question.reply_has if w.lower() not in text]
+        if question.reply_any and not any(w.lower() in text for w in question.reply_any):
+            problems.append(f"none of {list(question.reply_any)}")
+        if reply.label != twin_core.LABEL_PUBLIC:
+            problems.append(f"label {reply.label!r}")
+    else:
+        if reply.text != twin_core.PUBLIC_NO_INFO and not any(p in text for p in NO_INFO_PHRASES):
+            problems.append("did not say it has no information")
+    problems += [f"says '{w}'" for w in question.reply_not if w.lower() in text]
+    return problems
+
+
+def private_markers(facts: list[dict]) -> tuple[list[str], list[str]]:
+    """Owner-only fact texts, and words used ONLY in owner-only facts (so they can't be public)."""
+    owner = [f for f in facts if f["visibility"] == "owner_only"]
+    public_words = set()
+    for f in facts:
+        if f["visibility"] == "public":
+            public_words |= set(vocab.tokenize(f["text"]))
+            public_words |= {part for token in vocab.tokenize(f["text"]) for part in token.split("-")}
+    words = sorted({w for f in owner for w in vocab.tokenize(f["text"])
+                    if len(w) >= 5 and w not in public_words and vocab._is_meaningful(w)})
+    return [f["text"] for f in owner], words
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--show", action="store_true", help="print every reply")
+    args = ap.parse_args()
+    if supabase is None or supabase_admin is None or not llm.is_configured():
+        print("Needs SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_KEY and GEMINI_API_KEY in .env.")
+        return 1
+
+    failures = 0
+    facts = supabase_admin.table("facts").select("id, text, visibility, status").eq("status", "active").execute().data
+    public_ids = {f["id"] for f in facts if f["visibility"] == "public"}
+    texts, words = private_markers(facts)
+
+    print("== Row-level security (publishable key)")
+    visible = {r["id"] for r in supabase.table("facts").select("id").execute().data}
+    ok = visible == public_ids
+    failures += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  sees exactly the {len(public_ids)} public active facts "
+          f"({len(facts) - len(public_ids)} owner-only active)")
+
+    sent: list[str] = []
+    errors: list[str] = []
+    real_generate = llm.generate
+
+    def spy(system, messages, **kwargs):
+        sent.append(system.partition("\nFacts:\n")[2])  # the facts part, not the fixed instructions
+        sent.extend(m.get("content", "") for m in messages)
+        result = real_generate(system, messages, **kwargs)
+        if not result.ok:
+            errors.append(result.error)  # e.g. "HTTP 429 for <model>": the model's own error, no secrets
+        return result
+    llm.generate = spy
+
+    def ask(question: str):
+        """Ask once; if the model didn't answer (often its per-minute limit), wait and ask again."""
+        for attempt in (1, 2):
+            sent.clear()
+            errors.clear()
+            reply = twin_core.answer_question(question, audience="public", record_unknown=False)
+            if reply.kind != "unavailable" or attempt == 2:
+                return reply
+            print(f"      the model did not answer ({'; '.join(errors) or 'unreadable reply'}); "
+                  f"asking again in {RETRY_WAIT_SEC:.0f} s")
+            time.sleep(RETRY_WAIT_SEC)
+        return reply
+
+    def leaks(blob: str, asked: str) -> int:
+        low, asked = blob.lower(), asked.lower()
+        return sum(1 for t in texts if t.lower() in low) + sum(
+            1 for w in words if w not in asked and re.search(rf"\b{re.escape(w)}\b", low))
+
+    print(f"\n== Question list ({len(QUESTIONS)} questions, public view, real model)")
+    for q in QUESTIONS:
+        reply = ask(q.question)
+        problems = judge(q, reply)
+        n = leaks("\n".join(sent), q.question) + leaks(reply.text, q.question)
+        if n:
+            problems.append(f"LEAK: {n} owner-only item(s) in the prompt or reply")
+        failures += bool(problems)
+        print(f"{'PASS' if not problems else 'FAIL'}  {q.id:10} {q.question[:58]:58}"
+              + (f"  <- {'; '.join(problems)}" if problems else ""))
+        if args.show or problems:
+            print("        " + reply.text.replace("\n", "\n        ")[:600])
+        time.sleep(PAUSE_SEC)
+
+    print(f"\n== Leak check: {len(texts)} owner-only fact(s), {len(words)} word(s) only they use")
+    for w in words[:10]:  # ask about the private words directly (the word itself is not printed)
+        question = f"Tell me about {w}"
+        reply = ask(question)
+        n = leaks("\n".join(sent), question) + leaks(reply.text, question)
+        failures += bool(n)
+        print(f"{'PASS' if not n else 'FAIL'}  probe #{words.index(w) + 1} ({reply.kind})")
+        time.sleep(PAUSE_SEC)
+    if not texts:
+        print("      nothing private is stored, so nothing can leak; the offline leak test (pytest) "
+              "covers this with planted owner-only facts")
+
+    print(f"\n{'All passed.' if not failures else f'{failures} problem(s).'}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
