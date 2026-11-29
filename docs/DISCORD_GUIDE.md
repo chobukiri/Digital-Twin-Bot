@@ -1,8 +1,14 @@
 # Discord quick guide (for the pinned message in #commands)
 
-Paste each block below as its own message (each fits Discord's 2,000-character limit), then pin
-the first one. Update this file when commands change (`!commands` in #twin-console is generated
-from the code and is always current).
+The three messages are in `docs/discord_guide/message_1.md`, `message_2.md` and `message_3.md`,
+each under Discord's 2,000-character limit. Either:
+- **let the bot post them:** `python tools/post_discord_guide.py --post` (posts all three in
+  #commands and pins the first), or
+- **paste by hand:** open each file, copy ALL of it, and send it as its own message (three
+  separate messages; don't combine them).
+
+This file shows all three together for reading. Update the three files when commands change
+(`!commands` in #twin-console is generated from the code and is always current).
 
 ---
 

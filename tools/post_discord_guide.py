@@ -1,0 +1,70 @@
+"""Post the quick guide (docs/discord_guide/message_1..3.md) in #commands, as three messages,
+and pin the first one. The bot posts it, so nothing has to be copied by hand.
+
+    python tools/post_discord_guide.py            # shows what it would post (no changes)
+    python tools/post_discord_guide.py --post     # posts the three messages and pins the first
+
+Uses the main bot's token from .env (never printed). The bot must be able to see #commands and
+send messages there (and Manage Messages to pin). Each message is checked against Discord's
+2,000-character limit first.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from database import get_setting  # noqa: E402
+
+API = "https://discord.com/api/v10"
+GUIDE = ROOT / "docs" / "discord_guide"
+CHANNEL_NAME = "commands"
+
+
+def messages() -> list[str]:
+    files = sorted(GUIDE.glob("message_*.md"))
+    texts = [f.read_text(encoding="utf-8").strip() for f in files]
+    for f, t in zip(files, texts):
+        if len(t) > 2000:
+            raise SystemExit(f"{f.name} is {len(t)} characters; Discord allows 2,000.")
+    return texts
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--post", action="store_true", help="post the messages (otherwise only show them)")
+    args = ap.parse_args()
+    texts = messages()
+    token, console = get_setting("DISCORD_BOT_TOKEN"), get_setting("TWIN_CONSOLE_CHANNEL_ID")
+    auth = {"Authorization": f"Bot {token}"}
+    guild = requests.get(f"{API}/channels/{console}", headers=auth, timeout=10).json().get("guild_id")
+    channels = requests.get(f"{API}/guilds/{guild}/channels", headers=auth, timeout=10).json()
+    target = next((c for c in channels if c.get("name") == CHANNEL_NAME and c.get("type") == 0), None)
+    if target is None:
+        print(f"No text channel named #{CHANNEL_NAME} found (or the bot can't see it).")
+        return 1
+    for i, t in enumerate(texts, 1):
+        print(f"message {i}: {len(t)} characters")
+    if not args.post:
+        print(f"Would post {len(texts)} message(s) in #{CHANNEL_NAME} and pin the first. Run with --post.")
+        return 0
+    first = None
+    for t in texts:
+        r = requests.post(f"{API}/channels/{target['id']}/messages", headers=auth, timeout=10,
+                          json={"content": t, "allowed_mentions": {"parse": []}})
+        if r.status_code >= 300:
+            print(f"Posting failed (HTTP {r.status_code}): does the bot have Send Messages in #{CHANNEL_NAME}?")
+            return 1
+        first = first or r.json()["id"]
+    pin = requests.put(f"{API}/channels/{target['id']}/pins/{first}", headers=auth, timeout=10)
+    print("Posted." + (" Pinned the first message." if pin.status_code < 300
+                       else f" Couldn't pin it (HTTP {pin.status_code}): pin it by hand, or give the bot Manage Messages."))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
