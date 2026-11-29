@@ -29,8 +29,8 @@ PROMPT_RULE = (
 
 # Control characters (except newline and tab), zero-width characters and bidi controls.
 _INVISIBLE_RE = re.compile(
-    "[\u0000-\u0008\u000b-\u001f\u007f-\u009f­؜᠎​-‏‪-‮"
-    "⁠-⁩﻿￹-￻]"
+    "[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e"
+    "\u2060-\u2069\ufeff\ufff9-\ufffb]"
 )
 _TAG_RE = re.compile(rf"<\s*/?\s*{TAG}", re.IGNORECASE)
 _BLANK_LINES_RE = re.compile(r"\n{3,}")

@@ -72,7 +72,7 @@ const NO_PINGS = { parse: [] as string[] };
 const SESSION_RE = /^[A-Za-z0-9-]{8,64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const INVISIBLE =
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f­؜᠎​-‏‪-‮⁠-⁩﻿￹-￻]/g;
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\ufff9-\ufffb]/g;
 
 export const SESSION_ACTIONS: Record<string, [string, number | null]> = {
   a10: ["add", 10], a25: ["add", 25], a50: ["add", 50], unl: ["unlimited", null], no: ["deny", null],
