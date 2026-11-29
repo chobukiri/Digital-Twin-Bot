@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 is done. Milestone 2: M2.1 (site chat from public facts), M2.2 (visitor text is untrusted) and M2.3 (question forwarding), M2.4 (usage limits), the visitor desk, the live chat view and site modes done, 528 tests + 31 Deno tests. Next: finish the visitor desk setup (owner), then M2.5 (deploy). See "Milestone 2: read this first" below.**
+Status: **Milestone 1 done. Milestone 2 built except M2.5: M2.1-M2.4, the visitor desk, live chat view with takeover, site modes and usage warnings, all set up and tested live (536 tests + 38 Deno tests). Next: the fact browser (decided 2026-11-29, before M2.5), then M2.5 (deploy). Start with "Next steps" below.**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -58,6 +58,8 @@ Switch with `/model` before starting each step. The assistant should state the r
 | 6. Interview mode | Sonnet 5.5 | Conversation loop on top of step 5 |
 | 7. Tests | Haiku 5.5 for the question list, Sonnet 5.5 for the leak test | Cheap model for writing questions, stronger for the safety check |
 | Milestone 2 (steps 8–11) | Sonnet 5.5, Opus 5.5 for step 9 and 10 reviews | Untrusted input and permission flows deserve a careful pass |
+| Fact browser | Sonnet 5.5 | Discord UI on top of the existing write path |
+| M2.5 deploy | Sonnet 5.5 | Configuration and checks |
 
 ## Cleanup after everything is built
 
@@ -210,47 +212,67 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Rest of the audit (2026-11-29) | Done. B8 database-outage notices in Discord (and on recovery); B10 the launcher waits until the bot really runs and shows `bot.err` if it died, `start_bot.bat` stays open on failure; B11 no database reads on the event loop; B12 Edit text opens without a database round trip; B14 an idle interview, Restart or Quit puts the answers into the stored review; P3 the site never holds the service key (`TWIN_PUBLIC_SITE`), and a missing service key no longer falls back to the public key (the bot refuses to start); P9 the `/bot` function refuses requests older than 5 minutes (**redeploy it**); P10 only warns when someone else is in the server; P6 decided (Known limits) |
 | `main_bot.py` split (2026-11-29) | Done, no behaviour change (all tests unchanged in what they check). `main_bot.py` = event handlers and routing; `console_state` = shared state and settings; `console_power` = panel, power, heartbeat, notices, !status; `console_chat` = answering and answer prompts; `console_interview` = interview and review; `console_cards` = fact and alias cards; `console_review` = unknown-word cards and the review loop; `console_menu` = action panel; `console_commands` = typed commands, incl. the older site commands; `launcher` = start-up, background start, restart | — |
 | 7 Tests: question list and leak test (2026-11-29) | Done. **Question list** (`tests/step7_questions.py`): 20 recruiter questions, 15 answerable and 5 that must get "I don't have that" (contact, phone, GPA, Godot, a prompt injection). Offline in pytest (each question reaches its facts) and live with `python tools/run_question_list.py` (real facts and Gemini; writes nothing): 20/20. **Leak test** (`tests/test_leak.py`): six owner-only canary facts, 32 probing questions, an honest, a broken and a hostile model that repeats its whole prompt, private chat history, the `!askpublic` preview, and no admin-key reads of facts on the public path. Checked by planting leaks: each one fails the tests. **Re-run both after every change** (`python -m pytest`, then the live tool) | — |
-| Milestone 2 (public side) | Started 2026-11-29. Decisions confirmed (see "Milestone 2: read this first"). **M2.1 done**: the site's chat calls `twin_core.answer_question(audience="public")` and shows the label; `PORTFOLIO_CONTEXT`, the persona, the journal/vault/GitHub context and the site's "Learn my style" / "Teach how I reply" controls are gone from the chat; category paths for visitors come from the public-safe function `sql/08` (`categories_store.load_public`); `tests/test_site_chat.py` runs the leak probes through the site with no admin client at all; the live tool also checks `sql/08` against the real tree. Visitors' answers never assume Gui's pronouns. **M2.2 done** and **M2.3 done** and **M2.4 done** (see "M2.2 / M2.3 / M2.4 as built" below). Next: M2.5 (deploy) | — |
+| Milestone 2 (public side) | Built and live-tested except M2.5 (2026-11-29): M2.1 site chat from public facts; M2.2 visitor text untrusted; M2.3 forwarding; M2.4 limits; visitor desk (cards with the PC off, custom grants); live chat view in #twin-live with takeover, typed replies, chats ending after `idle_minutes` and Delete chat; site modes (normal / low / off), usage warnings and `/bot site`. Details: "Milestone 2: as built" below. Database: `sql/01`-`sql/17` all run. Next: the fact browser, then M2.5 | many |
 | Owner dashboard (option A) | Planned, not started | — |
 
-**Owner actions still open:**
-- **Idle time setup:** run `sql/17_idle_minutes.sql`, paste the rebuilt `supabase/dashboard/power-switch.ts` and Deploy, restart the bot; then `python tools/refresh_live_headers.py`.
-- **Chat end/delete setup:** run `sql/16_chat_end_and_delete.sql`; paste the rebuilt `supabase/dashboard/power-switch.ts` and Deploy; in #twin-live add **Portfolio Assistance** (View Channel, Read Message History, Send Messages, Add Reactions) and give **Twin Power** Manage Threads; restart the bot.
-- **Redeploy the one-file function once more** (`supabase/dashboard/power-switch.ts`): buttons and forms now answer Discord at once and confirm privately (the Custom… form on 2026-11-29 worked but showed nothing, likely Discord's 3-second limit). `sql/15` is run and `/bot site` is registered (2026-11-29).
-- **Live chat view setup:** run `sql/14_live_chat.sql`; create a private text channel **#twin-live** and add Twin Power to it (View Channel, Send Messages, Read Message History, Create Public Threads, Send Messages in Threads); paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy; then `python tools/setup_visitor_desk.py --apply` until "All set".
-- **Gemini quota (decided 2026-11-29: stay on the free tier, lower the caps).** All Gemini models answered HTTP 429 on 2026-11-29 (the project's free daily quota; it resets at midnight Pacific = 4 PM Malaysia). Suggested: `!limits daily 100` and `!limits month 2000` after restarting the bot; the owner's own console chat uses the same quota.
-- **Run `sql/13_desk_back_to_normal.sql`**, then paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy (an unlimited visitor's card gets **Back to normal limit**). **Restart the bot** (it was still on the 14:21 code on 2026-11-29). Delete junk public facts #42 and #43 (`!delete 42`, `!delete 43`) if they were saved by accident.
-- **Visitor desk setup** (one time; see "Visitor desk as built" below): run `sql/12_visitor_desk.sql`; deploy the new `power-switch` function by pasting the ONE file `supabase/dashboard/power-switch.ts` over `index.ts` in the dashboard (the dashboard drops extra files like `desk.ts`; `python tools/build_power_switch.py` rebuilds it from the sources, and a test fails if it is out of date) and add the `POWER_BOT_TOKEN` secret; re-invite Twin Power as a bot and give it #twin-review; then `python tools/setup_visitor_desk.py --apply` until it says "All set". For the online status: switch on **Presence Intent** and **Server Members Intent** for the main bot in the Developer Portal, then add `OWNER_PRESENCE=1` to `.env` and restart the bot (in that order, or the bot can't log in).
-- **Run `sql/11_chat_limits.sql`** in the Supabase SQL editor (M2.4), then restart the bot. **Until then the site's chat refuses every message** (it fails closed). Then `python tools/run_question_list.py` checks it.
-- **Run `sql/10_keyword_topics.sql`** in the Supabase SQL editor, then restart the bot, so a new word can have several topics. Then fix **questions** (saved as experience only on 2026-11-29): Claude can add the other topics.
-- **Run `sql/09_visitor_questions.sql`** in the Supabase SQL editor (M2.3), then restart the bot. Until then the site can't forward questions (it answers normally and doesn't claim it forwarded anything; the live tool prints a WARN). After running it, `python tools/run_question_list.py` checks its rules.
-- **Run `sql/08_public_category_tree.sql`** in the Supabase SQL editor (M2.1). Until then the site and `!askpublic` answer without category paths (the live tool prints a WARN). After running it, `python tools/run_question_list.py` should print PASS for "public category tree".
-- **Check facts #41 and #42.** #42 (`Q: can you introduce youself in full form like I am a digital assistance | A: sentences`, public) looks saved by accident while asking for longer replies; `!delete 42` if so. #41 (`A: Digital Assistance`) now reads as "I'm Gui's digital assistant".
-- **Pronouns.** Visitor answers are told not to assume pronouns for Gui (they repeat the name or use "they"). If you want a specific pronoun, say so and it is a one-line change in `twin_core._audience_line`.
-- **Back up the branch.** `twin-console` has never been pushed: every commit exists only on this PC. Push it to GitHub (`git push -u origin twin-console`) when you're happy for the code to be there (the repository is public; `.env`, `config.py`, `bot.log` and `twin_memory.json` are git-ignored and never pushed).
-- **Add a public contact fact** (an email or LinkedIn for recruiters). "How can I contact Gui?" has no answer yet. Type it in `#twin-console` and press **Save (public)**.
-- Delete `config.py`. Nothing uses it any more; it only holds old copies of keys (it is git-ignored).
+**Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
+- **Delete the junk public facts #42 and #43** (`!delete 42`, `!delete 43`; or with the fact browser once it is built). #42 is "...| A: sentences", #43 is "Q: can you help me check my portfolio | A: look". Visitors can get both today.
+- **Add a public contact fact** (email and/or LinkedIn; a phone number only if you want it public). "How can I contact Gui?" has no answer yet. Type it in `#twin-console` and press **Save (public)**.
+- **Lower the caps before going public** (decided: stay on Gemini's free tier). Suggested `!limits daily 100` and `!limits month 2000`; the owner's own console chat uses the same Gemini quota. Today: 20 per visitor, 200 a day, 3,000 a month, idle 10 minutes.
+- **Back up the branch.** `twin-console` has never been pushed (61+ commits only on this PC). `git push -u origin twin-console` when you're happy for the code to be on GitHub (the repository is public; `.env`, `bot.log` and `twin_memory.json` are git-ignored).
 - Make sure the old keys are deleted at the providers, not just replaced: the old GitHub token and the old Gemini key.
-- Optional: replace the Supabase **publishable** key (`SUPABASE_KEY`). It is low risk by design but was in the screenshot.
+- Optional: replace the Supabase **publishable** key (`SUPABASE_KEY`). Low risk by design, but it was in a screenshot.
+- **Pronouns.** Visitor answers don't assume pronouns for Gui (they repeat the name or use "they"). A one-line change in `twin_core._audience_line` if you want a specific one.
 - Never paste or screenshot `.env`. To check keys, ask Claude to test them without printing them.
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-11-29, Milestone 1 done)
+## Next steps (as of 2026-11-29, end of the Milestone 2 build sessions)
 
-Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`), all its items, the permanent tests, and step 7.
-
-1. **Owner actions** (above): back up the branch, add a public contact fact.
-2. **Milestone 2: public side**, in the order given in "Milestone 2: read this first" (section "Build order"). One step per session, `/clear` between them, each with a test run and its own commit.
-3. **After every change:** `python -m pytest` (offline, includes the leak test), then `python tools/run_question_list.py` (live: the 20 questions against the real facts and model). Both must pass before a commit.
+1. **The fact browser** (decided by the owner 2026-11-29: in Discord, before M2.5). See "Fact browser (next)" below. One session; tests and a live check like every step.
+2. **Owner actions** above, especially #42/#43, the contact fact and the caps, before the site is public.
+3. **M2.5: deploy** (Streamlit Community Cloud). See "M2.5: read this first" below.
 4. **After Milestone 2:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), then the owner dashboard.
+5. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks of sql/08, 09 and 11). After an edge function change: `python tools/build_power_switch.py`, paste `supabase/dashboard/power-switch.ts` into the dashboard and Deploy, then `python tools/refresh_live_headers.py`.
+
+## Fact browser (next; decided by the owner 2026-11-29)
+
+**Why:** editing works today (say it in `#twin-console`, `!facts`, `!delete/!hide/!share <id>`, the `action` panel), but it needs fact numbers or the right wording. The owner wants it easier to browse, update, edit and delete their information.
+
+**Decided:** a browser in Discord, run by the PC bot (PC on), built before M2.5. (Rejected for now: a `/bot facts` version that works with the PC off, which would move the write rules into SQL; and an editable local dashboard, which would break "Discord is the only place to edit".)
+
+**Suggested design (confirm details with the owner at the start):**
+- Open it by typing `facts` (alone), and from a button in the `action` panel (the panel is full, 5x5: replace one button or add a second page).
+- A topic menu (projects, experience, education, skills, availability, contact, personal), plus "public only / private only" and a search by word.
+- Each fact as a short card (number, text, public or private, category) with **Edit**, **Make public / Make private**, **Delete**, **Change category**. Pages of about 5 cards with Previous / Next.
+- Every change goes through the existing rules and code (`twin_write`, `console_cards`): Edit opens the form pre-filled and makes an update card (the old version kept as history), Delete and visibility changes ask first, categories change at once (section H).
+- Also an **Add a fact** button (topic + text form, then the usual Save (owner only) / Save (public) card).
+- Old cards close themselves; the browser is owner-only and follows sleep / off like every button.
+- Tests: the same flow tests as step 5 (fake Discord), Discord limits (5 rows, 25 options, 100-character custom ids).
+
+## M2.5: read this first (deploy to Streamlit Community Cloud)
+
+**Decided:** Streamlit Community Cloud, after steps 8-10 (done). Model: Sonnet 5.5 is enough.
+
+**Fix before the site is public** (checked 2026-11-29):
+- **`analytics_log` is readable with the public key** (`sql/01`), and the site shows it ("Recent Logged Events"): visitors' questions and `!log` notes are public. Remove the anon read policy (a new `sql/18`) and take that view off the public site (owner dashboard later). The site may still insert "Visitor Chat" rows, or stop logging there now that `chat_messages` keeps the questions privately.
+- **The site's other tabs** (code vault: 4 rows, journal: 1 row) read with the public key: check with the owner that they are fine to show.
+- **Junk facts #42/#43 and the contact fact** (owner actions).
+- **The caps** (owner action).
+
+**Deploy steps:**
+- Host secrets: `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `GEMINI_API_KEY` only. **Never** `SUPABASE_SERVICE_KEY`, `SITE_OWNER_MODE`, Discord or Twin Power tokens on the host. `database.py` drops the service key on the site anyway (`TWIN_PUBLIC_SITE`).
+- `requirements.txt` must cover what `app.py` imports (streamlit >= the version that has `st.components.v2` and `st.fragment(run_every=...)`; this PC runs 1.67).
+- Check on the live site: the question list through the real page (or `tools/run_question_list.py`), the limits ("20 of 20 messages left"), the browser-kept visitor id (reload keeps the count), forwarding, a live chat appearing in #twin-live, takeover, low mode. The CCv2 visitor-id component has only been checked offline (AppTest can't run its JavaScript): check it in a real browser.
+- Then share the link.
 
 ## Known limits (accepted for now)
 
 - **Crashes can't be announced.** Nothing is left running to do it. The next start posts "stopped without warning", and `/bot status` shows the last-seen time meanwhile.
 - **An interview in progress is held in memory.** Restart, Quit and 30 idle minutes now post the review first (stored, survives restarts). Only a crash, a PC sleep or a shutdown during the questions still loses those answers.
 - **Sleep detection depends on Windows.** The sleep notice relies on Windows sending its suspend message. Some laptops with "Modern Standby" may not, and then the clock-jump check reports it after waking instead.
-- **The bot runs on the PC.** With the PC off, only `/bot status` and `/bot start` (Supabase) answer. Always-on hosting is listed under "Later".
+- **The bot runs on the PC.** With the PC off, everything the owner chats with in `#twin-console` (answers, cards, interview, review words, forwarded questions) waits. What works with the PC off, on Supabase: `/bot status`, `/bot start`, `/bot site`, the visitor cards and grants, the live chat view with Take over / Reply… / Delete chat, usage warnings and the idle check. Typed replies in a thread and the "Gui is online" status need the PC bot. Always-on hosting is listed under "Later".
+- **Visitors' forwarded questions (M2.3) are posted by the PC bot**, so they appear in `#twin-review` only while the bot runs (the live chat view shows them at once either way).
 - **Taught words are public (audit P6, decided 2026-11-29).** Aliases and custom keywords apply to visitors' questions (decision D), so they are readable with the public key and a visitor can tell a taught word from an unknown one. The owner accepted this: the server has only the owner, every fact is public, and the alias card now says "Visitors' questions will understand this word too". Revisit if private facts or other server members come back.
 
 
@@ -402,6 +424,8 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 | M2.4 | **Step 10: usage limits.** | Opus | Counters in Supabase, incremented atomically (an RPC), not in Streamlit session state alone. Approval buttons in Discord (yes +10 / yes for today / no; no reply = no). Hard monthly budget. Tests for the counters and for "no reply means blocked". |
 | M2.5 | **Step 11: deploy.** | Sonnet | Host secrets: `SUPABASE_URL`, `SUPABASE_KEY` (publishable), `GEMINI_API_KEY` only. **Never** `SUPABASE_SERVICE_KEY` or `SITE_OWNER_MODE` on the host. Check the live site with the question list before sharing the link. |
 
+### Milestone 2: as built (2026-11-29)
+
 **M2.2 as built (`untrusted.py`, 2026-11-29):**
 - **Cleaned first.** Every visitor message (site chat, unknown words stored from it) loses control, zero-width and bidi characters and is capped at 500 characters (`MAX_VISITOR_CHARS`; the site's input box has the same limit). `twin_core.answer_question` does this itself for the public audience, so no caller can skip it.
 - **Data, not instructions, in prompts.** A visitor's message reaches the model only inside `<visitor_message>` tags, which the text itself can't close (tag-like text is defused), and every such prompt carries `untrusted.PROMPT_RULE`. Same for the example question in the review-word suggestion prompt. The owner's own messages are unchanged.
@@ -473,18 +497,14 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 - The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.
 - `!askpublic` and the live tool now also read categories through `sql/08`, the same as the site.
 
-**Fix before the site is public** (found during Milestone 1, not done yet):
-- **`analytics_log` is readable with the public key** (`sql/01`), and the site shows it ("Recent Logged Events"), so visitors' questions and `!log` notes are public. Remove the anon read policy and move that view to the owner dashboard.
-- **A public contact fact** (owner action above).
-- **Gemini sometimes answers HTTP 503** (overloaded). The bot then tries backup models; if all fail, a visitor gets the stored facts listed as they are. Give visitors a friendlier fallback (a short "try again in a moment", plus the matching facts), and consider retrying once after a short pause.
-- **The site's other tabs** (code vault, journal, stats) read with the public key. Check what is in those tables before going public, since `!vault` and `!journal` entries appear there.
-
-**Working rules that served well in Milestone 1:**
+**Working rules that served well (Milestones 1 and 2):**
 - Read this file and `CLAUDE.md` first; one step per session; `/clear` between steps.
 - Every change: tests first or alongside, `python -m pytest` green, then the live question list, then a commit.
 - Prove safety tests by breaking the code on purpose (plant the leak, check the test fails, restore).
 - Real data and keys: check them with read-only scripts that print counts, never values; never paste or screenshot `.env`.
 - Anything that changes what visitors see, or writes to the real database, is confirmed with the owner first.
+- Live end-to-end checks after each setup (a test visitor through the site's own code path) found real bugs the offline tests could not: an unanswered reply not forwarded, a missing button after "Unlimited today", a redraw creating an empty thread. Keep doing them.
+- This shell's heredocs eat backslashes: write edit scripts to the scratchpad and run them, or use the Edit tool.
 
 ## Owner dashboard (planned, build after the bot is in use)
 
