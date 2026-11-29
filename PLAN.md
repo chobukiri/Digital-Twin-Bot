@@ -348,6 +348,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Command menu (`command_menu.py`)
 
+- **Two pages (2026-11-29):** page 1 has the interview menu, facts, categories, ask, unknown words, status, **Chat limits** (`!limits`), **Change a limit…** (a form for `!limits <name> <number>`), **More ›** and **Close**; **More ›** shows page 2 (log, journal, vault, GitHub sync, **‹ Back**, Close). `!commands` also lists the website-chat commands, `/bot site`, and what #twin-review and #twin-live do. The pinned guide for #commands is `docs/DISCORD_GUIDE.md` (three paste-ready messages). The fact browser will need a place on page 1.
 - **Typing `action`** (alone) opens the **action panel**: an **interview topic** dropdown, then Facts, Pending, Delete / Hide / Share a fact, Categories, File a fact, Move / Rename category, Teach a word, Ask, Ask as visitor, New chat, Unknown words, Status, Log, Journal, Vault, GitHub sync, and **Close** (removes the buttons). The panel is full (5 rows of 5), so the bot panel is opened by typing `bot panel`, not from here.
 - **`!commands`** (or `!help`) only lists every command with what it does and how to type it. No buttons: only `action` opens the panel.
 - **Buttons that need input** (a fact number, a question, a category path) open a small form. Code checks the input; a fact number must be a number, for example.

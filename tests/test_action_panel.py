@@ -67,3 +67,30 @@ def test_commands_lists_but_has_no_buttons(bot):
 def test_an_old_menu_button_is_answered_politely(bot):
     inter = press(bot, "tw:cmd:no-such-command:0")
     assert "older version" in inter.replies[0]
+
+
+def test_more_and_back_switch_pages(bot):
+    panel = _panel(bot)
+    press(bot, "tw:cmd:more:0", panel)
+    assert panel.content.startswith("🧰 **Action panel · more**")
+    assert button_id(panel, "tw:cmd:journal:") and button_id(panel, "tw:cmd:back:")
+    press(bot, "tw:cmd:back:0", panel)
+    assert panel.content == bot.console_menu.command_menu.MENU_TEXT and button_id(panel, "tw:cmd:interview:")
+
+
+def test_chat_limits_buttons(bot, db):
+    db.seed("chat_limit_settings", {"id": 1})
+    panel = _panel(bot)
+    press(bot, "tw:cmd:limits:0", panel)
+    assert "Chat limits" in bot.console.texts[-1]
+    press(bot, "tw:cmdm:setlimit:0", panel, fields={"name": "daily", "number": "100"})
+    assert db.rows("chat_limit_settings")[0]["global_daily"] == 100
+
+
+def test_every_command_is_on_a_page_and_in_the_list(bot):
+    from command_menu import BY_KEY, MORE_ROWS, ROWS, commands_text
+    on_pages = {k for rows in (ROWS, MORE_ROWS) for row in rows for k in row}
+    assert set(BY_KEY) <= on_pages
+    text = commands_text()
+    assert all((c.usage or c.cmd) in text for c in BY_KEY.values())
+    assert "/bot site" in text and "#twin-live" in text

@@ -13,22 +13,35 @@ logger = logging.getLogger(__name__)
 
 
 # --- Command menu: every command as a button (`action`, `!commands`) -------------------------
-def menu_view() -> discord.ui.View:
-    view = discord.ui.View(timeout=None)
-    view.add_item(discord.ui.Select(
-        placeholder="🎤 Start an interview about…", row=0, custom_id=f"{state.CID}:cmd:interview:0",
-        options=[discord.SelectOption(label=t, value=t) for t in command_menu.INTERVIEW_TOPICS],
-    ))
-    for row, keys in enumerate(command_menu.ROWS, start=1):
+def _add_rows(view: discord.ui.View, rows, first_row: int) -> None:
+    for row, keys in enumerate(rows, start=first_row):
         for key in keys:
-            if key == command_menu.CLOSE:
-                view.add_item(discord.ui.Button(label="Close", style=discord.ButtonStyle.danger, row=row,
+            if key in command_menu.PANEL_BUTTONS:  # Close / More › / ‹ Back: the panel's own buttons
+                style = discord.ButtonStyle.danger if key == command_menu.CLOSE else discord.ButtonStyle.success
+                view.add_item(discord.ui.Button(label=command_menu.PANEL_BUTTONS[key], style=style, row=row,
                                                 custom_id=f"{state.CID}:cmd:{key}:0"))
                 continue
             c = command_menu.BY_KEY[key]
             style = discord.ButtonStyle.secondary if c.fields else discord.ButtonStyle.primary
             view.add_item(discord.ui.Button(label=c.label, style=style, row=row,
                                             custom_id=f"{state.CID}:cmd:{key}:0"))
+
+
+def menu_view() -> discord.ui.View:
+    """Page 1: the interview menu and the everyday buttons."""
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Select(
+        placeholder="🎤 Start an interview about…", row=0, custom_id=f"{state.CID}:cmd:interview:0",
+        options=[discord.SelectOption(label=t, value=t) for t in command_menu.INTERVIEW_TOPICS],
+    ))
+    _add_rows(view, command_menu.ROWS, 1)
+    return view
+
+
+def more_view() -> discord.ui.View:
+    """Page 2: the site's log, journal, code vault and GitHub sync."""
+    view = discord.ui.View(timeout=None)
+    _add_rows(view, command_menu.MORE_ROWS, 0)
     return view
 
 
@@ -70,6 +83,13 @@ async def handle_menu(interaction: discord.Interaction, area: str, action: str) 
         await interaction.response.defer()
         if interaction.message is not None:
             await interaction.message.edit(content=command_menu.MENU_CLOSED, view=None)
+        return
+    if area == "cmd" and action in (command_menu.MORE, command_menu.BACK):  # switch pages in place
+        await interaction.response.defer()
+        if interaction.message is not None:
+            more = action == command_menu.MORE
+            await interaction.message.edit(content=command_menu.MORE_TEXT if more else command_menu.MENU_TEXT,
+                                           view=more_view() if more else menu_view())
         return
     if command is None:
         await interaction.response.send_message("That button is from an older version.", ephemeral=True)

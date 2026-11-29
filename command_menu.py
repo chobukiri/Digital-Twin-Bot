@@ -76,7 +76,11 @@ COMMANDS: tuple[Command, ...] = (
     Command("unknown", "!unknown", "Unknown words", "words waiting for review"),
     # site and system
     Command("status", "!status", "Status", "is the bot and the database connected"),
-    Command("limits", "!limits", "Chat limits", "see or change the site's chat limits (`!limits visitor 30`)"),
+    Command("limits", "!limits", "Chat limits", "the website chat's limits, this month's use and its mode"),
+    Command("setlimit", "!limits", "Change a limit…", "change one website chat limit",
+            (Field("name", "Which (visitor, daily, month, requests, idle)", "e.g. daily", max_length=10),
+             Field("number", "New number", "e.g. 100", max_length=7)),
+            "{name} {number}", "!limits <visitor|daily|month|requests|idle> <number>"),
     Command("log", "!log", "Log…", "add a note to the analytics log",
             (Field("note", "Event or note", paragraph=True, max_length=500),), "{note}", "!log <note>"),
     Command("journal", "!journal", "Journal…", "add an engineering-journal entry (shown on the site)",
@@ -94,13 +98,21 @@ COMMANDS: tuple[Command, ...] = (
 )
 BY_KEY = {c.key: c for c in COMMANDS}
 
-# Button rows (Discord: at most 5 rows of 5). Row 0 is the interview topic menu.
+# Button rows (Discord: at most 5 rows of 5). Page 1: row 0 is the interview topic menu.
+# "more" / "back" switch pages, "close" removes the buttons (the panel's own buttons, not commands).
+CLOSE, MORE, BACK = "close", "more", "back"
 ROWS: tuple[tuple[str, ...], ...] = (
     ("facts", "pending", "delete", "hide", "share"),
     ("categories", "setcat", "movecat", "renamecat", "alias"),
-    ("ask", "askpublic", "newchat", "unknown", "close"),  # "close" is the panel's own Close button
-    ("status", "log", "journal", "vault", "github"),
+    ("ask", "askpublic", "newchat", "unknown", "status"),
+    ("limits", "setlimit", MORE, CLOSE),
 )
+# Page 2: the site's other tabs and the log.
+MORE_ROWS: tuple[tuple[str, ...], ...] = (
+    ("log", "journal", "vault", "github"),
+    (BACK, CLOSE),
+)
+PANEL_BUTTONS = {CLOSE: "Close", MORE: "More ›", BACK: "‹ Back"}
 INTERVIEW_TOPICS = facts_store.TOPICS
 
 
@@ -124,8 +136,8 @@ def build(command: Command, values: dict[str, str]) -> tuple[str | None, str]:
     return f"{command.cmd} {command.join.format(**clean)}".strip(), ""
 
 
-CLOSE = "close"
 MENU_TEXT = "🧰 **Action panel** · tap one to run it. (`!commands` lists them all with what they do.)"
+MORE_TEXT = "🧰 **Action panel · more** · the site's log, journal, code vault and GitHub sync."
 MENU_CLOSED = "🔒 **Action panel** · closed. Type `action` to open it again."
 
 
@@ -135,6 +147,7 @@ def commands_text() -> str:
         ("Facts", ("facts", "pending", "delete", "hide", "share")),
         ("Categories and words", ("categories", "setcat", "movecat", "renamecat", "alias")),
         ("Chat", ("ask", "askpublic", "newchat", "unknown")),
+        ("Website chat", ("limits", "setlimit")),
         ("Site and system", ("status", "log", "journal", "vault", "github")),
     )
     lines = ["📖 **Commands** · type one, or type `action` for the action panel (a button for each)."]
@@ -145,6 +158,12 @@ def commands_text() -> str:
         for key in keys:
             c = BY_KEY[key]
             lines.append(f"`{c.usage or c.cmd}` · {c.about}")
+    lines.append("`/bot site` · usage and the mode, from any device (PC off too) · "
+                 "`/bot site mode:normal|low|off` · switch the website chat's mode")
+    lines.append("\n**Visitors** (Supabase, works with the PC off)\n"
+                 "#twin-review · a card per visitor: +10 / +25 / +50 / Unlimited today / Custom… / No, and warnings\n"
+                 "#twin-live · a thread per visitor's chat: Take over / Reply… / Hand back / Delete chat… "
+                 "(or type in the thread while the PC bot runs)")
     lines.append("\n**Typed words**\n`action` · the action panel (buttons) · `bot panel` · sleep, restart, turn off · "
                  "`start bot` · turn a sleeping or turned-off bot on · `/bot start` · the same, from any device")
     lines.append("Anything else you type is chat: questions are answered, and facts you state become cards to save.")

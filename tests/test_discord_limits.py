@@ -33,6 +33,9 @@ def test_action_panel_fits(bot):
     view = bot.console_menu.menu_view()
     _check_view(view)
     assert len(_rows(view)) <= 5
+    more = bot.console_menu.more_view()
+    _check_view(more)
+    assert len(_rows(more)) <= 5
 
 
 def test_every_command_form_fits(bot):

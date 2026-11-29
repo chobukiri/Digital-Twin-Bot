@@ -1,0 +1,62 @@
+# Discord quick guide (for the pinned message in #commands)
+
+Paste each block below as its own message (each fits Discord's 2,000-character limit), then pin
+the first one. Update this file when commands change (`!commands` in #twin-console is generated
+from the code and is always current).
+
+---
+
+## Message 1
+
+# 🤖 Digital Twin bot · quick guide
+Commands are typed in #twin-console (only the owner can use them).
+
+## Panels
+**action** · the action panel: a button for every task. Page 1: interview, facts, categories, ask, unknown words, status, **Chat limits**, **Change a limit…**. **More ›** opens page 2: log, journal, vault, GitHub sync (**‹ Back** returns). **Close** hides it.
+**bot panel** · Sleep, Restart, Turn off, Close
+**!commands** · list every command and what it does
+
+## Turning the bot on
+**start bot** · wake or turn on the bot (when the PC is on)
+**/bot start** · the same, from any device or channel
+**/bot status** · is the PC on, and is the bot on, asleep or off?
+If the bot program has quit (PC off, asleep or restarted, or **Quit completely**), start it on the PC: double-click **start_bot.bat**.
+
+## Chatting
+Just type: questions get answered, and facts you state become cards to **Save (owner only)**, **Save (public)**, **Edit** or **Cancel**.
+To change or remove something, say it: "update my internship to May 2027", "delete the hackathon fact". A card asks before anything changes.
+**!facts** · every fact with its number · **!delete / !hide / !share <number>** · remove, make private, make public (each asks first)
+**!interview <topic>** (or the dropdown in **action**) · I ask up to 15 questions, then you review and confirm every answer.
+
+---
+
+## Message 2
+
+## 🌐 Website chat (visitors)
+Visitors' chats run on Supabase, so this works **even with the PC off**.
+
+**#twin-review** · one card per visitor: messages used today and their latest questions. Buttons: **+10 / +25 / +50 / Unlimited today / Custom…** (any number) and **No** once they ask for more. You get a ping only when they ask or reach the limit. Also the usage warnings (20% left, used up, Gemini out of quota) and visitors' questions the site couldn't answer (**Answer (public)** turns your answer into a fact for the next visitor).
+
+**#twin-live** · a thread per visitor with every question and answer as it happens.
+• **Take over** · the bot stops answering that visitor; you answer as Gui
+• **Reply…** · a form, works from the phone · or just **type in the thread** (PC bot on)
+• **Hand back to the bot** · the bot answers again (also by itself after the quiet time)
+• A chat **ends** after the quiet time (10 minutes) or when the visitor closes the tab. Everything is kept until you press **Delete chat…** (it asks first).
+
+---
+
+## Message 3
+
+## 🚦 Limits and modes
+**/bot site** · today's and this month's usage, visitors, open requests and the mode (any device, PC off too)
+**/bot site mode:normal** · the AI answers visitors
+**/bot site mode:low** · no AI: visitors get your notes as written, and their messages reach you in #twin-live
+**/bot site mode:off** · no answers: visitors see the assistant is off and can still leave you a message
+The site switches itself to **low** when today's cap, the monthly budget or Gemini's quota runs out, and back again later. It never overrides a mode you chose.
+
+**!limits** · the limits, this month's use and the mode
+**!limits visitor 20** · messages per visitor per day
+**!limits daily 100** · all visitors together per day
+**!limits month 2000** · the monthly budget (a hard cap)
+**!limits idle 10** · quiet minutes that end a live chat or a takeover
+(or **Chat limits** / **Change a limit…** in the action panel)
