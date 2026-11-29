@@ -86,6 +86,51 @@ async function handle(sub: string): Promise<Response> {
   return reply("⏳ The PC is on. Turning the bot on: it will say **Bot is on** in #twin-console within about 15 seconds.");
 }
 
+// --- answering Discord within its 3 seconds ------------------------------------------------------
+// Discord shows "interaction failed" if the answer takes longer than 3 seconds, which a cold start
+// plus a few database calls can. So buttons and forms are acknowledged at once (type 6 / 5), the
+// work runs afterwards (EdgeRuntime.waitUntil), and the result is delivered through the
+// interaction's webhook: the card or header is updated, and a private confirmation is sent.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+function later(task: () => Promise<void>): void {
+  const run = task().catch((e) => console.error("deferred task failed", e));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(run);
+}
+
+async function webhook(interaction: any, method: string, path: string, body: unknown): Promise<void> {
+  const res = await fetch(`https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}${path}`, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (res.status >= 300) console.warn(`interaction webhook ${method} ${path}: ${res.status}`);
+}
+
+/** Deliver a handler's result after a deferred acknowledgement. */
+async function deliver(interaction: any, result: any): Promise<void> {
+  if (result?.type === 7) {
+    await webhook(interaction, "PATCH", "/messages/@original", result.data);
+    if (result.note) {
+      await webhook(interaction, "POST", "", { content: result.note, flags: EPHEMERAL, allowed_mentions: { parse: [] } });
+    }
+  } else if (result?.data) {
+    await webhook(interaction, "POST", "", { ...result.data, flags: EPHEMERAL });
+  }
+}
+
+/** Run a button/form handler: forms open at once; everything else is acknowledged, then done. */
+function respondLater(interaction: any, opensForm: boolean, run: () => Promise<any>): Promise<Response> | Response {
+  if (opensForm) return run().then((r) => json(r)); // opening a form needs no database: fast
+  later(async () => {
+    try {
+      await deliver(interaction, await run());
+    } catch (e) {
+      console.error("button failed", e);
+      await webhook(interaction, "POST", "", { content: "❌ Something went wrong. Try again in a moment.", flags: EPHEMERAL });
+    }
+  });
+  return json({ type: 6 });
+}
+
 // --- the visitor desk --------------------------------------------------------------------------
 let config: { secret: string; channel_id: string; at: number } | null = null;
 
@@ -183,12 +228,17 @@ Deno.serve(async (req: Request) => {
       const deps = await deskDeps();
       if (!deps) return reply("The visitor desk isn't set up yet (see PLAN.md).");
       const mode = interaction.data.options?.[0]?.options?.find((o: any) => o.name === "mode")?.value ?? null;
-      try {
-        return reply(await siteCommand(deps, mode));
-      } catch (e) {
-        console.error("/bot site failed", e);
-        return reply("❌ Couldn't read or change the site's mode. Did you run sql/15_site_modes.sql?");
-      }
+      later(async () => {
+        let text: string;
+        try {
+          text = await siteCommand(deps, mode);
+        } catch (e) {
+          console.error("/bot site failed", e);
+          text = "❌ Couldn't read or change the site's mode. Did you run sql/15_site_modes.sql?";
+        }
+        await webhook(interaction, "PATCH", "/messages/@original", { content: text, allowed_mentions: { parse: [] } });
+      });
+      return json({ type: 5, data: { flags: EPHEMERAL } }); // "thinking…", privately
     }
     return await handle(sub === "start" ? "start" : "status");
   }
@@ -197,24 +247,18 @@ Deno.serve(async (req: Request) => {
   if ((interaction.type === 3 && liveCustomId.startsWith("vl:")) || (interaction.type === 5 && liveCustomId.startsWith("vlm:"))) {
     const deps = await deskDeps();
     if (!deps) return reply("The visitor desk isn't set up yet (see PLAN.md).");
-    try {
-      return json(interaction.type === 3 ? await handleLiveComponent(deps, interaction) : await handleLiveModal(deps, interaction));
-    } catch (e) {
-      console.error("live button failed", e);
-      return reply("❌ Something went wrong. Try again in a moment.");
-    }
+    const opensForm = interaction.type === 3 && liveCustomId.startsWith("vl:reply:");
+    return await respondLater(interaction, opensForm, () =>
+      interaction.type === 3 ? handleLiveComponent(deps, interaction) : handleLiveModal(deps, interaction));
   }
   // Buttons and the "Custom..." form on visitor desk cards.
   const customId: string = interaction.data?.custom_id ?? "";
   if ((interaction.type === 3 && customId.startsWith("vd:")) || (interaction.type === 5 && customId.startsWith("vdm:"))) {
     const deps = await deskDeps();
     if (!deps) return reply("The visitor desk isn't set up yet (see PLAN.md).");
-    try {
-      return json(interaction.type === 3 ? await handleComponent(deps, interaction) : await handleModal(deps, interaction));
-    } catch (e) {
-      console.error("desk button failed", e);
-      return reply("❌ Something went wrong. Try again in a moment.");
-    }
+    const opensForm = interaction.type === 3 && customId.startsWith("vd:cus:");
+    return await respondLater(interaction, opensForm, () =>
+      interaction.type === 3 ? handleComponent(deps, interaction) : handleModal(deps, interaction));
   }
   return reply("Unknown command.");
 });

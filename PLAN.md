@@ -214,7 +214,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open:**
-- **Site modes setup:** run `sql/15_site_modes.sql`; paste the rebuilt `supabase/dashboard/power-switch.ts` and Deploy; then Claude runs `python tools/register_power_command.py` (adds `/bot site`).
+- **Redeploy the one-file function once more** (`supabase/dashboard/power-switch.ts`): buttons and forms now answer Discord at once and confirm privately (the Custom… form on 2026-11-29 worked but showed nothing, likely Discord's 3-second limit). `sql/15` is run and `/bot site` is registered (2026-11-29).
 - **Live chat view setup:** run `sql/14_live_chat.sql`; create a private text channel **#twin-live** and add Twin Power to it (View Channel, Send Messages, Read Message History, Create Public Threads, Send Messages in Threads); paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy; then `python tools/setup_visitor_desk.py --apply` until "All set".
 - **Gemini quota (decided 2026-11-29: stay on the free tier, lower the caps).** All Gemini models answered HTTP 429 on 2026-11-29 (the project's free daily quota; it resets at midnight Pacific = 4 PM Malaysia). Suggested: `!limits daily 100` and `!limits month 2000` after restarting the bot; the owner's own console chat uses the same quota.
 - **Run `sql/13_desk_back_to_normal.sql`**, then paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy (an unlimited visitor's card gets **Back to normal limit**). **Restart the bot** (it was still on the 14:21 code on 2026-11-29). Delete junk public facts #42 and #43 (`!delete 42`, `!delete 43`) if they were saved by accident.
@@ -453,6 +453,7 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 - Behaviour change for M2.4: when today's cap runs out, the site no longer refuses but goes to low mode; the site-wide 🚦 request (+50) appears only if the owner switches back to normal while the cap is still used up.
 - Bug found by the tests and fixed before shipping: the message that used up a cap was logged as a "message left for Gui" (it was written after the switch to low mode) and pinged the owner.
 - Tests: `tests/test_site_modes.py` (15) and `tests/deno/modes_test.ts` (4); 7 planted faults, all caught.
+- **Answering Discord in time:** card and thread buttons, forms and `/bot site` are acknowledged at once and finished in the background (`EdgeRuntime.waitUntil`), then the card is updated and a private ✅ confirmation is sent ("Allowed 8 more messages today for Visitor 3"). Live question list 2026-11-29 16:00: all 29 checks passed (Gemini's quota back).
 
 **Found in M2.1** (accepted for now):
 - The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.

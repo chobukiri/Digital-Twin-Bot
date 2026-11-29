@@ -154,10 +154,10 @@ function liveUser(interaction: any): string {
   return interaction?.member?.user?.id ?? interaction?.user?.id ?? "";
 }
 
-async function redrawResponse(deps: Deps, session: string, day: string) {
+async function redrawResponse(deps: Deps, session: string, day: string, note: string) {
   const li = await info(deps, session, day);
   if (!li) return liveEphemeral("That chat no longer exists.");
-  return { type: 7, data: { content: headerContent(li), components: headerComponents(li), allowed_mentions: LIVE_NO_PINGS } };
+  return { type: 7, data: { content: headerContent(li), components: headerComponents(li), allowed_mentions: LIVE_NO_PINGS }, note };
 }
 
 /** Take over / Reply... / Hand back on a header (interaction type 3). */
@@ -170,7 +170,9 @@ export async function handleLiveComponent(deps: Deps, interaction: any) {
   const result = await deps.rpc("live_owner", { p_session: p.session, p_day: p.day, p_action: p.action, p_text: null });
   if (result === "expired") return liveEphemeral("⌛ That day is over.");
   if (result !== "ok") return liveEphemeral("That didn't work. Try again.");
-  return await redrawResponse(deps, p.session, p.day);
+  return await redrawResponse(deps, p.session, p.day, p.action === "take"
+    ? "✅ You've taken over: the bot stops answering this visitor. Use Reply… to write to them."
+    : "✅ Handed back: the bot answers this visitor again.");
 }
 
 /** The Reply form (interaction type 5): send the owner's message to the visitor. */
@@ -188,5 +190,5 @@ export async function handleLiveModal(deps: Deps, interaction: any) {
   const result = await deps.rpc("live_owner", { p_session: p.session, p_day: p.day, p_action: "reply", p_text: text.trim() });
   if (result === "expired") return liveEphemeral("⌛ That day is over, so the visitor can't get it.");
   if (result !== "ok") return liveEphemeral("That didn't work. Try again.");
-  return await redrawResponse(deps, p.session, p.day);
+  return await redrawResponse(deps, p.session, p.day, "✅ Sent. The visitor sees it on the site within a few seconds.");
 }

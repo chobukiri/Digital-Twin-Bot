@@ -141,3 +141,15 @@ Deno.test("no live channel set: nothing is posted", async () => {
   eq(await drawLive(w.deps, { session_id: S, day: DAY }), "no live channel");
   eq(w.calls.length, 0);
 });
+
+Deno.test("take over and reply confirm privately", async () => {
+  const w = world({ thread_id: "777" });
+  const take: any = await handleLiveComponent(w.deps, press(liveId("take", w.li)));
+  assert(take.note.startsWith("✅ You've taken over"));
+  const modal: any = await handleLiveComponent(w.deps, press(liveId("reply", w.li)));
+  const sent: any = await handleLiveModal(w.deps, {
+    type: 5, member: { user: { id: OWNER } },
+    data: { custom_id: modal.data.custom_id, components: [{ type: 1, components: [{ type: 4, custom_id: "message", value: "Hi" }] }] },
+  });
+  assert(sent.note.startsWith("✅ Sent."));
+});

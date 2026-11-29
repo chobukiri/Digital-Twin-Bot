@@ -234,3 +234,9 @@ Deno.test("an unlimited visitor can be put back on the normal limit", async () =
   const labels = res.data.components.flatMap((r: any) => r.components.map((b: any) => b.label));
   eq(labels, ["+10", "+25", "+50", "Unlimited today", "Custom…"]);
 });
+
+Deno.test("every decision carries a private confirmation", async () => {
+  const w = world(baseCard({ request: "pending" }));
+  const res: any = await handleComponent(w.deps, press(customId("a25", w.card)));
+  eq(res.note, "✅ Allowed 25 more messages today for Visitor 3.");
+});

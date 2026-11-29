@@ -235,7 +235,14 @@ async function decide(deps: Deps, kind: "session" | "global", session: string | 
   });
   if (result === "bad") return ephemeral("That choice doesn't fit this card.");
   const card = await loadCard(deps, kind, session, day);
-  return { type: 7, data: { content: cardContent(card), components: cardComponents(card), allowed_mentions: NO_PINGS } };
+  const who = kind === "global" ? "all visitors" : `Visitor ${card.visitor_no ?? "?"}`;
+  const note = result === "expired" ? "⌛ That day is over, so nothing changed."
+    : action === "add" ? `✅ Allowed ${amount} more messages today for ${who}.`
+    : action === "unlimited" ? `✅ ${who} can chat as much as they like today (the daily and monthly caps still apply).`
+    : action === "limit" ? `✅ ${who} is back on the normal limit.`
+    : `🚫 Said no for today to ${who}.`;
+  // `note`: a private confirmation sent after the card is updated (index.ts).
+  return { type: 7, data: { content: cardContent(card), components: cardComponents(card), allowed_mentions: NO_PINGS }, note };
 }
 
 function userOf(interaction: any): string {
