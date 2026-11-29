@@ -89,13 +89,40 @@ def test_gui_replies_reach_the_page(world):
     assert again.lines == [] and again.taken_over is True
 
 
-def test_takeover_ends_after_ten_quiet_minutes(world, llm):
+def _age_lines(db, minutes):
+    old = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+    for m in db.rows("chat_messages"):
+        m["created_at"] = old
+
+
+def test_takeover_ends_after_twenty_quiet_minutes_on_both_sides(world, llm):
+    """sql/16: 20 minutes without a message from either side (it was 10 without an owner reply)."""
     site_reply("What is FPS-Mutation?", V)
     take_over(world, minutes_ago=11)
+    _age_lines(world, 11)
+    assert live_chat.updates(V).taken_over is True  # 11 quiet minutes: still Gui's chat
+    take_over(world, minutes_ago=21)
+    _age_lines(world, 21)
     got = live_chat.updates(V)
     assert got.taken_over is False
     assert got.lines[-1]["text"].startswith("Gui has left the chat")
     assert "FPS-Mutation" in site_reply("What is FPS-Mutation?", V)  # the bot answers again
+
+
+def test_a_visitor_message_keeps_the_takeover_alive(world):
+    """Quiet means BOTH sides: a visitor writing at minute 15 keeps Gui's chat going past minute 20."""
+    site_reply("What is FPS-Mutation?", V)
+    take_over(world, minutes_ago=15)
+    _age_lines(world, 15)
+    site_reply("Are you still there?", V)  # a fresh visitor line (logged while taken over)
+    take_over(world, minutes_ago=25)       # Gui's last reply is now 25 minutes old
+    assert live_chat.updates(V).taken_over is True
+
+
+def test_the_page_checks_in(world):
+    site_reply("What is FPS-Mutation?", V)
+    live_chat.updates(V)
+    assert world.rows("chat_usage")[0]["page_seen_at"]
 
 
 def test_updates_fail_softly(world):
@@ -135,3 +162,71 @@ def test_the_page_does_not_poll_for_idle_visitors(world, monkeypatch, tmp_path):
     monkeypatch.setattr(live_chat, "updates", lambda *a: calls.append(a))
     AppTest.from_file("../app.py", default_timeout=30).run()
     assert calls == []  # never chatted: no polling
+
+
+# --- typing a reply in the visitor's thread (sql/16, PC bot) ------------------------------------------------
+class _Thread:
+    def __init__(self, thread_id, parent_id):
+        self.id, self.parent_id, self.sent = thread_id, parent_id, []
+
+    async def send(self, content=None, **kwargs):
+        self.sent.append((content, kwargs))
+
+
+class _Msg:
+    def __init__(self, author_id, channel, content, msg_id=5555):
+        from types import SimpleNamespace
+        self.author = SimpleNamespace(id=author_id, bot=False)
+        self.channel, self.content, self.id, self.reactions = channel, content, msg_id, []
+
+    async def add_reaction(self, emoji):
+        self.reactions.append(emoji)
+
+
+@pytest.fixture
+def thread(bot, world):
+    import console_live
+    site_reply("What is FPS-Mutation?", V)
+    world.rows("chat_usage")[0]["thread_id"] = "777"
+    world.seed("desk_config", {"id": 1, "live_channel_id": "555"})
+    console_live._live_channel.update(id=None, at=0.0)
+    return _Thread(777, 555)
+
+
+def test_typing_in_the_thread_reaches_the_visitor_once(bot, world, thread):
+    from helpers import OWNER_ID, run
+    msg = _Msg(OWNER_ID, thread, "Hi, Gui here!")
+    run(bot.on_message(msg))
+    assert msg.reactions == ["✅"]
+    owner = [m for m in world.rows("chat_messages") if m["role"] == "owner"]
+    assert [(m["text"], m["posted"]) for m in owner] == [("Hi, Gui here!", "5555")]  # stored as already posted
+    got = live_chat.updates(V)
+    assert got.taken_over is True and [x["text"] for x in got.lines][-1] == "Hi, Gui here!"
+
+
+def test_only_the_owner_and_only_live_threads(bot, world, thread):
+    from helpers import OTHER_ID, OWNER_ID, run
+    run(bot.on_message(_Msg(OTHER_ID, thread, "I'm not Gui")))
+    run(bot.on_message(_Msg(OWNER_ID, _Thread(888, 999), "elsewhere")))
+    assert not [m for m in world.rows("chat_messages") if m["role"] == "owner"]
+
+
+def test_typing_in_an_old_days_thread_says_so(bot, world, thread):
+    from helpers import OWNER_ID, run
+    world.rows("chat_usage")[0]["day"] = "2000-01-01"
+    msg = _Msg(OWNER_ID, thread, "late reply")
+    run(bot.on_message(msg))
+    assert msg.reactions == ["⌛"] and "That day is over" in thread.sent[-1][0]
+
+
+# --- the privacy check counts people, not bots -------------------------------------------------------------
+def test_privacy_check_ignores_bot_members(bot, settings):
+    from types import SimpleNamespace
+    settings["POWER_APP_ID"] = "123"
+    owner_bot_and_twin_power = SimpleNamespace(member_count=3, members=[])
+    assert bot.console_power.people_in(owner_bot_and_twin_power) == 1
+    with_members = SimpleNamespace(member_count=3, members=[SimpleNamespace(bot=False), SimpleNamespace(bot=True),
+                                                            SimpleNamespace(bot=True)])
+    assert bot.console_power.people_in(with_members) == 1
+    a_friend = SimpleNamespace(member_count=4, members=[])
+    assert bot.console_power.people_in(a_friend) == 2

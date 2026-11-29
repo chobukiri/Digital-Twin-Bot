@@ -214,6 +214,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open:**
+- **Chat end/delete setup:** run `sql/16_chat_end_and_delete.sql`; paste the rebuilt `supabase/dashboard/power-switch.ts` and Deploy; in #twin-live add **Portfolio Assistance** (View Channel, Read Message History, Send Messages, Add Reactions) and give **Twin Power** Manage Threads; restart the bot.
 - **Redeploy the one-file function once more** (`supabase/dashboard/power-switch.ts`): buttons and forms now answer Discord at once and confirm privately (the Custom… form on 2026-11-29 worked but showed nothing, likely Discord's 3-second limit). `sql/15` is run and `/bot site` is registered (2026-11-29).
 - **Live chat view setup:** run `sql/14_live_chat.sql`; create a private text channel **#twin-live** and add Twin Power to it (View Channel, Send Messages, Read Message History, Create Public Threads, Send Messages in Threads); paste the rebuilt `supabase/dashboard/power-switch.ts` over `index.ts` and Deploy; then `python tools/setup_visitor_desk.py --apply` until "All set".
 - **Gemini quota (decided 2026-11-29: stay on the free tier, lower the caps).** All Gemini models answered HTTP 429 on 2026-11-29 (the project's free daily quota; it resets at midnight Pacific = 4 PM Malaysia). Suggested: `!limits daily 100` and `!limits month 2000` after restarting the bot; the owner's own console chat uses the same quota.
@@ -454,6 +455,14 @@ Done before this point, in order: the improvement audit (`docs/AUDIT_PROMPT.md`)
 - Bug found by the tests and fixed before shipping: the message that used up a cap was logged as a "message left for Gui" (it was written after the switch to low mode) and pinged the owner.
 - Tests: `tests/test_site_modes.py` (15) and `tests/deno/modes_test.ts` (4); 7 planted faults, all caught.
 - **Answering Discord in time:** card and thread buttons, forms and `/bot site` are acknowledged at once and finished in the background (`EdgeRuntime.waitUntil`), then the card is updated and a private ✅ confirmation is sent ("Allowed 8 more messages today for Visitor 3"). Live question list 2026-11-29 16:00: all 29 checks passed (Gemini's quota back).
+
+**Chats end and are kept; typed replies; Delete chat (2026-11-29, sql/16; confirmed by the owner):**
+- Verified live first: while taken over, the visitor's messages appear in the thread and Gui's reply reaches their page; after handing back, the bot's questions and answers keep appearing.
+- **20-minute rule:** a takeover ends after 20 minutes with no message from EITHER side (was: 10 minutes without an owner reply). A chat **ends** after 20 quiet minutes, or about 2 minutes after the visitor's page stops checking in (tab closed; the page's 5-second check now says "still here"). A pg_cron job on Supabase checks every 2 minutes, so it works with the PC off. The thread gets a note only the owner sees ("💤 ... everything is saved"), the header says **Chat ended**; nothing is deleted. A visitor writing again the same day reopens it ("▶️ The visitor is back"). Discord archives a quiet thread after a day; archived threads stay readable.
+- **Typing in the thread:** while the PC bot runs, whatever the owner types in a visitor's #twin-live thread is sent to the visitor as Gui (it takes over like Reply…, ✅ reaction, not repeated in the thread; ⌛ if that day is over). Reply… on the header still works from anywhere. Needs the PC bot added to #twin-live.
+- **Delete chat…** on every header asks first (privately): Yes, delete this chat / Keep it. Yes removes the chat's lines from the database and its thread and header from Discord (Twin Power needs **Manage Threads** in #twin-live). The visitor's message count stays.
+- Fixed: the privacy check counted the Twin Power bot as a person (it is a server member since the visitor desk) and warned wrongly; it now counts people only.
+- Tests: test_live_chat.py now 17, deno live_test.ts 13; 3 planted faults caught. Not testable offline: the SQL of the idle check (pg_cron); checked live after setup.
 
 **Found in M2.1** (accepted for now):
 - The site's chat has no follow-ups: `answer_question` drops history for the public audience (so the owner's private chat can never reach it), which also drops the visitor's own earlier messages. "What about the other one?" on the site gets "I don't have information". Revisit only with a separate, visitor-only history.

@@ -6,6 +6,8 @@
 //   * A database trigger calls drawLive() for every new chat line; it posts the visitor's unposted
 //     lines into the thread in order (live_claim lets only one call post at a time).
 //   * Buttons and the Reply form come back here: handleLiveComponent() / handleLiveModal().
+//   * A chat that went quiet for 20 minutes (or whose tab closed) ENDS (sql/16): the header says so,
+//     everything stays saved, and "Delete chat…" (asked twice) removes the lines, thread and header.
 //
 // The visitor's words are untrusted (M2.2): shown inert in a code block; nothing here may ping.
 import { type Deps, inert } from "./desk.ts";
@@ -18,8 +20,9 @@ export type LiveInfo = {
   taken_over: boolean;
   is_today: boolean;
   live_channel_id: string | null;
+  ended?: boolean;
 };
-type Line = { id: number; role: "visitor" | "bot" | "owner" | "system"; text: string };
+type Line = { id: number; role: "visitor" | "bot" | "owner" | "system" | "note"; text: string };
 
 const LIVE_NO_PINGS = { parse: [] as string[] };
 const LIVE_SESSION_RE = /^[A-Za-z0-9-]{8,64}$/;
@@ -39,21 +42,46 @@ export function parseLiveId(id: string): { prefix: string; action: string; sessi
 
 export function headerContent(info: LiveInfo): string {
   const who = `👀 **Visitor ${info.visitor_no ?? "?"}** · live chat · ${info.day}`;
-  if (!info.is_today) return `${who}\n⌛ This day is over.`;
+  if (!info.is_today) return `${who}\n📁 This day is over. The chat stays saved below until you delete it.`;
+  if (info.ended) {
+    return `${who}\n📁 **Chat ended.** Everything is saved below; nothing is deleted unless you press ` +
+      "**Delete chat…**. If the visitor writes again today, the chat opens again.";
+  }
   return info.taken_over
-    ? `${who}\n🙋 **You have taken over.** The bot isn't answering; your replies go to the visitor. ` +
-      "It hands back by itself after 10 quiet minutes."
+    ? `${who}\n🙋 **You have taken over.** The bot isn't answering; type in the thread (PC bot on) or use ` +
+      "**Reply…**. It hands back by itself after 20 quiet minutes."
     : `${who}\n🤖 The bot is answering. Press **Take over** to answer yourself.`;
 }
 
 export function headerComponents(info: LiveInfo): unknown[] {
-  if (!info.is_today) return [];
   const b = (label: string, action: string, style: number) =>
     ({ type: 2, style, label, custom_id: liveId(action, info) });
-  const row = info.taken_over
-    ? [b("Reply…", "reply", 1), b("Hand back to the bot", "back", 2)]
+  const del = b("Delete chat…", "del", 4);
+  if (!info.is_today) return [{ type: 1, components: [del] }];
+  const row = info.ended ? [b("Reply…", "reply", 1)]
+    : info.taken_over ? [b("Reply…", "reply", 1), b("Hand back to the bot", "back", 2)]
     : [b("Take over", "take", 3), b("Reply…", "reply", 1)];
-  return [{ type: 1, components: row }];
+  return [{ type: 1, components: [...row, del] }];
+}
+
+/** The private "are you sure?" for Delete chat. */
+export function deleteConfirm(info: Pick<LiveInfo, "session_id" | "day">) {
+  return {
+    type: 4,
+    data: {
+      content: "🗑️ **Delete this chat?** Its messages are removed from the database, and its thread and header " +
+        "from Discord. This can't be undone. (The visitor's message count stays.)",
+      flags: 64,
+      allowed_mentions: LIVE_NO_PINGS,
+      components: [{
+        type: 1,
+        components: [
+          { type: 2, style: 4, label: "Yes, delete this chat", custom_id: liveId("delok", info) },
+          { type: 2, style: 2, label: "Keep it", custom_id: liveId("keep", info) },
+        ],
+      }],
+    },
+  };
 }
 
 export function lineContent(line: Line): string {
@@ -61,6 +89,7 @@ export function lineContent(line: Line): string {
   if (line.role === "visitor") return "🧑 **Visitor:**\n```text\n" + inert(text, 500) + "\n```";
   if (line.role === "bot") return ("🤖 **Bot:** " + text).slice(0, 2000);
   if (line.role === "owner") return ("🙋 **You:** " + text).slice(0, 2000);
+  if (line.role === "note") return "🗒️ " + text.slice(0, 500); // the owner's eyes only
   return "ℹ️ " + text.slice(0, 500);
 }
 
@@ -166,6 +195,11 @@ export async function handleLiveComponent(deps: Deps, interaction: any) {
   const p = parseLiveId(interaction?.data?.custom_id);
   if (!p || p.prefix !== "vl") return liveEphemeral("This button is from an older version.");
   if (p.action === "reply") return replyModal({ session_id: p.session, day: p.day });
+  if (p.action === "del") return deleteConfirm({ session_id: p.session, day: p.day });
+  if (p.action === "keep") {
+    return { type: 7, data: { content: "👍 Kept. Nothing was deleted.", components: [], allowed_mentions: LIVE_NO_PINGS } };
+  }
+  if (p.action === "delok") return await deleteChat(deps, p.session, p.day);
   if (p.action !== "take" && p.action !== "back") return liveEphemeral("Unknown choice.");
   const result = await deps.rpc("live_owner", { p_session: p.session, p_day: p.day, p_action: p.action, p_text: null });
   if (result === "expired") return liveEphemeral("⌛ That day is over.");
@@ -173,6 +207,25 @@ export async function handleLiveComponent(deps: Deps, interaction: any) {
   return await redrawResponse(deps, p.session, p.day, p.action === "take"
     ? "✅ You've taken over: the bot stops answering this visitor. Use Reply… to write to them."
     : "✅ Handed back: the bot answers this visitor again.");
+}
+
+/** Delete a chat for good: its lines (database), its thread and its header (Discord). */
+async function deleteChat(deps: Deps, session: string, day: string) {
+  const li = await info(deps, session, day);
+  const thread = await deps.rpc("live_delete", { p_session: session, p_day: day });
+  if (thread === null) return { type: 7, data: { content: "That chat no longer exists.", components: [], allowed_mentions: LIVE_NO_PINGS } };
+  let discordOk = true;
+  if (typeof thread === "string" && thread && !thread.startsWith("making:")) {
+    const t = await deps.discord("DELETE", `/channels/${thread}`); // the thread
+    const h = li?.live_channel_id
+      ? await deps.discord("DELETE", `/channels/${li.live_channel_id}/messages/${thread}`) // its header
+      : { status: 204 };
+    discordOk = (t.status < 300 || t.status === 404) && (h.status < 300 || h.status === 404);
+  }
+  const content = discordOk ? "🗑️ Chat deleted (database and Discord)."
+    : "🗑️ Chat deleted from the database, but Discord refused to remove the thread: give Twin Power " +
+      "**Manage Threads** in #twin-live, or delete the thread by hand.";
+  return { type: 7, data: { content, components: [], allowed_mentions: LIVE_NO_PINGS } };
 }
 
 /** The Reply form (interaction type 5): send the owner's message to the visitor. */

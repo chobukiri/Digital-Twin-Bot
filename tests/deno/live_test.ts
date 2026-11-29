@@ -2,7 +2,7 @@
 // Run:  npx --yes deno@2 test tests/deno/
 import type { Deps } from "../../supabase/functions/power-switch/desk.ts";
 import {
-  drawLive, handleLiveComponent, handleLiveModal, headerComponents, lineContent, type LiveInfo, liveId,
+  drawLive, handleLiveComponent, handleLiveModal, headerComponents, headerContent, lineContent, type LiveInfo, liveId,
   parseLiveId,
 } from "../../supabase/functions/power-switch/live.ts";
 
@@ -39,6 +39,7 @@ function world(over: Partial<LiveInfo> = {}, lines: { id: number; role: string; 
       if (name === "live_set_thread") { li.thread_id = p.p_thread || null; return null; }
       if (name === "live_claim") return queue.splice(0, queue.length);
       if (name === "live_posted") { posted.push([p.p_ids, p.p_message]); return null; }
+      if (name === "live_delete") { owner.push(["delete", null]); const tid = li.thread_id; li.thread_id = null; return tid ?? ""; }
       if (name === "live_owner") {
         owner.push([p.p_action, p.p_text]);
         if (p.p_action === "take" || p.p_action === "reply") li.taken_over = true;
@@ -83,9 +84,10 @@ Deno.test("header buttons follow the takeover state", () => {
   const labels = (li: Partial<LiveInfo>) => (headerComponents({
     session_id: S, day: DAY, visitor_no: 1, thread_id: "1", taken_over: false, is_today: true, live_channel_id: "5", ...li,
   }) as any[]).flatMap((r) => r.components.map((b: any) => b.label));
-  eq(labels({}), ["Take over", "Reply…"]);
-  eq(labels({ taken_over: true }), ["Reply…", "Hand back to the bot"]);
-  eq(labels({ is_today: false }), []);
+  eq(labels({}), ["Take over", "Reply…", "Delete chat…"]);
+  eq(labels({ taken_over: true }), ["Reply…", "Hand back to the bot", "Delete chat…"]);
+  eq(labels({ ended: true }), ["Reply…", "Delete chat…"]);
+  eq(labels({ is_today: false }), ["Delete chat…"]);
 });
 
 Deno.test("line formats: the visitor's words are inert", () => {
@@ -152,4 +154,33 @@ Deno.test("take over and reply confirm privately", async () => {
     data: { custom_id: modal.data.custom_id, components: [{ type: 1, components: [{ type: 4, custom_id: "message", value: "Hi" }] }] },
   });
   assert(sent.note.startsWith("✅ Sent."));
+});
+
+Deno.test("an ended chat says it is saved, and notes are the owner's", () => {
+  const li: LiveInfo = { session_id: S, day: DAY, visitor_no: 2, thread_id: "1", taken_over: false, is_today: true,
+    live_channel_id: "5", ended: true };
+  const header = headerContent(li);
+  assert(header.includes("Chat ended") && header.includes("nothing is deleted unless"));
+  assert(lineContent({ id: 1, role: "note", text: "💤 No messages for 20 minutes" } as any).startsWith("🗒️"));
+});
+
+Deno.test("Delete chat asks first; Keep deletes nothing; Yes deletes the lines, thread and header", async () => {
+  const w = world({ thread_id: "777" });
+  const ask: any = await handleLiveComponent(w.deps, press(liveId("del", w.li)));
+  eq(ask.data.flags, 64);
+  const ids = ask.data.components[0].components.map((b: any) => b.custom_id);
+  const keep: any = await handleLiveComponent(w.deps, press(ids[1]));
+  assert(keep.data.content.startsWith("👍 Kept"));
+  eq(w.owner, []);
+  const done: any = await handleLiveComponent(w.deps, press(ids[0]));
+  eq(w.owner, [["delete", null]]);
+  eq(w.calls.filter((c) => c.method === "DELETE").map((c) => c.path), ["/channels/777", "/channels/555/messages/777"]);
+  assert(done.data.content.startsWith("🗑️ Chat deleted"));
+});
+
+Deno.test("deleting needs the owner", async () => {
+  const w = world({ thread_id: "777" });
+  const res: any = await handleLiveComponent(w.deps, press(liveId("delok", w.li), "999"));
+  eq(res.data.flags, 64);
+  eq(w.owner, []);
 });

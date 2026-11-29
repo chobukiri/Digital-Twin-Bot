@@ -18,6 +18,16 @@ import console_interview
 logger = logging.getLogger(__name__)
 
 
+def people_in(guild) -> int:
+    """Members who are people, not bots. With the members intent the list is exact; without it,
+    the member count minus this bot and the Twin Power app (a bot member since the visitor desk)."""
+    members = getattr(guild, "members", None) or []
+    if len(members) == (getattr(guild, "member_count", None) or -1):
+        return sum(1 for m in members if not getattr(m, "bot", False))
+    known_bots = 1 + (1 if state.get_setting("POWER_APP_ID") else 0)
+    return max(0, (getattr(guild, "member_count", None) or 0) - known_bots)
+
+
 def visible_to_everyone() -> list[str]:
     """Console / review channels that @everyone can view (audit P10). Unknown = not reported."""
     exposed = []
@@ -26,8 +36,8 @@ def visible_to_everyone() -> list[str]:
         guild = getattr(channel, "guild", None)
         if channel is None or guild is None:
             continue
-        if (getattr(guild, "member_count", None) or 0) <= state.SOLO_SERVER_MEMBERS:
-            continue  # only the owner and this bot are in the server: nobody else can look
+        if people_in(guild) <= 1:
+            continue  # only the owner (plus bots) is in the server: nobody else can look
         try:
             if channel.permissions_for(guild.default_role).view_channel:
                 exposed.append(f"<#{channel_id}>")

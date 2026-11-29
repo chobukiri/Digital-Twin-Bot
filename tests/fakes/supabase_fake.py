@@ -48,7 +48,8 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
                               "proposal_id": lambda: None, "handled_at": lambda: None, "created_at": now},
         "chat_usage": {"used": lambda: 0, "extra": lambda: 0, "unlimited": lambda: False, "visitor_no": lambda: None,
                        "recent": lambda: [], "card_message_id": lambda: None, "ping_message_id": lambda: None,
-                       "taken_over": lambda: False, "last_owner_at": lambda: None, "thread_id": lambda: None},
+                       "taken_over": lambda: False, "last_owner_at": lambda: None, "thread_id": lambda: None,
+                       "chat_state": lambda: "open", "ended_at": lambda: None, "page_seen_at": lambda: None},
         "chat_messages": {"posted": lambda: None, "created_at": now},
         "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
         "chat_limit_settings": {"per_session_daily": lambda: 20, "global_daily": lambda: 200,
@@ -403,10 +404,13 @@ class _Desk:
         return "pending"
 
 
-def _expire_takeover(db: FakeDB, u: dict, d: str) -> None:  # sql/14 live_expire_takeover
+def _expire_takeover(db: FakeDB, u: dict, d: str) -> None:  # sql/16 live_expire_takeover: 20 quiet minutes
     from datetime import datetime as _dt
-    last = u.get("last_owner_at")
-    quiet = last is None or (_now() - _dt.fromisoformat(str(last).replace("Z", "+00:00"))).total_seconds() > 600
+    times = [m["created_at"] for m in db.rows("chat_messages")
+             if m["session_id"] == u["session_id"] and m["day"] == d and m["role"] in ("visitor", "bot", "owner")]
+    times += [u["last_owner_at"]] if u.get("last_owner_at") else []
+    last = max(times) if times else None
+    quiet = last is None or (_now() - _dt.fromisoformat(str(last).replace("Z", "+00:00"))).total_seconds() > 1200
     if u.get("taken_over") and quiet:
         u["taken_over"] = False
         db._insert("chat_messages", {"session_id": u["session_id"], "day": d, "role": "system",
@@ -543,10 +547,11 @@ def _chat_reply(db: FakeDB, params: dict[str, Any]) -> bool:  # sql/14
     return True
 
 
-def _chat_updates(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  # sql/14
+def _chat_updates(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  # sql/16
     desk = _Desk(db, params.get("p_session"))
     u = desk.usage(False)
     if u is not None:
+        u["page_seen_at"] = _iso(_now())
         _expire_takeover(db, u, desk.d)
     taken = bool(u and u["taken_over"])
     after = params.get("p_after") or 0
@@ -555,6 +560,25 @@ def _chat_updates(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  
             if m["session_id"] == desk.session and m["day"] == desk.d and m["id"] > after
             and m["role"] in ("owner", "system")][:20]
     return rows or [{"id": 0, "role": "", "text": "", "taken_over": taken}]
+
+
+def _live_owner_typed(db: FakeDB, params: dict[str, Any]) -> str:  # sql/16
+    import limits_store
+    u = next((r for r in db.rows("chat_usage") if r.get("thread_id") == params.get("p_thread")), None)
+    if u is None:
+        return "no chat"
+    if u["day"] != limits_store.today().isoformat():
+        return "expired"
+    text = (params.get("p_text") or "").strip()
+    if not text:
+        return "bad"
+    if not u["taken_over"]:
+        db._insert("chat_messages", {"session_id": u["session_id"], "day": u["day"], "role": "system",
+                                     "text": "Gui has joined the chat."})
+    u["taken_over"], u["last_owner_at"] = True, _iso(_now())
+    db._insert("chat_messages", {"session_id": u["session_id"], "day": u["day"], "role": "owner",
+                                 "text": text[:1500], "posted": params.get("p_message") or "typed"})
+    return "ok"
 
 
 def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
@@ -572,6 +596,7 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "chat_reply": (_chat_reply, {"anon", "service"}),
     "chat_updates": (_chat_updates, {"anon", "service"}),
     "report_model_problem": (_report_model_problem, {"anon", "service"}),
+    "live_owner_typed": (_live_owner_typed, {"service"}),
 }
 
 

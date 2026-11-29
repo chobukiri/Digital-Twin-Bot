@@ -26,7 +26,7 @@ from database import get_setting, supabase_admin  # noqa: E402
 
 API = "https://discord.com/api/v10"
 # View Channel, Send Messages, Read Message History, Create Public Threads, Send Messages in Threads
-PERMISSIONS = 1024 + 2048 + 65536 + (1 << 35) + (1 << 38)
+PERMISSIONS = 1024 + 2048 + 65536 + (1 << 35) + (1 << 38) + (1 << 34)  # ... + Manage Threads
 LIVE_CHANNEL_NAME = "twin-live"
 
 
@@ -121,6 +121,15 @@ def main() -> int:
             print(f"TODO  Twin Power can't see #{LIVE_CHANNEL_NAME}: add it in the channel's permissions")
         elif (live_row[0] if live_row else {}).get("live_channel_id") == live[0]["id"]:
             print(f"PASS  #{LIVE_CHANNEL_NAME} is set up for the live chat view")
+            main = get_setting("DISCORD_BOT_TOKEN")
+            mine = requests.get(f"{API}/channels/{live[0]['id']}", headers={"Authorization": f"Bot {main}"}, timeout=10)
+            if mine.status_code == 200:
+                print(f"PASS  the PC bot can see #{LIVE_CHANNEL_NAME} (typed replies in threads work)")
+            else:
+                problems += 1
+                print(f"TODO  add the PC bot (Portfolio Assistance) to #{LIVE_CHANNEL_NAME} (View Channel,\n"
+                      "      Read Message History, Add Reactions) so you can type replies in visitor threads;\n"
+                      "      and give Twin Power **Manage Threads** there so Delete chat removes threads.")
         elif args.apply:
             supabase_admin.table("desk_config").update({"live_channel_id": live[0]["id"]}).eq("id", 1).execute()
             print(f"DONE  #{LIVE_CHANNEL_NAME} stored for the live chat view")

@@ -22,6 +22,7 @@ import console_chat
 import console_interview
 import console_cards
 import console_limits
+import console_live
 import console_review
 import console_menu
 import console_commands
@@ -266,6 +267,10 @@ async def on_ready():
 @state.client.event
 async def on_message(message):
     if message.author.bot:
+        return
+
+    # The owner typing in a visitor's #twin-live thread: that is a reply to the visitor (sql/16).
+    if state.mode == "on" and await console_live.handle_thread_message(message):
         return
 
     if not is_authorized(message):

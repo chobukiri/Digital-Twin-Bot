@@ -55,7 +55,7 @@ REVIEW_POLL_SEC = 45
 review_task: asyncio.Task | None = None
 
 
-SOLO_SERVER_MEMBERS = 2  # the owner and this bot (the Twin Power app adds no member)
+SOLO_SERVER_MEMBERS = 2  # (older check) the owner and this bot; see console_power.people_in
 
 
 # ---------------------------------------------------------------------------
