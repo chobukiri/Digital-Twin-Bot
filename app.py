@@ -1,5 +1,6 @@
 # app.py
 import math
+import re
 import os
 import time
 
@@ -95,7 +96,15 @@ QUICK_PROMPTS = {
     "AR iOS car app": "What is the AR iOS automotive app?",
     "FPS-Mutation": "What is FPS-Mutation?",
     "Apr 2027 internship": "When is Gui available for an internship?",
+    "My profiles": "Where can I find Gui's LinkedIn and JobStreet profiles?",
 }
+
+# Public profile pages. The bot answers from the matching facts (topic contact); these buttons open them.
+PROFILE_LINKS = [
+    ("LinkedIn ↗", "https://www.linkedin.com/in/shijun0909"),
+    ("JobStreet ↗", "https://my.jobstreet.com/profiles/gui-shijun-gsckr8mz2v"),
+]
+PROFILE_WORDS = re.compile(r"linkedin|jobstreet|profile", re.IGNORECASE)
 
 
 def _queue_quick_prompt() -> None:
@@ -313,6 +322,7 @@ def _call_gui() -> None:
 
 def _clear_chat() -> None:
     st.session_state.twin_messages = st.session_state.twin_messages[:1]
+    st.session_state.show_profiles = False
 
 
 def _send_typed() -> None:
@@ -377,6 +387,8 @@ def _twin_panel() -> None:
     if query:  # shown at once; the reply is worked out at the end of this run
         st.session_state.twin_messages.append({"role": "user", "content": query})
         st.session_state.last_chat_at = time.time()
+        if PROFILE_WORDS.search(query):  # the visitor asked about profiles: offer the links below the chat
+            st.session_state.show_profiles = True
 
     # --- header: title, status, and the two small tools ------------------------------------------
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_head"):
@@ -414,6 +426,13 @@ def _twin_panel() -> None:
             with typing.container():
                 with st.chat_message("assistant"):
                     st.html(TYPING_DOTS)
+
+    # --- profile links (only after the visitor asked about profiles) -----------------------------
+    if st.session_state.get("show_profiles"):
+        with st.container(horizontal=True, gap="small", key="twin_profiles"):
+            st.caption("Gui's profiles:")
+            for label, url in PROFILE_LINKS:
+                st.link_button(label, url, icon=":material/open_in_new:")
 
     # --- the message box -------------------------------------------------------------------------
     with st.form(key="floating_twin_form", clear_on_submit=True, border=False):

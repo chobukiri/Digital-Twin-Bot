@@ -153,3 +153,31 @@ def test_projects_come_first_and_the_filter_works(monkeypatch, tmp_path):
     page = _site_html(at)
     assert "Escape From Mutation" in page and "Unity VR Racing Simulation" in page
     assert "Expenses Tracker Mobile App" not in page
+
+
+# --- profiles (2026-11-30): LinkedIn and JobStreet links, public, offered when asked ----------------
+def test_profile_questions_get_open_buttons_for_both_profiles(db, monkeypatch, tmp_path, llm):
+    import twin_memory
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    db.seed("facts", {"id": 90, "topic": "contact", "visibility": "public",
+                      "text": "Q: What is Gui's LinkedIn profile? | A: https://www.linkedin.com/in/shijun0909"})
+    llm.on("Digital Twin", {"reply": "Gui's LinkedIn is linked below.", "used_fact_ids": [90]})
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    at.session_state["pending_twin_query"] = "Where can I find Gui's LinkedIn profile?"
+    at.run()
+    assert not at.exception
+    assert at.session_state["show_profiles"] is True
+    labels = [e.proto.label for e in at.get("link_button")]
+    assert "LinkedIn ↗" in labels and "JobStreet ↗" in labels
+
+
+def test_other_questions_do_not_show_the_profile_buttons(monkeypatch, tmp_path, llm):
+    import twin_memory
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
+    at.run()
+    assert not at.session_state.get("show_profiles")
+    assert not [e for e in at.get("link_button") if e.proto.label in ("LinkedIn ↗", "JobStreet ↗")]
