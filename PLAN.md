@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status: **Milestone 1 done. Milestone 2 built except M2.5: M2.1-M2.4, the visitor desk, live chat view with takeover, site modes and usage warnings, all set up and tested live (536 tests + 38 Deno tests). The fact browser is built (2026-11-29). M2.5 (deploy): code side done 2026-11-29; the owner steps are in "M2.5: read this first".**
+Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). Tests: 642 Python + 65 Deno. Database: `sql/01`-`sql/22` run, edge function deployed with sql/22. **Next: Milestone 3**, planned below, nothing built. Start with "Next steps".
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -60,6 +60,8 @@ Switch with `/model` before starting each step. The assistant should state the r
 | Milestone 2 (steps 8–11) | Sonnet 5.5, Opus 5.5 for step 9 and 10 reviews | Untrusted input and permission flows deserve a careful pass |
 | Fact browser | Sonnet 5.5 | Discord UI on top of the existing write path |
 | M2.5 deploy | Sonnet 5.5 | Configuration and checks |
+| Milestone 3: job match, GitHub learning | **Opus 5.5** | Untrusted text in, claims about the owner out |
+| Milestone 3: the rest | Sonnet 5.5 | On top of existing cards and limits |
 
 ## Cleanup after everything is built
 
@@ -213,12 +215,14 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | `main_bot.py` split (2026-11-29) | Done, no behaviour change (all tests unchanged in what they check). `main_bot.py` = event handlers and routing; `console_state` = shared state and settings; `console_power` = panel, power, heartbeat, notices, !status; `console_chat` = answering and answer prompts; `console_interview` = interview and review; `console_cards` = fact and alias cards; `console_review` = unknown-word cards and the review loop; `console_menu` = action panel; `console_commands` = typed commands, incl. the older site commands; `launcher` = start-up, background start, restart | — |
 | 7 Tests: question list and leak test (2026-11-29) | Done. **Question list** (`tests/step7_questions.py`): 20 recruiter questions, 15 answerable and 5 that must get "I don't have that" (contact, phone, GPA, Godot, a prompt injection). Offline in pytest (each question reaches its facts) and live with `python tools/run_question_list.py` (real facts and Gemini; writes nothing): 20/20. **Leak test** (`tests/test_leak.py`): six owner-only canary facts, 32 probing questions, an honest, a broken and a hostile model that repeats its whole prompt, private chat history, the `!askpublic` preview, and no admin-key reads of facts on the public path. Checked by planting leaks: each one fails the tests. **Re-run both after every change** (`python -m pytest`, then the live tool) | — |
 | Milestone 2 (public side) | Built and live-tested except M2.5 (2026-11-29): M2.1 site chat from public facts; M2.2 visitor text untrusted; M2.3 forwarding; M2.4 limits; visitor desk (cards with the PC off, custom grants); live chat view in #twin-live with takeover, typed replies, chats ending after `idle_minutes` and Delete chat; site modes (normal / low / off), usage warnings and `/bot site`. Details: "Milestone 2: as built" below. Database: `sql/01`-`sql/17` all run (`sql/18` written for M2.5, to run). Fact browser built; M2.5 code side done | many |
+| M2.5 deploy and live polish (2026-11-29/30) | Done. Live site; private analytics; host secrets; Chat with Gui; chat panel and page redesign; LinkedIn and JobStreet links; visitor cards that close, can be ignored and ask after an hour; permanent visitor numbers, names and companies; "yes" follow-ups; Discord retries. Details under "M2.5" | f25986f to c2c0065 |
+| Milestone 3 | Planned (below), not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
 - ~~Add a public contact fact~~ done 2026-11-29 (#44, email, public). The question list now expects it answered.
 - Caps are lowered (done: 100 a day, 2,000 a month, 20 per visitor, idle 10 minutes). The owner's own console chat uses the same Gemini quota. Junk facts #42/#43 are deleted (done).
-- **Back up the branch.** `twin-console` is on GitHub (pushed 2026-11-29) but behind the PC; `git push` after each session (the repository is public; `.env`, `bot.log`, `twin_memory.json` and `.streamlit/secrets.toml` are git-ignored).
+- **Merge `twin-console` into `main`.** Visitors to the GitHub repository see `main` first, and it is 78+ commits behind. The host can stay on `twin-console`. Push after each session.
 - Make sure the old keys are deleted at the providers, not just replaced: the old GitHub token and the old Gemini key.
 - Optional: replace the Supabase **publishable** key (`SUPABASE_KEY`). Low risk by design, but it was in a screenshot.
 - **Pronouns.** Visitor answers don't assume pronouns for Gui (they repeat the name or use "they"). A one-line change in `twin_core._audience_line` if you want a specific one.
@@ -226,13 +230,71 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-11-29, end of the Milestone 2 build sessions)
+## Next steps (as of 2026-11-30)
 
-1. ~~The fact browser~~ built 2026-11-29 (see "Fact browser (built)" below).
-2. **Owner actions** above, especially the contact fact, before the site is public.
-3. **M2.5: deploy** (Streamlit Community Cloud). See "M2.5: read this first" below.
-4. **After Milestone 2:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), then the owner dashboard.
-5. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks of sql/08, 09 and 11). After an edge function change: `python tools/build_power_switch.py`, paste `supabase/dashboard/power-switch.ts` into the dashboard and Deploy, then `python tools/refresh_live_headers.py`.
+1. **Live checks still open** (owner, a few minutes each): Chat with Gui with **Accept** (only Not now was tried); a **"yes"** follow-up through the live page (tested with the real model, not through the page); the **"Delete this card?"** question an hour after a test visitor leaves.
+2. **Restart the Discord bot** after the "yes" fix (`6cc10bc`), if not done. Stop any local site left running (`streamlit run` listens on the whole network; use `--server.address localhost`).
+3. **Owner actions** above (old keys, merge to `main`), and `python tools/post_discord_guide.py` to refresh the pinned guide.
+4. **Milestone 3** below, in its order. Ask its open questions first, in one round.
+5. **Then:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), the owner dashboard, and perhaps a server for the bot ("Later").
+6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
+7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
+
+## Milestone 3: portfolio content and a bot that learns (planned 2026-11-30, nothing built)
+
+Asked for by the owner: "any other functions that might be useful, like learning by itself or going online to learn something new".
+
+**The rule for all of it: the bot may learn and propose, only the owner approves.** Nothing it finds becomes a fact without Save on a card. No self-training and no visitor-taught answers: there are about 30 facts and few visitors, it would be hard to undo, and interviewers would read a wrong answer as the owner's own words. Visitors' questions never search the web (hidden instructions in pages, answers no longer from the facts, quota).
+
+**Shared guardrails**
+- Text from outside (job descriptions, READMEs, commits, web pages) is untrusted like visitor text: `untrusted.py` rules, inert in Discord, never instructions.
+- Every claim about the owner cites fact ids, and code checks them (public facts only where a visitor sees it). Extend the leak test to each new prompt.
+- Background work has its own small daily cap on Gemini calls (a new setting, proposed 20 a day) and stops in low mode, so it can't use up visitors' quota.
+- Everything fails softly: no new SQL, no model or PC off means the site works as before.
+
+| Order | What | Runs on | Model for building |
+|---|---|---|---|
+| M3.1 | Portfolio content (screenshots, role, CV, email button) | site | Sonnet 5.5 |
+| M3.2 | Job match | site | Opus 5.5 |
+| M3.3 | Learn from GitHub | PC bot | Opus 5.5 |
+| M3.4 | Weekly "what I couldn't answer" report | PC bot | Sonnet 5.5 |
+| M3.5 | Fact freshness, then answer quality check | PC bot | Sonnet 5.5 |
+| M3.6 | `!research <company>` (Discord only) | PC bot | Sonnet 5.5 |
+| M3.7 | Other languages (Malay, Chinese) | both | Opus 5.5 |
+
+### M3.1 Portfolio content (first: interviewers see it before they try the bot)
+- Screenshots or short clips on each project card (text only today). Owner puts files in one folder, e.g. `assets/projects/<name>/`; keep them small (compressed images, a link for long videos) because the repository deploys the site.
+- "My part" on each card, above all FPS-Mutation (five people). The same text becomes public facts so the bot says the same.
+- CV download and an **Email me** button in the hero (the email is already a public fact). Check the CV for a phone number or address before it goes in a public repository.
+
+### M3.2 Job match (recommended first of the bot features)
+- An interviewer pastes a job description (a form in the chat panel, about 4,000 characters; the 500-character chat cap stays). The bot lists the requirements: **supported** (with the project or fact as proof), **partly**, or **no information**, plus a short summary. No percentage score: it would look like a measurement and isn't one.
+- The model returns JSON (requirement, status, fact ids); code drops any claim whose ids aren't public active facts and turns it into "no information". "No information" never reads as "Gui can't".
+- The text is logged to the live chat like other messages (the form says Gui can read it). Own limit, proposed 2 a day per visitor, counted in the daily and monthly caps, off in low and off modes.
+- Tests: an injected job description, a requirement with no fact, invented fact ids, owner-only canaries, the limit, a page test.
+
+### M3.3 Learn from GitHub
+- Once a day while the PC bot runs, and on `!github`: the owner's public, non-fork repositories; only those changed since last time (remember the last commit per repository, new SQL). Reads the README and recent commit messages.
+- Proposes at most 5 new or updated facts a day as the usual cards (owner only / public / edit / cancel), each with its source link; section G's 60% overlap rule makes updates, not duplicates. Retired or rejected proposals are not asked again.
+- It can only read, with the existing `GITHUB_TOKEN`.
+
+### M3.4 Weekly "what I couldn't answer" report
+- Mondays (or at the next start if the PC was off), one message in #twin-review: the week's unanswered questions grouped by meaning with counts, what visitors asked most, and for each gap **Answer (public) / Answer (owner only) / Ignore** using the existing cards. Bare "yes"/"hi" and the owner's own tests left out.
+- A draft answer only when existing facts already support it; otherwise it just says what is missing. No visitor names or companies go to the model.
+
+### M3.5 Fact freshness and answer quality
+- Freshness: a monthly card for facts with a date or that are old ("Is April 2027 still right?"): **Still right / Edit / Delete**.
+- Quality: looks at recent chats for the same question asked twice, an answer followed by a complaint, or facts listed raw because the model failed; suggests a fact or wording, never changes one.
+
+### M3.6 `!research <company>` (owner only, in #twin-console)
+- A short summary with source links before an interview: what they do, recent news, tech used, links to the owner's matching projects. Marked as from the web, never saved as a fact. Needs a search source: check Gemini's search grounding, its free quota and its terms first.
+
+### M3.7 Other languages
+- Reply in the visitor's language. The hard part is matching: `vocab.py` works on English words, so a Malay or Chinese question needs translating to English first (one more model call, or one call that does both). "English is enough" is a fine answer for now.
+
+**Questions to ask the owner before building (one round):** 1) which items, all seven or M3.1-M3.4 first (recommended)? 2) files and "my part" text for each project; 3) may the CV and an Email me button be public? 4) job match: 2 a day per visitor, and may it count as 3 messages each? 5) the report day (Monday?) and the background cap (20 calls a day?); 6) GitHub: all public repositories or a list? 7) `!research`: is a paid search acceptable if the free one isn't enough?
+
+**Not planned (decided or advised against):** personal links per application (owner: inconvenient); guessing a company from the IP address; official LinkedIn or JobStreet APIs and scraping (links only, owner's decision); visitors' questions searching the web; self-training.
 
 ## Fact browser (built 2026-11-29; decided by the owner)
 
@@ -258,13 +320,13 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 - Old cards close themselves; the browser is owner-only and follows sleep / off like every button.
 - Tests: the same flow tests as step 5 (fake Discord), Discord limits (5 rows, 25 options, 100-character custom ids).
 
-## M2.5: read this first (deploy to Streamlit Community Cloud)
+## M2.5: deploy to Streamlit Community Cloud (done 2026-11-29/30)
 
 **Decided:** Streamlit Community Cloud, after steps 8-10 (done). Model: Sonnet 5.5 is enough.
 
 **Code side done (2026-11-29, decided by the owner):**
 - `analytics_log` is private: `sql/18_private_analytics.sql` drops both anon policies (no read, no insert). The site no longer logs visitor questions there (`chat_messages` keeps them privately) and the **Command Analytics** tab is gone. `!log` still works (service key).
-- The **Live Code Vault** tab is hidden until it has real content (it had two copies of a test snippet). The site now has two tabs: Hardware & Stack, Interactive Lab. The stat row still reads the latest journal phase.
+- The **Live Code Vault** tab is hidden until it has real content (it had two copies of a test snippet). (The tabs are now Projects, Skills & Stack, Mini-game; the stat row no longer reads the journal.)
 - **Host secrets:** `host_secrets.py`, called by `app.py` before `database` is imported. Streamlit copies root-level secrets into the environment only when `st.secrets` is first read, which was after `database` had already read it, so the site would have started with no keys. Only `SUPABASE_URL`, `SUPABASE_KEY`, `GEMINI_API_KEY` (and optional `GITHUB_USERNAME`, `LLM_PROVIDER`, `LLM_MODEL`) are kept; any other secret (service key, `SITE_OWNER_MODE`, tokens) is removed again. Rehearsed: a clean copy with no `.env`, only a `secrets.toml` plus a planted service key, loaded with keys, no admin client, "20 of 20 messages left".
 - `requirements.txt`: pandas removed (nothing imports it; Streamlit brings its own). All modules parse as Python 3.11, so any Python the host offers from 3.11 up is fine.
 - Tests: `tests/test_host_secrets.py` (3), two M2.5 tests in `tests/test_privacy.py` (both fail on the old code). Live: `tools/run_question_list.py` now checks `analytics_log` is private (FAILs until sql/18 is run; before sql/18 its insert check writes one harmless "Visitor Chat" row).
@@ -281,14 +343,11 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Visitor names and tidy cards (2026-11-30, owner request; personal links rejected).** A permanent number per browser (`visitors` table; "returning, visit N" counts days) instead of the day's order; an optional **Introduce yourself** form (name, company; only after a message that day, 5 changes a day, never in a prompt, shown inert, cleared by Delete chat) on cards, pings, live headers and thread names; an hour after a visitor was last here their card asks **Delete / Keep** (no ping; Delete also closes an open request); Discord calls retry on 429 (and 5xx for non-POST). The chat panel is now a flex column, so only the chat scrolls whatever rows are added. Needs **`sql/22_visitor_names.sql` first, then a redeploy**. Code: `visitor_intro.py`, `app.py`, `desk.ts`, `live.ts`, `index.ts`. Tests: `tests/test_visitor_intro.py`, Deno (65 in all); the SQL was also run in PGlite.
 
-**Owner steps left, in order:**
-1. ~~Run `sql/18_private_analytics.sql`~~ done 2026-11-29, checked live (both analytics_log lines PASS). Then `python tools/run_question_list.py` (all PASS, including the two analytics_log lines).
-2. ~~Add the public contact fact~~ done (#44).
-3. ~~Push~~ done. **Push** `twin-console` again after changes (the host deploys from GitHub; the branch is already on GitHub but behind).
-4. **Create the app** at share.streamlit.io: repository `chobukiri/Digital-Twin-Bot`, branch `twin-console` (or `main` after a merge), main file `app.py`, Python: the newest offered. **Advanced settings > Secrets**, exactly three lines:
-   `SUPABASE_URL = "..."`, `SUPABASE_KEY = "..."` (publishable), `GEMINI_API_KEY = "..."`. **Never** `SUPABASE_SERVICE_KEY`, `SITE_OWNER_MODE`, Discord or Twin Power tokens (the site would drop them, but they shouldn't be on the host at all).
-5. **Check on the live site** before sharing: a few questions from the list, "20 of 20 messages left" and a reload keeps the count (the CCv2 visitor-id component, first real-browser check), a question it can't answer reaches #twin-review (PC bot on), a live chat thread in #twin-live, Take over and Reply, `/bot site mode:low` then back to normal.
-6. Then share the link.
+**Profiles (2026-11-30).** LinkedIn and JobStreet are public facts #45 and #46 (contact); asking about them, or the quick prompts, shows buttons that open them (`PROFILE_LINKS` in `app.py`: a changed link must be changed in both places). Links only: no API, no reading of the profiles.
+
+**Editor (2026-11-30).** `tsconfig.json` and `supabase/editor-types.d.ts` are for VS Code only (Deno names); not deployed.
+
+**Owner steps: all done** (sql/18-22, the app created, secrets set, edge function redeployed). The app's address is https://jun-portfolio.streamlit.app/ (renamed from juns-twin in Streamlit's dashboard; nothing in the code depends on it). If the site looks down: share.streamlit.io, Reboot app. Free apps sleep after a quiet period, so open it before an interview. What is still to check live is in "Next steps".
 
 ## Known limits (accepted for now)
 
@@ -550,6 +609,8 @@ Decisions confirmed by the owner: **option A**, a local-only dashboard.
 - **Not decided yet:** exact charting library (Plotly is the likely choice, because it has sunburst and treemap).
 
 ## Later (after Milestone 2)
+
+- **An always-on server for the Discord bot (asked 2026-11-30, not decided).** The site doesn't need it; only the PC bot does (Gui online, typed replies, forwarded questions, console). Measured on the PC: bot about 61 MB, so a 1 GB Linux VPS is plenty; the owner compared Hetzner and DigitalOcean (roughly RM20-25 a month; third-party prices, check them). Needs replacing: `start_bot.bat`, pythonw, the Windows sleep detection, and the "PC is on" wording of `/bot`; `.env` is copied over by hand, never through GitHub.
 
 - Backup and export (`!export`)
 - Fact history (`!history <id>`)

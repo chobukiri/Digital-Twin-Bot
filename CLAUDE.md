@@ -1,6 +1,6 @@
 # Digital Twin Bot & Portfolio — Project Context
 
-> **Current work:** the plan lives in [PLAN.md](PLAN.md); read it before changing the bot. Milestone 1 is done; Milestone 2 is built and live-tested except M2.5 (deploy). The fact browser is built (type `facts`). **Now: M2.5**, code side done; the owner steps (sql/18, push, create the app, live checks) are in "M2.5: read this first" in PLAN.md. Tests: `python -m pytest` (no network) and `npx --yes deno@2 test tests/deno/` (the Supabase edge function); live: `python tools/run_question_list.py`. The edge function is deployed by pasting the one-file build `supabase/dashboard/power-switch.ts` (`python tools/build_power_switch.py`). Never paste or screenshot `.env`. Work happens on branch `twin-console`.
+> **Current work:** the plan lives in [PLAN.md](PLAN.md); read "Next steps" and "Milestone 3" before changing anything. Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/ (deploys from `twin-console` on push). **Next: Milestone 3** (planned, nothing built): ask its open questions first. Tests: `python -m pytest` (no network) and `npx --yes deno@2 test tests/deno/` (the Supabase edge function); live: `python tools/run_question_list.py`. SQL files in `sql/` are run by the owner in Supabase; the edge function is deployed by pasting the one-file build `supabase/dashboard/power-switch.ts` (`python tools/build_power_switch.py`), after the SQL. Never paste or screenshot `.env`. Work happens on branch `twin-console`; commit or push only when the owner asks.
 
 ## Owner & Goal
 - **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)
@@ -30,9 +30,4 @@
 - **Tracking Sheet:** *Digital Twin Development Log* (tracks phases, task descriptions, completion status, and overall progress).
 
 ## Current State & Immediate Priorities
-1. **Bot & Chat Reliability (`ai_service.py` + `app.py` + `design.py`):**
-   - Ensure `GEMINI_API_KEY` loads reliably from `.env` via `python-dotenv` with working Gemini model selection and clean fallback handling.
-   - Support Enter-to-send submission, a visible loading indicator while generating replies, and a clean circular bottom-right bot trigger without layout artifacts.
-2. **Polish & Data Sync (Next Steps):**
-   - Refine scroll motion and interactive project cards.
-   - Sync `Expenses-Tracker-` and recent journal entries into Supabase (`code_vault` and `engineering_journal`) and clean up duplicate vault entries when ready.
+See PLAN.md ("Next steps", "Milestone 3"). In short: finish the few live checks, portfolio content (screenshots, the owner's part in each project, CV and email), then job match, learning from GitHub and the weekly report. The bot may learn and propose; only the owner approves.
