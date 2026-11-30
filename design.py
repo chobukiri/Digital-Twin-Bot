@@ -1,5 +1,6 @@
 import html
 from pathlib import Path
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -148,6 +149,43 @@ def apply_styles():
         }
         .hero-btn.primary { background: #18181B; color: #FFFFFF !important; }
         .hero-btn.second { background: #FFFFFF; color: #3B2A7A !important; border: 1.5px solid rgba(109, 74, 255, 0.35); }
+        button.hero-btn { font-family: inherit; line-height: inherit; cursor: pointer; }
+        /* "Email me": a share-style box with the address and Copy. */
+        .email-box {
+            width: min(460px, calc(100vw - 32px)); box-sizing: border-box; margin: auto;
+            border: 1px solid rgba(109, 74, 255, 0.18); border-radius: 20px; padding: 1.3rem 1.4rem 1.4rem;
+            background: #FFFFFF; color: #18181B; box-shadow: 0 30px 80px rgba(45, 30, 70, 0.28);
+        }
+        .email-box::backdrop { background: rgba(24, 24, 27, 0.35); }
+        .email-head { display: flex; justify-content: space-between; align-items: center; font-size: 1.2rem; }
+        .email-close {
+            width: 36px; height: 36px; border: none; border-radius: 50%; background: #F4F4F5;
+            color: #27272A; font-size: 1rem; cursor: pointer;
+        }
+        .email-note { margin: 0.5rem 0 1rem 0; font-size: 1rem; color: #52525B; }
+        .email-row {
+            display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px;
+            border: 1px solid rgba(24, 24, 27, 0.16); border-radius: 14px; background: #F9F7FF;
+        }
+        .email-text {
+            flex: 1 1 auto; min-width: 0; border: none; background: transparent; outline: none;
+            font: inherit; font-size: 1.02rem; color: #18181B; text-overflow: ellipsis;
+        }
+        .email-copy {
+            flex: 0 0 auto; min-width: 104px; padding: 0.55rem 1rem; border: none; border-radius: 10px;
+            background: #6D4AFF; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer;
+        }
+        @media (max-width: 480px) { /* the whole address, with Copy under it */
+            .email-row { flex-wrap: wrap; padding: 10px; }
+            .email-text { flex: 1 1 100%; text-align: center; }
+            .email-copy { flex: 1 1 100%; }
+        }
+        .email-copy.done { background: #15803D; }
+        .email-copy:focus-visible, .email-close:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 2px; }
+        .email-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; margin-top: 1rem; font-weight: 600; }
+        .email-links a { color: #4F35C7; text-decoration: none; }
+        .email-links a:hover { text-decoration: underline; }
+        .email-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
         .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(24, 24, 27, 0.18); }
         .hero-hint { font-size: 1.02rem; color: #52525B; }
 
@@ -512,9 +550,62 @@ _BUBBLES_JS = """
 """
 
 
+def _email_box(email: str) -> str:
+    """A share-style box: the address, Copy, and two ways to write at once."""
+    safe, link = html.escape(email, quote=True), quote(email, safe="@")
+    return f"""
+        <dialog class="email-box" aria-label="Email Gui">
+          <div class="email-head"><b>Email Gui</b>
+            <button type="button" class="email-close" data-email-close aria-label="Close">✕</button></div>
+          <p class="email-note">Thank you for getting in touch! Gui will be glad to hear from you.</p>
+          <div class="email-row">
+            <input class="email-text" type="text" readonly value="{safe}" aria-label="Gui's email address">
+            <button type="button" class="email-copy" data-email-copy>Copy</button>
+          </div>
+          <div class="email-links">
+            <a href="mailto:{link}?subject=Internship%20enquiry">Open email app ↗</a>
+            <a href="https://mail.google.com/mail/?view=cm&amp;to={link}&amp;su=Internship%20enquiry"
+               target="_blank" rel="noopener">Write in Gmail ↗</a>
+          </div>
+          <span class="email-said" role="status" aria-live="polite"></span>
+        </dialog>"""
+
+
+_EMAIL_JS = """
+<script>
+(function () {
+  // "Email me": opens the box; Copy puts the address on the clipboard; ✕, Esc or a click outside closes it.
+  document.querySelectorAll("dialog.email-box:not([data-ready])").forEach(function (box) {
+    box.setAttribute("data-ready", "1");
+    const open = box.parentElement.querySelector("[data-email-open]");
+    const text = box.querySelector(".email-text"), copy = box.querySelector("[data-email-copy]");
+    const said = box.querySelector(".email-said");
+    let timer = 0;
+    const reset = function () { clearTimeout(timer); copy.textContent = "Copy"; copy.classList.remove("done"); said.textContent = ""; };
+    if (open) open.addEventListener("click", function () { reset(); if (!box.open) box.showModal(); copy.focus(); });
+    box.querySelector("[data-email-close]").addEventListener("click", function () { box.close(); });
+    box.addEventListener("click", function (e) { if (e.target === box) box.close(); });
+    text.addEventListener("click", function () { text.select(); });
+    copy.addEventListener("click", async function () {
+      let ok = false;
+      try { await navigator.clipboard.writeText(text.value); ok = true; } catch (e) {
+        text.focus(); text.select();  // older browsers, or the clipboard not allowed
+        try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      }
+      copy.textContent = ok ? "Copied ✓" : "Press Ctrl+C";
+      copy.classList.toggle("done", ok);
+      said.textContent = ok ? "Email address copied" : "Please copy the selected address";
+      clearTimeout(timer);
+      timer = setTimeout(reset, 2500);
+    });
+  });
+})();
+</script>
+"""
+
+
 def render_hero(email: str | None = None, cv: Path | None = None):
-    mail = (f'<a class="hero-btn second" href="mailto:{html.escape(email, quote=True)}'
-            f'?subject=Internship%20enquiry">Email me ✉</a>') if email else ""
+    mail = '<button type="button" class="hero-btn second" data-email-open>Email me ✉</button>' if email else ""
     bubbles = "".join(
         f'<span class="tech-bubble" style="--d:{d}px;color:{fg};background:{bg};border-color:{fg}2E;">{label}</span>'
         for label, fg, bg, d in TECH_BUBBLES
@@ -544,7 +635,7 @@ def render_hero(email: str | None = None, cv: Path | None = None):
             </div>
           </div>
         </div>
-        """ + _BUBBLES_JS,
+        """ + (_email_box(email) if email else "") + _BUBBLES_JS + (_EMAIL_JS if email else ""),
         unsafe_allow_javascript=True,
     )
     if cv is not None:

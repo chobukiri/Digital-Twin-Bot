@@ -78,9 +78,12 @@ def test_pictures_and_video_show_on_the_page(assets, db):
 def test_the_email_button_follows_the_public_fact(assets, db):
     fact = add_fact(db, "Q: What is Gui's email? | A: gui.made.up@example.com.", "contact")
     assert portfolio_media.public_email() == "gui.made.up@example.com"
-    assert "mailto:gui.made.up@example.com" in _html(_page())
+    page = _html(_page())
+    assert "data-email-open" in page and 'value="gui.made.up@example.com"' in page and "data-email-copy" in page
+    assert "mailto:gui.made.up@example.com" in page and "to=gui.made.up@example.com" in page
     next(r for r in db.rows("facts") if r["id"] == fact["id"])["visibility"] = "owner_only"
-    assert portfolio_media.public_email() is None and "mailto:" not in _html(_page())
+    hidden = _html(_page())
+    assert portfolio_media.public_email() is None and "mailto:" not in hidden and "data-email" not in hidden
 
 
 def test_no_email_when_the_database_is_down(assets, db):
