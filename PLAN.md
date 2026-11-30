@@ -277,6 +277,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Visitor cards close and can be ignored (2026-11-30, owner request).** A card in #twin-review becomes one line without usage buttons when the chat ends (unless a request is waiting; it opens again if the visitor writes) and when the day is over (`desk_close_old`, pg_cron every 10 minutes, PC off too; it also expires unanswered requests). **Ignore** / **Remove** deletes the card; only a new request brings it back; limits don't change. Needs **`sql/21_close_cards.sql` first, then a redeploy** of the edge function. Tests: 8 new in `tests/deno/desk_test.ts`; the SQL (07, 11-17, 19-21) was also run in PGlite with net and cron stubbed.
 
+**Visitor follow-ups (2026-11-30).** A visitor's "yes" to the bot's own offer is answered instead of being forwarded. Public answers still drop the owner's `history`; visitors get a separate `visitor_turns`: their own last exchange with the bot, only for a follow-up, their words wrapped as untrusted, never anything Gui typed. Bare yes/no replies are never forwarded. Tests: `tests/test_visitor_follow_up.py` (18).
+
 **Owner steps left, in order:**
 1. ~~Run `sql/18_private_analytics.sql`~~ done 2026-11-29, checked live (both analytics_log lines PASS). Then `python tools/run_question_list.py` (all PASS, including the two analytics_log lines).
 2. ~~Add the public contact fact~~ done (#44).

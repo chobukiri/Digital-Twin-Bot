@@ -90,11 +90,23 @@ MESSAGE_PASSED = "Your message has been passed on to Gui."
 FORWARDED_NOTE = "I've passed your question on to Gui, so the answer may be here next time."
 
 
-def generate_twin_reply(question: str, session_id: str) -> str:
+def visitor_turns(messages: list[dict]) -> list[dict[str, str]]:
+    """The visitor's recent conversation with the BOT, for follow-ups. Anything Gui typed starts it
+    afresh: Gui's own messages never go into a prompt, and a "yes" after one is meant for Gui."""
+    turns: list[dict[str, str]] = []
+    for msg in messages:
+        if msg.get("role") == "gui":
+            turns = []
+        elif msg.get("role") in ("user", "assistant"):
+            turns.append({"role": msg["role"], "content": str(msg.get("content") or "")})
+    return turns[-2:]
+
+
+def generate_twin_reply(question: str, session_id: str, turns: list[dict[str, str]] | None = None) -> str:
     """The site chat's reply to one visitor message, as markdown, with its source label.
 
-    Public facts only. The visitor's earlier messages are not passed on: answer_question drops
-    history for the public audience. A question the public facts can't answer is forwarded to the
+    Public facts only. `turns` = this visitor's own last exchange with the bot (visitor_turns), so a
+    follow-up like "yes" makes sense; the owner's chat history never gets here. A question the public facts can't answer is forwarded to the
     owner (M2.3: sql/09, then a card in #twin-review); the reply says so only if that worked. The
     reply is the same whether or not a word was understood (audit P6).
 
@@ -118,7 +130,7 @@ def generate_twin_reply(question: str, session_id: str) -> str:
         return text
     if not usage.ok:
         return limits_store.visitor_text(usage)
-    reply = twin_core.answer_question(question, audience="public", record_unknown=False)
+    reply = twin_core.answer_question(question, audience="public", record_unknown=False, visitor_turns=turns)
     if reply.kind == "unavailable" and "429" in (reply.error or ""):
         limits_store.report_model_problem("quota")  # warns Gui, and the site goes to low mode for an hour
     unanswered = reply.kind in visitor_questions.KINDS or reply.unanswered

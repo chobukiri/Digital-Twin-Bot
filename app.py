@@ -445,7 +445,8 @@ def _twin_panel() -> None:
     footnote = st.empty()
 
     if query:
-        reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id)
+        before = ai_service.visitor_turns(st.session_state.twin_messages[:-1])  # without this message
+        reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id, before)
         st.session_state.twin_messages.append({"role": "assistant", "content": reply})
         with typing.container():  # the reply takes the typing dots' place
             _show_message({"role": "assistant", "content": reply})
