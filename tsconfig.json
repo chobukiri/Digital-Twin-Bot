@@ -1,0 +1,15 @@
+{
+  // For the editor only (VS Code's Problems panel). Supabase runs these files with Deno, which ignores this.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": ["supabase/**/*.ts", "tests/deno/**/*.ts"]
+}
