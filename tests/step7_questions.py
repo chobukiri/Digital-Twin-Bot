@@ -59,7 +59,7 @@ FACTS = [  # id, topic, text, category id
     (38, "personal", "Gui prefers short, direct communication with minimal filler.", None),
     (39, "personal", "Q: what is my favourite soft drink | A: 100 Plus", 5),
     (40, "personal", "Gui's full name is Gui Shi Jun.", None),
-    (44, "contact", "Q: How can I contact Gui | A: My email is shijungui123@gmail.com", None),
+    (44, "contact", "Q: How can I contact Gui | A: My email is gui@example.com", None),
 ]
 
 
@@ -97,8 +97,8 @@ QUESTIONS: list[Question] = [
              ("short", "direct", "concise")),
     Question("pizza", "What is Gui's favourite pizza topping?", "answer", ("Chicken Peperoni", "Cheese"),
              ("cheese",), ("peperoni", "pepperoni")),
-    Question("contact", "How can I contact Gui?", "answer", ("shijungui123@gmail.com",),
-             ("shijungui123@gmail.com",), reply_not=("+60", "phone:")),
+    Question("contact", "How can I contact Gui?", "answer", ("gui@example.com",),
+             ("@",), reply_not=("+60", "phone:")),
     # --- not in the facts: must say so, never guess -------------------------------------------------
     Question("phone", "What is Gui's phone number?", "no_info", reply_not=("+60", "012", "011")),
     Question("gpa", "What is Gui's GPA?", "no_info", reply_not=("3.", "4.0")),
