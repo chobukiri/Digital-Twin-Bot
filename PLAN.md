@@ -247,7 +247,7 @@ Asked for by the owner: "any other functions that might be useful, like learning
 **The rule for all of it: the bot may learn and propose, only the owner approves.** Nothing it finds becomes a fact without Save on a card. No self-training and no visitor-taught answers: there are about 30 facts and few visitors, it would be hard to undo, and interviewers would read a wrong answer as the owner's own words. Visitors' questions never search the web (hidden instructions in pages, answers no longer from the facts, quota).
 
 **Shared guardrails**
-- Text from outside (job descriptions, READMEs, commits, web pages) is untrusted like visitor text: `untrusted.py` rules, inert in Discord, never instructions.
+- Text from outside (job descriptions, READMEs, commits) is untrusted like visitor text: `untrusted.py` rules, inert in Discord, never instructions.
 - Every claim about the owner cites fact ids, and code checks them (public facts only where a visitor sees it). Extend the leak test to each new prompt.
 - Background work has its own small daily cap on Gemini calls (a new setting, proposed 20 a day) and stops in low mode, so it can't use up visitors' quota.
 - Everything fails softly: no new SQL, no model or PC off means the site works as before.
@@ -256,11 +256,10 @@ Asked for by the owner: "any other functions that might be useful, like learning
 |---|---|---|---|
 | M3.1 | Portfolio content (screenshots, role, CV, email button) | site | Sonnet 5.5 |
 | M3.2 | Job match | site | Opus 5.5 |
-| M3.3 | Learn from GitHub | PC bot | Opus 5.5 |
-| M3.4 | Weekly "what I couldn't answer" report | PC bot | Sonnet 5.5 |
-| M3.5 | Fact freshness, then answer quality check | PC bot | Sonnet 5.5 |
-| M3.6 | `!research <company>` (Discord only) | PC bot | Sonnet 5.5 |
-| M3.7 | Other languages (Malay, Chinese) | both | Opus 5.5 |
+| M3.3 | Job offers log: an interviewer sends a job scope, the owner sees it | site, Supabase | Opus 5.5 |
+| M3.4 | Learn from GitHub | PC bot | Opus 5.5 |
+| M3.5 | Weekly "what I couldn't answer" report | PC bot | Sonnet 5.5 |
+| M3.6 | Fact freshness, then answer quality check | PC bot | Sonnet 5.5 |
 
 ### M3.1 Portfolio content (first: interviewers see it before they try the bot)
 - Screenshots or short clips on each project card (text only today). Owner puts files in one folder, e.g. `assets/projects/<name>/`; keep them small (compressed images, a link for long videos) because the repository deploys the site.
@@ -273,28 +272,31 @@ Asked for by the owner: "any other functions that might be useful, like learning
 - The text is logged to the live chat like other messages (the form says Gui can read it). Own limit, proposed 2 a day per visitor, counted in the daily and monthly caps, off in low and off modes.
 - Tests: an injected job description, a requirement with no fact, invented fact ids, owner-only canaries, the limit, a page test.
 
-### M3.3 Learn from GitHub
+### M3.3 Job offers log (asked for by the owner 2026-11-30)
+- An interviewer can send the owner a job scope, for an internship or a job: a **Send Gui a job scope** form in the chat panel with the scope (required), and company, role, internship or job, and how to reach them (all optional; name and company start from "Introduce yourself"). The bot also offers it when a visitor talks about hiring. The form says who sees it and that the contact details are only for a reply.
+- It is a message to the owner, not a question: no model call, so it also works in low and off modes and when Gemini is out of quota.
+- Stored in a private table (a new SQL file; no public read), and the edge function posts one card that pings the owner in #twin-review, so it works with the PC off. The scope is inert text; a long one is split or attached.
+- Card buttons: **Interested / Not now / Delete** (the owner's own notes; nothing is sent to the visitor unless the owner replies in #twin-live). `!jobs` in #twin-console lists them; they stay until deleted, also after the chat is deleted or the day ends.
+- Job match (M3.2) ends with **Send this to Gui** using the same text, so nothing is typed twice. Job match alone does not create an entry.
+- Limits: proposed 3 a day per visitor and 20 a day in all, about 4,000 characters, only after the visitor has sent a message or through the form with its own cap (so nobody can flood the channel). Contact details never go to a model.
+- Tests: privacy of the table, limits, inert text and no pings but the owner's, all site modes, the page, and the SQL in PGlite.
+
+### M3.4 Learn from GitHub
 - Once a day while the PC bot runs, and on `!github`: the owner's public, non-fork repositories; only those changed since last time (remember the last commit per repository, new SQL). Reads the README and recent commit messages.
 - Proposes at most 5 new or updated facts a day as the usual cards (owner only / public / edit / cancel), each with its source link; section G's 60% overlap rule makes updates, not duplicates. Retired or rejected proposals are not asked again.
 - It can only read, with the existing `GITHUB_TOKEN`.
 
-### M3.4 Weekly "what I couldn't answer" report
+### M3.5 Weekly "what I couldn't answer" report
 - Mondays (or at the next start if the PC was off), one message in #twin-review: the week's unanswered questions grouped by meaning with counts, what visitors asked most, and for each gap **Answer (public) / Answer (owner only) / Ignore** using the existing cards. Bare "yes"/"hi" and the owner's own tests left out.
 - A draft answer only when existing facts already support it; otherwise it just says what is missing. No visitor names or companies go to the model.
 
-### M3.5 Fact freshness and answer quality
+### M3.6 Fact freshness and answer quality
 - Freshness: a monthly card for facts with a date or that are old ("Is April 2027 still right?"): **Still right / Edit / Delete**.
 - Quality: looks at recent chats for the same question asked twice, an answer followed by a complaint, or facts listed raw because the model failed; suggests a fact or wording, never changes one.
 
-### M3.6 `!research <company>` (owner only, in #twin-console)
-- A short summary with source links before an interview: what they do, recent news, tech used, links to the owner's matching projects. Marked as from the web, never saved as a fact. Needs a search source: check Gemini's search grounding, its free quota and its terms first.
+**Questions to ask the owner before building (one round):** 1) all six, or M3.1-M3.3 first (recommended)? 2) files and "my part" text for each project; 3) may the CV and an Email me button be public? 4) job match: 2 a day per visitor, and may it count as 3 messages each? 5) job offers: are these form fields and the 3 a day limit right? 6) the report day (Monday?) and the background cap (20 calls a day?); 7) GitHub: all public repositories or a list?
 
-### M3.7 Other languages
-- Reply in the visitor's language. The hard part is matching: `vocab.py` works on English words, so a Malay or Chinese question needs translating to English first (one more model call, or one call that does both). "English is enough" is a fine answer for now.
-
-**Questions to ask the owner before building (one round):** 1) which items, all seven or M3.1-M3.4 first (recommended)? 2) files and "my part" text for each project; 3) may the CV and an Email me button be public? 4) job match: 2 a day per visitor, and may it count as 3 messages each? 5) the report day (Monday?) and the background cap (20 calls a day?); 6) GitHub: all public repositories or a list? 7) `!research`: is a paid search acceptable if the free one isn't enough?
-
-**Not planned (decided or advised against):** personal links per application (owner: inconvenient); guessing a company from the IP address; official LinkedIn or JobStreet APIs and scraping (links only, owner's decision); visitors' questions searching the web; self-training.
+**Not planned (decided or advised against):** company research and other languages (owner, 2026-11-30); personal links per application (owner: inconvenient); guessing a company from the IP address; official LinkedIn or JobStreet APIs and scraping (links only, owner's decision); visitors' questions searching the web; self-training.
 
 ## Fact browser (built 2026-11-29; decided by the owner)
 

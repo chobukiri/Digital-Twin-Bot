@@ -30,4 +30,4 @@
 - **Tracking Sheet:** *Digital Twin Development Log* (tracks phases, task descriptions, completion status, and overall progress).
 
 ## Current State & Immediate Priorities
-See PLAN.md ("Next steps", "Milestone 3"). In short: finish the few live checks, portfolio content (screenshots, the owner's part in each project, CV and email), then job match, learning from GitHub and the weekly report. The bot may learn and propose; only the owner approves.
+See PLAN.md ("Next steps", "Milestone 3"). In short: finish the few live checks, portfolio content (screenshots, the owner's part in each project, CV and email), then job match, the job offers log, learning from GitHub and the weekly report. The bot may learn and propose; only the owner approves.
