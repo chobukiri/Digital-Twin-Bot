@@ -419,10 +419,31 @@ def test_the_page_runs_a_match_and_then_sends_the_same_text(world, monkeypatch, 
     assert len(llm.calls_for(JOB_MATCH)) == 1  # the panel's refreshes don't run it again
     _press(at, "Send this to Gui")
     assert at.text_area(key="job_scope").value == JD
+    assert any("no AI reads your contact details" in c.value for c in at.caption)
+    assert not any("no AI reads it" in c.value for c in at.caption)
     _press(at, "Send to Gui")
     assert world.rows("job_offers")[0]["scope"] == JD
     assert "Gui has been notified" in at.session_state["twin_messages"][-1]["content"]
     assert "Send this to Gui" not in _labels(at)
+    _press(at, "Send a job")  # a new text, which no AI has read
+    assert at.text_area(key="job_scope").value == "" and any("no AI reads it" in c.value for c in at.caption)
+
+
+@pytest.mark.parametrize("form", ["A good fit?", "Send a job"])
+def test_clear_also_forgets_the_job_description(world, monkeypatch, form):
+    at = _page(monkeypatch)
+    _press(at, "A good fit?")
+    at.text_area(key="job_text").input(JD)
+    _press(at, "Compare")
+    at.run()
+    at.session_state["job_fields"] = {"contact": "sarah@example.com"}  # left by a failed send
+    _press(at, form)  # Clear also works while a form is open
+    _press(at, "Clear")
+    assert not at.text_area and "Send this to Gui" not in _labels(at)
+    _press(at, form)
+    assert at.text_area[0].value == "" and not any(t.value for t in at.text_input)
+    if form == "Send a job":
+        assert any("no AI reads it" in c.value for c in at.caption)
 
 
 def test_a_match_alone_stores_no_offer(world, monkeypatch):

@@ -1,6 +1,6 @@
 # Digital Twin Bot & Portfolio — Project Context
 
-> **Current work:** the plan lives in [PLAN.md](PLAN.md); read "Next steps" and "Milestone 3" before changing anything. Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/ (deploys from `twin-console` on push). **Milestone 3:** M3.1-M3.3 are built and live (2026-11-30); next M3.4-M3.6: ask PLAN.md's "Open questions for the next session" first (the older questions are answered). Tests: `python -m pytest` (no network) and `npx --yes deno@2 test tests/deno/` (the Supabase edge function); live: `python tools/run_question_list.py`. SQL files in `sql/` are run by the owner in Supabase; the edge function is deployed by pasting the one-file build `supabase/dashboard/power-switch.ts` (`python tools/build_power_switch.py`), after the SQL. Never paste or screenshot `.env`. Work happens on branch `twin-console`; commit or push only when the owner asks.
+> **Current work:** the plan lives in [PLAN.md](PLAN.md); read "Next steps" and "Milestone 3" before changing anything. Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/ (deploys from `twin-console` on push). **Milestone 3:** M3.1-M3.3 are built and live (2026-11-30); next M3.4-M3.6 (PLAN.md's open questions are answered, 2026-12-01). Tests: `python -m pytest` (no network) and `npx --yes deno@2 test tests/deno/` (the Supabase edge function); live: `python tools/run_question_list.py`. SQL files in `sql/` are run by the owner in Supabase; the edge function is deployed by pasting the one-file build `supabase/dashboard/power-switch.ts` (`python tools/build_power_switch.py`), after the SQL. Never paste or screenshot `.env`. Work happens on branch `twin-console`; commit or push only when the owner asks.
 
 ## Owner & Goal
 - **Developer:** Gui Shi Jun (Malaysia; final-semester digital media and interactive development student)
@@ -18,7 +18,7 @@
 ## Core Projects & Repositories (`github.com/chobukiri`)
 1. **`Digital-Twin-Bot`**: Python Discord bot (`main_bot.py`), Streamlit frontend (`app.py`, `design.py`, `ai_service.py`), and Supabase integration syncing commits, engineering notes, and telemetry.
 2. **`AR-iOS-Automotive-Application`**: iOS AR automotive customization app built with Swift, SwiftUI, ARKit, and RealityKit using Blender USDZ assets, live customization/budget logic, and ongoing Unity cross-platform exploration.
-3. **`FPS-Mutation`**: Three-level Unreal Engine 5 laboratory-escape shooter built with a five-person team, combining ranged/melee FPS combat, parry/dodge mechanics, and boss encounters.
+3. **`FPS-Mutation`**: Three-level Unreal Engine 5 laboratory-escape third-person shooter built with a five-person team, combining ranged/melee combat, parry/dodge mechanics, and boss encounters.
 4. **`Expenses-Tracker-`**: Flutter/Dart mobile expense tracker backed by local SQLite (`sqflite` + `path`), OpenStreetMap (`flutter_map` + `latlong2`) location selection, category/monthly filtering, and audio cues.
 5. **Additional Builds & Rig:** Unity 2022.3 LTS / Unity 6 and Unreal Engine 5 workflows; driving/VR simulation work with a Logitech G29 steering wheel and Meta Quest; hardware setup spanning Windows PC, macOS, Galaxy S26 Ultra, iPad Mini 7, and repurposed iPhone 8.
 

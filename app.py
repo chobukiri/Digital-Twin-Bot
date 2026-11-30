@@ -359,7 +359,8 @@ def _call_gui() -> None:
 def _clear_chat() -> None:
     st.session_state.twin_messages = st.session_state.twin_messages[:1]
     st.session_state.show_profiles = False
-    st.session_state.show_job_offer = False
+    # Nothing typed stays behind: an open job form closes, its text and contact details go too.
+    st.session_state.update(show_job_offer=False, job_form=None, job_draft="", job_fields={}, job_compared=False)
 
 
 def _toggle_intro() -> None:
@@ -406,6 +407,7 @@ def _send_match() -> None:
         st.session_state.job_result = job_match.TOO_SHORT
         return
     st.session_state.pending_job_match = text
+    st.session_state.job_compared = True  # an AI reads it: the job form must not say otherwise
     st.session_state.job_form = None
 
 
@@ -416,7 +418,8 @@ def _send_offer() -> None:
                              job_offers.KINDS.get(kind, ""), draft["contact"])
     if result == "sent":  # said in the chat itself
         st.session_state.twin_messages.append({"role": "note", "content": f"💼 {job_offers.MESSAGES['sent']}"})
-        st.session_state.update(job_form=None, job_draft="", job_fields={}, show_job_offer=False)
+        st.session_state.update(job_form=None, job_draft="", job_fields={}, job_compared=False,
+                                show_job_offer=False)
         st.session_state.last_chat_at = time.time()  # from now on, check for Gui's reply
     else:  # keep what they typed
         st.session_state.job_result = job_offers.MESSAGES[result]
@@ -453,7 +456,10 @@ def _job_offer_form() -> None:
         st.text_input("How to reach you", value=saved.get("contact") or name, key="job_contact",
                       placeholder="Your name and how Gui can reach you (optional)",
                       max_chars=job_offers.MAX_CONTACT, label_visibility="collapsed")
-        st.caption("Only Gui sees this, and no AI reads it. Contact details are used only to reply to you.")
+        if st.session_state.get("job_compared"):
+            st.caption("Only Gui sees this form, and no AI reads your contact details. They are used only to reply to you.")
+        else:
+            st.caption("Only Gui sees this, and no AI reads it. Contact details are used only to reply to you.")
         with st.container(horizontal=True, gap="small"):
             st.form_submit_button("Send to Gui", type="primary", on_click=_send_offer)
             st.form_submit_button("Cancel", on_click=_toggle_job, args=(None,))

@@ -726,7 +726,7 @@ def render_scroll_character_script():
         div[data-testid="stPopover"] {
             position: fixed !important;
             right: 28px !important;
-            bottom: 28px !important;
+            bottom: 54px !important; /* above Streamlit's own badge (46px high, only on the host), also at the lowest bob */
             left: auto !important;
             top: auto !important;
             width: 64px !important;
@@ -769,8 +769,8 @@ def render_scroll_character_script():
            chat is a column that may not overflow, and the chat takes the room the rest leaves, so only
            the chat scrolls, however many rows the buttons need. */
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) {
-            height: min(720px, calc(100vh - 116px)) !important;
-            max-height: min(720px, calc(100vh - 116px)) !important;
+            height: min(720px, calc(100vh - 134px)) !important;
+            max-height: min(720px, calc(100vh - 134px)) !important;
             overflow-y: auto;
             display: flex !important;
             flex-direction: column;
@@ -911,7 +911,7 @@ def render_scroll_character_script():
 
         /* "Ask my Digital Twin" next to the 🤖 button, so visitors notice it; hidden while it is open. */
         .twin-teaser {
-            position: fixed; right: 104px; bottom: 44px; z-index: 9998;
+            position: fixed; right: 104px; bottom: 64px; z-index: 9998;
             display: inline-flex; align-items: center; gap: 6px;
             padding: 0.55rem 1rem; border-radius: 999px;
             background: #FFFFFF; color: #3B2A7A; border: 1px solid rgba(109, 74, 255, 0.25);
@@ -920,6 +920,9 @@ def render_scroll_character_script():
             animation: fadeUp 0.6s ease-out 1.2s both;
             transition: opacity 0.2s ease, transform 0.15s ease;
         }
+        /* Set by the script below, so the label never covers a stat card. */
+        .twin-teaser.above { right: 28px; bottom: 130px; }
+        .twin-teaser.covering { visibility: hidden; }
         .twin-teaser:hover { transform: translateY(-2px); }
         body:has([data-testid="stPopoverBody"] .st-key-twin_chat) .twin-teaser { visibility: hidden; }
         @media (max-width: 640px) { .twin-teaser { display: none; } }
@@ -939,6 +942,28 @@ def render_scroll_character_script():
                     if (t) t.click();
                 });
             });
+        })();
+        (function() {
+            // The label sits left of the button; above it where it would cover a stat card; hidden if both would.
+            function place() {
+                const label = document.querySelector('.twin-teaser');
+                if (!label || !label.offsetWidth) return;
+                const cards = Array.from(document.querySelectorAll('.stat-card')).map(c => c.getBoundingClientRect());
+                function covers(right, bottom) {
+                    const x2 = window.innerWidth - right, x1 = x2 - label.offsetWidth;
+                    const y2 = window.innerHeight - bottom, y1 = y2 - label.offsetHeight;
+                    return cards.some(c => c.left < x2 && c.right > x1 && c.top < y2 && c.bottom > y1);
+                }
+                const beside = covers(104, 64), above = covers(28, 130);
+                label.classList.toggle('above', beside && !above);
+                label.classList.toggle('covering', beside && above);
+            }
+            place();
+            if (window.__twinLabelBound) return;
+            window.__twinLabelBound = true;
+            document.addEventListener('scroll', place, { capture: true, passive: true }); // Streamlit scrolls a div
+            window.addEventListener('resize', place);
+            setInterval(place, 1500); // layout changes: pictures and fonts that load later
         })();
         (function() {
             const win = window.parent || window;
