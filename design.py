@@ -181,9 +181,9 @@ def apply_styles():
             .email-copy { flex: 1 1 100%; }
         }
         .email-copy.done { background: #15803D; }
-        .email-copy:focus-visible, .email-close:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 2px; }
+        .email-copy:focus-visible, .email-close:focus-visible, .email-links a:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 2px; }
         .email-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; margin-top: 1rem; font-weight: 600; }
-        .email-links a { color: #4F35C7; text-decoration: none; }
+        .email-links a { color: #4F35C7; text-decoration: none; border-radius: 6px; }
         .email-links a:hover { text-decoration: underline; }
         .email-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
         .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(24, 24, 27, 0.18); }
@@ -551,7 +551,7 @@ _BUBBLES_JS = """
 
 
 def _email_box(email: str) -> str:
-    """A share-style box: the address, Copy, and two ways to write at once."""
+    """A share-style box: the address, Copy, and a link to write in Gmail."""
     safe, link = html.escape(email, quote=True), quote(email, safe="@")
     return f"""
         <dialog class="email-box" aria-label="Email Gui">
@@ -563,7 +563,6 @@ def _email_box(email: str) -> str:
             <button type="button" class="email-copy" data-email-copy>Copy</button>
           </div>
           <div class="email-links">
-            <a href="mailto:{link}?subject=Internship%20enquiry">Open email app ↗</a>
             <a href="https://mail.google.com/mail/?view=cm&amp;to={link}&amp;su=Internship%20enquiry"
                target="_blank" rel="noopener">Write in Gmail ↗</a>
           </div>
