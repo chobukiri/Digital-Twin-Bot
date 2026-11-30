@@ -49,7 +49,7 @@ def test_each_requirement_gets_its_status_and_gui_s_own_words_as_proof(world):
 
 def test_no_information_never_reads_as_cannot_and_there_is_no_score(world):
     text = job_match.run(V, JD).text
-    assert "No information in the notes" in text and "ask Gui" in text
+    assert "Not mentioned in the notes yet" in text and "feel free to ask Gui" in text
     assert "%" not in text and not re.search(r"\bcan(?:'t|not)\b|doesn't (?:know|have)|lacks|\d+ (?:of|out of|/) \d+", text.lower())
 
 
@@ -59,7 +59,7 @@ def test_invented_private_or_old_fact_ids_become_no_information(world, llm, ids)
     llm.on(JOB_MATCH, {"requirements": [{"requirement": "Cobol", "status": "supported", "fact_ids": ids}]})
     reply = job_match.run(V, JD)
     assert [(r.status, r.facts) for r in reply.requirements] == [("no_info", [])]
-    assert "ZQX" not in reply.text and "Supported**" not in reply.text
+    assert "ZQX" not in reply.text and "What Gui's notes show" not in reply.text
 
 
 @pytest.mark.parametrize("ids, status", [([[1]], "supported"), ([[1], [2]], "supported"), (["[1]"], "supported"), (["#1"], "supported"),
@@ -90,6 +90,20 @@ def test_nothing_the_model_writes_about_gui_is_shown(world, llm):
     ("x" * 300, "x" * 139 + "…"), (None, ""), (7, "7")])
 def test_requirement_wording_is_plain(raw, clean):
     assert job_match._plain(raw) == clean
+
+
+@pytest.mark.parametrize("statuses, words, not_words", [
+    (["supported", "no_info"], ["these seem to fit: r0", "feel free to ask Gui"], ["come close"]),
+    (["partly"], ["These come close: r0", "glad to tell you more"], ["seem to fit", "feel free"]),
+    (["no_info"], ["don't mention these points yet", "glad to hear from you"], ["seem to fit", "come close"]),
+    (["supported", "supported"], ["seem to fit: r0, r1.", "glad to tell you more"], ["Not mentioned"])])
+def test_the_wording_is_warm_and_modest(world, llm, statuses, words, not_words):
+    llm.rules.clear()
+    llm.on(JOB_MATCH, {"requirements": [req(f"r{i}", s, [] if s == "no_info" else [1]) for i, s in enumerate(statuses)]})
+    text = job_match.run(V, JD).text
+    assert "Thank you for sharing this role!" in text and all(w in text for w in words)
+    assert not any(w in text for w in not_words)
+    assert not re.search(r"\b(?:perfect|excellent|strong|expert|best|ideal|highly)\b", text.lower())
 
 
 def test_at_most_twelve_requirements_and_no_repeats(world, llm):
@@ -395,7 +409,7 @@ def _labels(at):
 
 def test_the_page_runs_a_match_and_then_sends_the_same_text(world, monkeypatch, llm):
     at = _page(monkeypatch)
-    _press(at, "Job match")
+    _press(at, "A good fit?")
     assert any("Gui can read it too" in c.value for c in at.caption)
     at.text_area(key="job_text").input(JD)
     _press(at, "Compare")
@@ -413,7 +427,7 @@ def test_the_page_runs_a_match_and_then_sends_the_same_text(world, monkeypatch, 
 
 def test_a_match_alone_stores_no_offer(world, monkeypatch):
     at = _page(monkeypatch)
-    _press(at, "Job match")
+    _press(at, "A good fit?")
     at.text_area(key="job_text").input(JD)
     _press(at, "Compare")
     at.run()
@@ -422,7 +436,7 @@ def test_a_match_alone_stores_no_offer(world, monkeypatch):
 
 def test_too_short_keeps_the_form_and_the_text(world, monkeypatch, llm):
     at = _page(monkeypatch)
-    _press(at, "Job match")
+    _press(at, "A good fit?")
     at.text_area(key="job_text").input("Unity intern")
     _press(at, "Compare")
     assert at.text_area(key="job_text").value == "Unity intern" and at.toast[0].value == job_match.TOO_SHORT
@@ -458,7 +472,7 @@ def test_a_failed_send_keeps_what_they_typed(world, monkeypatch):
 def test_in_low_and_off_modes_only_sending_is_offered(world, monkeypatch, mode):
     world.seed("chat_limit_settings", {"id": 1, "site_mode": mode})
     labels = _labels(_page(monkeypatch))
-    assert "Send a job" in labels and "Job match" not in labels
+    assert "Send a job" in labels and "A good fit?" not in labels
 
 
 def test_hiring_talk_in_the_chat_offers_the_form(world, monkeypatch):
@@ -473,9 +487,9 @@ def test_hiring_talk_in_the_chat_offers_the_form(world, monkeypatch):
 def test_the_forms_never_show_together(world, monkeypatch):
     at = _page(monkeypatch)
     _press(at, "Introduce yourself")
-    _press(at, "Job match")
+    _press(at, "A good fit?")
     assert [t.key for t in at.text_area] == ["job_text"] and not [t for t in at.text_input if t.key == "intro_name"]
-    assert not {"Job match", "Send a job", "Introduce yourself", "Send"} & set(_labels(at))  # the form has the panel
+    assert not {"A good fit?", "Send a job", "Introduce yourself", "Send"} & set(_labels(at))  # the form has the panel
     _press(at, "Cancel")
     _press(at, "Send a job")
     assert [t.key for t in at.text_area] == ["job_scope"]

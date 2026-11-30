@@ -444,8 +444,8 @@ def _job_offer_form() -> None:
 def _job_buttons() -> None:
     usage = st.session_state.get("chat_usage_info")
     if usage is not None and usage.mode == "normal" and not st.session_state.get("gui_here"):
-        st.button("Job match", key="job_match_btn", icon=":material/fact_check:", on_click=_toggle_job, args=("match",),
-                  help="Paste a job description and see what Gui's notes say about each requirement")
+        st.button("A good fit?", key="job_match_btn", icon=":material/fact_check:", on_click=_toggle_job, args=("match",),
+                  help="Share a job description, and I'll gently compare it with Gui's notes")
     st.button("Send a job", key="job_offer_btn", icon=":material/work:", on_click=_toggle_job, args=("offer",),
               help="Send Gui an internship or a job")
 
