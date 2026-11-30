@@ -9,13 +9,12 @@ import host_secrets  # noqa: E402
 host_secrets.load()  # on the host: the allowed st.secrets into the environment, before `database` reads it
 
 import streamlit as st  # noqa: E402
-from database import supabase  # noqa: E402
+import database  # noqa: E402,F401  (loaded here, after TWIN_PUBLIC_SITE: no service key on the site)
 import design  # noqa: E402
 import ai_service  # noqa: E402
 import limits_store  # noqa: E402
 import live_chat  # noqa: E402
 import visitor_id  # noqa: E402
-import twin_memory  # noqa: E402  (only TWIN_PHASES, to hide persona rows from the stat row)
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(
@@ -90,28 +89,6 @@ def load_repo_count() -> int:
     return sum(1 for p in PROJECTS if p.get("repo"))
 
 
-@st.cache_data(ttl=60, show_spinner=False)
-def load_latest_phase() -> str | None:
-    """Most recent engineering_journal phase (excluding Twin persona rows)."""
-    if supabase is None:
-        return None
-    try:
-        response = (
-            supabase.table("engineering_journal")
-            .select("development_phase")
-            .not_.in_("development_phase", list(twin_memory.TWIN_PHASES))
-            .order("created_at", desc=True)
-            .limit(1)
-            .execute()
-        )
-        if response.data:
-            phase = (response.data[0].get("development_phase") or "").strip()
-            return phase[:24] or None
-    except Exception:
-        return None
-    return None
-
-
 # Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
 QUICK_PROMPTS = {
     "GitHub projects": "What projects has Gui built?",
@@ -128,59 +105,60 @@ def _queue_quick_prompt() -> None:
         st.session_state.floating_quick_q = None
 
 
-# 2. Inject styles, hero, animated badge strip, stat row
+# 2. Inject styles, hero (with the tech bubbles), stat row
 design.apply_styles()
 design.render_hero()
-design.render_stat_row(
-    repo_count=load_repo_count(),
-    lang_count=len(CORE_LANGUAGES),
-    phase=load_latest_phase() or "—",
-)
+design.render_stat_row(repo_count=load_repo_count(), lang_count=len(CORE_LANGUAGES))
 st.write("")  # small spacer
 design.render_scroll_character_script()
 
-# 3. Main Interactive Tabs. The Code Vault and Command Analytics tabs were removed for M2.5:
-# analytics_log is private (sql/18) and the vault had only test rows.
-tab_stack, tab_lab = st.tabs([
-    "🛠️ Hardware & Stack",
-    "🎮 Interactive Lab",
+# 3. Main tabs. Projects first: it is what interviewers come for. (The Code Vault and Command
+# Analytics tabs were removed for M2.5: analytics_log is private (sql/18) and the vault had only test rows.)
+tab_projects, tab_stack, tab_game = st.tabs([
+    "🚀 Projects",
+    "🛠️ Skills & Stack",
+    "🎮 Mini-game",
 ])
 
-# --- HARDWARE & STACK ---
+# --- PROJECTS ---
+with tab_projects:
+    domain = st.segmented_control(
+        "Filter by specialization",
+        ["All", "AR & Spatial", "Game Dev & VR", "Mobile & Full-Stack"],
+        default="All",
+        key="project_filter",
+        label_visibility="collapsed",
+    )
+    filtered = [p for p in PROJECTS if domain in (None, "All") or p["domain"] == domain]
+    columns = st.columns(2, gap="medium")
+    for i, proj in enumerate(filtered):
+        with columns[i % 2]:
+            design.render_project_card(proj)
+
+# --- SKILLS & STACK ---
 with tab_stack:
-    col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2, gap="large")
     with col1:
         st.markdown("### 💻 Development Stack")
         design.render_stack_card("🎮", "Game Engines", ["Unity 2022.3 LTS", "Unity 6", "Unreal Engine 5"])
         design.render_stack_card("📝", "Languages", CORE_LANGUAGES)
         design.render_stack_card("📦", "Frameworks & SDKs", ["ARKit", "RealityKit", "AR Foundation", "Flutter", "Streamlit", "Supabase"])
     with col2:
-        st.markdown("### ⚙️ Command Center Hardware")
+        st.markdown("### ⚙️ Setup & Hardware")
         design.render_stack_card("🖥️", "Primary Terminal", ["Custom VS Code IDE (Windows)"])
         design.render_stack_card("📱", "Always-On Interface", ["Repurposed iPhone 8"])
         design.render_stack_card("🔔", "Mobile Alerts", ["Galaxy S26 Ultra", "iPad Mini 7"])
         design.render_stack_card("🕹️", "VR & Testing Rig", ["Meta Quest", "Logitech G29 Wheel"])
 
-# --- INTERACTIVE PROJECTS & MINI-GAME ---
-with tab_lab:
-    st.subheader("Interactive Project & Architecture Explorer")
-
-    selected_domain = st.selectbox(
-        "Filter by specialization",
-        ["All", "AR & Spatial", "Game Dev & VR", "Mobile & Full-Stack"],
-    )
-
-    filtered = [p for p in PROJECTS if selected_domain == "All" or p["domain"] == selected_domain]
-    for proj in filtered:
-        design.render_project_card(proj)
-
-    st.divider()
-    st.subheader("Mini-Game: Quick Stack Match")
+# --- MINI-GAME ---
+with tab_game:
+    st.subheader("Quick Stack Match")
+    st.caption("Match each requirement to the tool Gui used for it.")
 
     challenges = [
         ("Real-time iOS 3D USDZ rendering & AR plane tracking", "RealityKit & ARKit"),
         ("Local relational mobile storage with SQLite in Dart", "sqflite"),
-        ("Cloud tables for code_vault, analytics_log & journal", "Supabase"),
+        ("A cloud database with row-level security behind a live site", "Supabase"),
         ("Steering wheel & pedal input in a driving build", "Logitech G29"),
     ]
     options = [ans for _, ans in challenges]

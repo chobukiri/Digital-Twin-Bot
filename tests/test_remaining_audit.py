@@ -190,7 +190,10 @@ def test_p3_a_missing_service_key_no_longer_falls_back_to_the_public_key(monkeyp
 
 def test_p3_app_marks_itself_as_the_public_site_before_importing_database():
     source = (ROOT / "app.py").read_text(encoding="utf-8")
-    assert source.index('os.environ["TWIN_PUBLIC_SITE"] = "1"') < source.index("from database import")
+    marker = source.index('os.environ["TWIN_PUBLIC_SITE"] = "1"')
+    assert marker < source.index("import database")
+    for module in ("ai_service", "limits_store", "live_chat", "visitor_id"):  # each imports database
+        assert marker < source.index(f"import {module}")
 
 
 # --- P6 (decision): the owner is told that taught words apply to visitors -----------------------

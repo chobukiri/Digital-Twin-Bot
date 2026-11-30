@@ -163,5 +163,5 @@ def test_m25_the_site_never_touches_analytics_and_has_no_vault_or_analytics_tab(
     at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
     at.run()
     assert not at.exception
-    assert [t.label for t in at.tabs] == ["🛠️ Hardware & Stack", "🎮 Interactive Lab"]
+    assert [t.label for t in at.tabs] == ["🚀 Projects", "🛠️ Skills & Stack", "🎮 Mini-game"]
     assert not any(table in ("analytics_log", "code_vault") for _, table, _ in db.log)

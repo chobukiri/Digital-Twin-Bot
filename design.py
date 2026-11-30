@@ -35,7 +35,7 @@ def apply_styles():
 
         /* ── 2. Floating white interactive board ─────────────────────────── */
         .block-container {
-            max-width: 1140px;
+            max-width: 1280px;
             background: #FFFFFF;
             border-radius: 24px;
             border: 1px solid rgba(24, 24, 27, 0.08);
@@ -80,7 +80,14 @@ def apply_styles():
         /* ── 4. Hero section ─────────────────────────────────────────────── */
         .hero-wrap {
             animation: fadeUp 0.55s ease-out both;
-            padding-bottom: 0.75rem;
+            padding-bottom: 0.5rem;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+            gap: 2.5rem;
+            align-items: center;
         }
 
         .status-pill {
@@ -91,68 +98,98 @@ def apply_styles():
             color: #18181B;
             border: 1px solid rgba(109, 74, 255, 0.22);
             border-radius: 999px;
-            padding: 0.32rem 0.9rem;
-            font-size: 0.85rem;
+            padding: 0.4rem 1rem;
+            font-size: 0.98rem;
             font-weight: 600;
-            margin-bottom: 1.1rem;
+            margin-bottom: 1.2rem;
             animation: pulseGlow 2.4s infinite;
         }
 
         .main-header {
-            font-size: clamp(2.6rem, 5vw, 4.3rem);
+            font-size: clamp(2.8rem, 5vw, 4.6rem);
             font-weight: 800;
             letter-spacing: -0.03em;
-            line-height: 1.06;
+            line-height: 1.04;
             color: #141416;
-            margin: 0 0 0.65rem 0;
+            margin: 0 0 0.7rem 0;
         }
 
         .sub-header {
-            font-size: 1.22rem;
-            font-weight: 600;
+            font-size: 1.4rem;
+            font-weight: 650;
             background: linear-gradient(90deg, #6D4AFF, #E056A0);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            margin: 0 0 0.9rem 0;
+            margin: 0 0 1rem 0;
             animation: shimmer 3s linear infinite;
             background-size: 800px 100%;
         }
 
+        .sub-header span { white-space: nowrap; }
+
         .hero-desc {
-            font-size: 1.02rem;
-            line-height: 1.65;
-            color: #3F3F46;
-            max-width: 680px;
-            margin: 0;
+            font-size: 1.2rem;
+            line-height: 1.7;
+            color: #27272A;
+            max-width: 640px;
+            margin: 0 0 1.4rem 0;
         }
 
-        /* ── 5. Tech badge strip ─────────────────────────────────────────── */
-        .badge-strip {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin: 1.1rem 0 0.4rem 0;
-        }
-
-        .tech-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 4px 12px;
-            border-radius: 999px;
-            font-size: 0.82rem;
-            font-weight: 600;
-            letter-spacing: 0.01em;
-            border: 1px solid rgba(0,0,0,0.08);
-            cursor: default;
+        .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.2rem; }
+        .hero-btn {
+            display: inline-flex; align-items: center;
+            padding: 0.6rem 1.25rem; border-radius: 12px;
+            font-size: 1.05rem; font-weight: 700; text-decoration: none !important;
             transition: transform 0.15s ease, box-shadow 0.15s ease;
-            animation: badgeIn 0.4s ease-out both;
         }
+        .hero-btn.primary { background: #18181B; color: #FFFFFF !important; }
+        .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(24, 24, 27, 0.18); }
+        .hero-hint { font-size: 1.02rem; color: #52525B; }
 
-        .tech-badge:hover {
-            transform: translateY(-2px) scale(1.04);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        /* ── 5. Tech bubbles: a box of tools to drag around (design.render_hero) ── */
+        .tech-playground {
+            position: relative;
+            height: 380px;
+            border-radius: 24px;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.9), transparent 45%),
+                linear-gradient(135deg, #F4EFFF 0%, #FCEAF3 100%);
+            border: 1px solid rgba(109, 74, 255, 0.16);
+            box-shadow: inset 0 2px 18px rgba(109, 74, 255, 0.07);
+            touch-action: none;
+            user-select: none;
+        }
+        .tech-bubble {
+            position: absolute;
+            left: 0; top: 0;
+            width: var(--d); height: var(--d);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            text-align: center;
+            font-size: 0.98rem; font-weight: 700; line-height: 1.15;
+            border: 1.5px solid transparent;
+            box-shadow: 0 8px 18px rgba(45, 30, 70, 0.12), inset 0 -6px 12px rgba(0, 0, 0, 0.04),
+                        inset 0 6px 12px rgba(255, 255, 255, 0.7);
+            cursor: grab;
+            will-change: transform;
+            opacity: 0;
+            transition: box-shadow 0.15s ease, opacity 0.4s ease;
+        }
+        .tech-playground.live .tech-bubble { opacity: 1; }
+        .tech-bubble:hover { box-shadow: 0 12px 26px rgba(45, 30, 70, 0.18), inset 0 6px 12px rgba(255, 255, 255, 0.7); }
+        .tech-bubble.dragging { cursor: grabbing; z-index: 2; box-shadow: 0 16px 34px rgba(45, 30, 70, 0.24); }
+        .playground-hint {
+            position: absolute; left: 14px; bottom: 10px;
+            font-size: 0.85rem; font-weight: 600; color: #7C6FA6;
+            pointer-events: none; transition: opacity 0.4s ease;
+        }
+        .tech-playground.touched .playground-hint { opacity: 0; }
+
+        @media (max-width: 900px) {
+            .hero-grid { grid-template-columns: 1fr; gap: 1.5rem; }
+            .tech-playground { height: 300px; }
         }
 
         /* ── 6. Stat cards row ───────────────────────────────────────────── */
@@ -160,7 +197,7 @@ def apply_styles():
             background: linear-gradient(135deg, #F9F7FF 0%, #FFF0FA 100%);
             border: 1px solid rgba(109,74,255,0.15);
             border-radius: 16px;
-            padding: 1rem 1.25rem;
+            padding: 1.15rem 1.25rem;
             text-align: center;
             transition: transform 0.18s ease, box-shadow 0.18s ease;
         }
@@ -171,7 +208,7 @@ def apply_styles():
         }
 
         .stat-number {
-            font-size: 2rem;
+            font-size: 2.3rem;
             font-weight: 800;
             background: linear-gradient(135deg, #6D4AFF, #E056A0);
             -webkit-background-clip: text;
@@ -181,26 +218,28 @@ def apply_styles():
         }
 
         .stat-label {
-            font-size: 0.82rem;
+            font-size: 0.98rem;
             font-weight: 600;
-            color: #52525B;
-            margin-top: 4px;
+            color: #3F3F46;
+            margin-top: 6px;
         }
 
         /* ── 7. High-contrast tabs ───────────────────────────────────────── */
         .stTabs [data-baseweb="tab-list"] {
-            gap: 1.5rem;
+            gap: 2rem;
             border-bottom: 1px solid rgba(24, 24, 27, 0.10);
         }
 
-        .stTabs [data-baseweb="tab"] {
-            font-size: 1.02rem;
-            font-weight: 600;
+        [data-testid="stTab"],
+        [data-testid="stTab"] p {
+            font-size: 1.18rem !important;
+            font-weight: 700;
             color: #52525B;
             padding-bottom: 0.7rem;
         }
 
-        .stTabs [aria-selected="true"] {
+        [data-testid="stTab"][aria-selected="true"],
+        [data-testid="stTab"][aria-selected="true"] p {
             color: #18181B !important;
         }
 
@@ -222,12 +261,13 @@ def apply_styles():
         /* ── 9. Project cards ────────────────────────────────────────────── */
         .proj-card {
             display: flex;
-            border-radius: 16px;
+            border-radius: 18px;
             border: 1.5px solid rgba(24,24,27,0.09);
             overflow: hidden;
-            background: #FAFAF9;
+            background: #FCFBFA;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
-            margin-bottom: 1rem;
+            margin-bottom: 0.6rem;
+            min-height: 236px;
         }
 
         .proj-card:hover {
@@ -238,40 +278,40 @@ def apply_styles():
         .proj-accent {
             width: 6px;
             flex-shrink: 0;
-            border-radius: 16px 0 0 16px;
         }
 
         .proj-body {
-            padding: 1rem 1.25rem;
+            padding: 1.2rem 1.4rem;
             flex: 1;
         }
 
         .proj-title {
-            font-size: 1.0rem;
-            font-weight: 700;
+            font-size: 1.3rem;
+            font-weight: 800;
             color: #141416;
-            margin: 0 0 2px 0;
+            margin: 0.55rem 0 0.5rem 0;
+            line-height: 1.25;
         }
 
         .proj-domain-tag {
             display: inline-block;
-            font-size: 0.74rem;
+            font-size: 0.85rem;
             font-weight: 700;
-            padding: 1px 8px;
+            padding: 2px 10px;
             border-radius: 999px;
-            margin-bottom: 6px;
-        }
-
-        .proj-stack {
-            font-size: 0.82rem;
-            color: #71717A;
-            margin-bottom: 6px;
         }
 
         .proj-summary {
-            font-size: 0.9rem;
-            color: #3F3F46;
-            line-height: 1.55;
+            font-size: 1.05rem;
+            color: #27272A;
+            line-height: 1.6;
+            margin-bottom: 0.8rem;
+        }
+
+        .proj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .proj-chip {
+            font-size: 0.86rem; font-weight: 600; color: #3F3F46;
+            background: #F1EEF8; border-radius: 8px; padding: 3px 9px;
         }
 
         /* ── 11. Stack icon cards ────────────────────────────────────────── */
@@ -279,8 +319,8 @@ def apply_styles():
             background: #F9F7FF;
             border: 1px solid rgba(109,74,255,0.12);
             border-radius: 14px;
-            padding: 0.9rem 1rem;
-            margin-bottom: 0.6rem;
+            padding: 1rem 1.15rem;
+            margin-bottom: 0.7rem;
             transition: transform 0.16s ease, box-shadow 0.16s ease;
         }
 
@@ -290,31 +330,34 @@ def apply_styles():
         }
 
         .stack-card-title {
-            font-size: 0.88rem;
+            font-size: 1.05rem;
             font-weight: 700;
             color: #3730A3;
-            margin-bottom: 4px;
+            margin-bottom: 6px;
         }
 
         .stack-card-items {
-            font-size: 0.84rem;
-            color: #3F3F46;
-            line-height: 1.5;
+            font-size: 1.05rem;
+            color: #27272A;
+            line-height: 1.55;
         }
 
-        /* ── 13. Typography ──────────────────────────────────────────────── */
+        /* ── 13. Typography: sized for reading on a PC ───────────────────── */
         .stMarkdown p,
         .stMarkdown li,
         [data-testid="stWidgetLabel"] p {
             color: #27272A;
-            font-size: 0.98rem;
+            font-size: 1.08rem;
+            line-height: 1.6;
         }
+
+        .stMarkdown h3 { font-size: 1.6rem; }
 
         button p { color: inherit !important; }
 
         [data-testid="stCaptionContainer"] p {
             color: #4B5563 !important;
-            font-size: 0.9rem !important;
+            font-size: 0.96rem !important;
             font-weight: 500;
         }
 
@@ -324,52 +367,178 @@ def apply_styles():
     )
 
 
-# ── Helpers ────────────────────────────────────────────────────────────────
+# ── Hero: who, what, and a box of tech bubbles to play with ─────────────────
 
-def _tech_badge(label: str, color: str, bg: str) -> str:
-    return (
-        f'<span class="tech-badge" style="background:{bg};color:{color};border-color:{color}33;">'
-        f'{label}</span>'
-    )
+# label (may contain <br>), text colour, bubble colour, diameter in px
+TECH_BUBBLES = [
+    ("Unity", "#222222", "#F1F1F3", 92),
+    ("Unreal<br>Engine 5", "#0D2335", "#E6EEFF", 108),
+    ("C#", "#7A2F74", "#F5E6FF", 70),
+    ("C++", "#00599C", "#E3F0FB", 72),
+    ("Swift &amp;<br>ARKit", "#D9541E", "#FFEDE4", 100),
+    ("RealityKit", "#4F46E5", "#ECEBFF", 100),
+    ("Flutter /<br>Dart", "#0175C2", "#E2F2FF", 94),
+    ("Python", "#2F6A9A", "#E8F1FA", 84),
+    ("Supabase", "#1F9D63", "#E2F8EE", 94),
+    ("Blender", "#C25E00", "#FFF0DE", 88),
+    ("Meta<br>Quest", "#1C2B5A", "#E8ECF8", 84),
+    ("Streamlit", "#C53948", "#FFE9EC", 92),
+]
+
+_BUBBLES_JS = """
+<script>
+(function () {
+  // The tech bubbles in the hero: they drift, bump into each other and the walls, and can be
+  // dragged and thrown. Still (but draggable) for visitors who ask for reduced motion.
+  function init(root) {
+    if (root.dataset.ready) return;
+    if (root.clientHeight < 40 || root.clientWidth < 40) {  // styles not applied yet: try again
+      requestAnimationFrame(() => init(root));
+      return;
+    }
+    root.dataset.ready = "1";
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const els = Array.from(root.querySelectorAll(".tech-bubble"));
+    let W = root.clientWidth, H = root.clientHeight;
+    const cols = Math.max(1, Math.round(Math.sqrt(els.length * W / Math.max(H, 1))));
+    const rows = Math.ceil(els.length / cols);
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const bs = els.map((el, i) => {
+      const r = (parseFloat(el.style.getPropertyValue("--d")) || el.offsetWidth) / 2;
+      const a = Math.random() * Math.PI * 2, s = reduce ? 0 : 16 + Math.random() * 14;
+      return { el, r, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: null,
+               x: clamp(((i % cols) + 0.5) * W / cols, r, W - r),
+               y: clamp((Math.floor(i / cols) + 0.5) * H / rows, r, H - r) };
+    });
+    const place = (b) => { b.el.style.transform = "translate(" + (b.x - b.r) + "px," + (b.y - b.r) + "px)"; };
+    let visible = true, last = performance.now();
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(root);
+    }
+    function step(now) {
+      if (!root.isConnected) return;  // Streamlit replaced the hero: this loop ends
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (visible) {
+        W = root.clientWidth; H = root.clientHeight;
+        for (const b of bs) {
+          if (b.drag) continue;
+          b.x += b.vx * dt; b.y += b.vy * dt;
+          if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.85; }
+          if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.85; }
+          if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.85; }
+          if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * 0.85; }
+          const sp = Math.hypot(b.vx, b.vy), cruise = reduce ? 0 : 24;
+          if (sp > cruise) {  // a thrown bubble slows back down to a gentle drift
+            const k = Math.max(cruise / sp, 1 - 1.6 * dt);
+            b.vx *= k; b.vy *= k;
+          } else if (!reduce && sp < cruise * 0.6) {
+            b.vx += (Math.random() - 0.5) * 30 * dt; b.vy += (Math.random() - 0.5) * 30 * dt;
+          }
+        }
+        for (let i = 0; i < bs.length; i++) {
+          for (let j = i + 1; j < bs.length; j++) {
+            const a = bs[i], b = bs[j];
+            const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.r + b.r + 3;
+            if (d >= min) continue;
+            const nx = dx / d, ny = dy / d, overlap = min - d;
+            const wa = a.drag ? 0 : (b.drag ? 1 : 0.5), wb = b.drag ? 0 : (a.drag ? 1 : 0.5);
+            a.x -= nx * overlap * wa; a.y -= ny * overlap * wa;
+            b.x += nx * overlap * wb; b.y += ny * overlap * wb;
+            const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            if (rel < 0) {
+              if (!a.drag) { a.vx += rel * nx * 0.9; a.vy += rel * ny * 0.9; }
+              if (!b.drag) { b.vx -= rel * nx * 0.9; b.vy -= rel * ny * 0.9; }
+            }
+          }
+        }
+        for (const b of bs) {
+          b.x = clamp(b.x, b.r, Math.max(b.r, W - b.r)); b.y = clamp(b.y, b.r, Math.max(b.r, H - b.r));
+          place(b);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+    for (const b of bs) {
+      b.el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        b.el.setPointerCapture(e.pointerId);
+        const box = root.getBoundingClientRect();
+        b.drag = { ox: e.clientX - box.left - b.x, oy: e.clientY - box.top - b.y, t: performance.now() };
+        b.vx = 0; b.vy = 0;
+        b.el.classList.add("dragging");
+        root.classList.add("touched");
+      });
+      b.el.addEventListener("pointermove", (e) => {
+        if (!b.drag) return;
+        const box = root.getBoundingClientRect(), now = performance.now();
+        const dt = Math.max(8, now - b.drag.t) / 1000;
+        const nx = clamp(e.clientX - box.left - b.drag.ox, b.r, W - b.r);
+        const ny = clamp(e.clientY - box.top - b.drag.oy, b.r, H - b.r);
+        b.vx = (nx - b.x) / dt; b.vy = (ny - b.y) / dt;  // so a release throws it
+        b.x = nx; b.y = ny; b.drag.t = now;
+      });
+      const end = () => {
+        if (!b.drag) return;
+        b.vx = clamp(b.vx, -700, 700); b.vy = clamp(b.vy, -700, 700);
+        b.drag = null;
+        b.el.classList.remove("dragging");
+      };
+      b.el.addEventListener("pointerup", end);
+      b.el.addEventListener("pointercancel", end);
+    }
+    bs.forEach(place);
+    root.classList.add("live");
+    requestAnimationFrame(step);
+  }
+  document.querySelectorAll(".tech-playground").forEach(init);
+})();
+</script>
+"""
 
 
 def render_hero():
-    badges_html = "".join([
-        _tech_badge("Unity", "#222222", "#F4F4F4"),
-        _tech_badge("Unreal Engine 5", "#0D2335", "#EEF4FF"),
-        _tech_badge("Swift & ARKit", "#FA7343", "#FFF3EE"),
-        _tech_badge("Flutter/Dart", "#0175C2", "#E8F5FF"),
-        _tech_badge("Python", "#3776AB", "#EEF5FF"),
-        _tech_badge("Supabase", "#3ECF8E", "#EFFFF8"),
-        _tech_badge("Streamlit", "#FF4B4B", "#FFF0F0"),
-        _tech_badge("C#", "#9B4993", "#F8EEFF"),
-        _tech_badge("Blender USDZ", "#EA7600", "#FFF3E0"),
-        _tech_badge("Discord.py", "#5865F2", "#EEEEFF"),
-    ])
+    bubbles = "".join(
+        f'<span class="tech-bubble" style="--d:{d}px;color:{fg};background:{bg};border-color:{fg}2E;">{label}</span>'
+        for label, fg, bg, d in TECH_BUBBLES
+    )
     st.html(
         f"""
         <div class="hero-wrap">
-            <div class="status-pill">🟢 Digital Twin Online · Open for Apr 2027 Internships</div>
-            <h1 class="main-header">Gui Shi Jun</h1>
-            <p class="sub-header">Interactive Game Development · AR/VR Engineer · iOS &amp; Full-Stack</p>
-            <p class="hero-desc">
-                Welcome to my live Digital Twin. Explore my AR/VR and game engineering builds,
-                test interactive demos, and inspect real-time code pushes synced via Discord and Supabase.
-            </p>
-            <div class="badge-strip">{badges_html}</div>
+          <div class="hero-grid">
+            <div class="hero-text">
+              <div class="status-pill">🟢 Open to internships · from April 2027 · 12 weeks or longer</div>
+              <h1 class="main-header">Gui Shi Jun</h1>
+              <p class="sub-header"><span>Interactive Game Development</span> · <span>AR/VR Engineer</span> · <span>iOS &amp; Full-Stack</span></p>
+              <p class="hero-desc">
+                Final-semester Digital Media Technology student in Malaysia. I build games in Unity and
+                Unreal Engine 5, AR apps for iOS, and mobile and web tools. Browse my projects below, or ask
+                my Digital Twin (bottom right) anything about my work, skills and availability.
+              </p>
+              <div class="hero-links">
+                <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
+                <span class="hero-hint">💬 Questions? The Digital Twin answers from my own notes.</span>
+              </div>
+            </div>
+            <div class="tech-playground" aria-label="The tools I use, as bubbles you can drag around">
+              {bubbles}
+              <div class="playground-hint">Drag the bubbles ✋</div>
+            </div>
+          </div>
         </div>
-        """
+        """ + _BUBBLES_JS,
+        unsafe_allow_javascript=True,
     )
     st.divider()
 
 
-def render_stat_row(repo_count: int, lang_count: int, phase: str):
+def render_stat_row(repo_count: int, lang_count: int):
     c1, c2, c3, c4 = st.columns(4)
     for col, num, label in [
         (c1, str(repo_count), "GitHub Repos"),
         (c2, str(lang_count), "Core Languages"),
         (c3, "Apr 2027", "Available From"),
-        (c4, phase, "Dev Progress"),
+        (c4, "12+ weeks", "Internship Length"),
     ]:
         with col:
             st.html(
@@ -385,27 +554,27 @@ def render_stat_row(repo_count: int, lang_count: int, phase: str):
 def render_project_card(proj: dict) -> None:
     domain = proj.get("domain", "")
     colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF", "icon": "🔧"})
-    icon = colors["icon"]
-    accent = colors["accent"]
-    bg = colors["bg"]
+    icon, accent, bg = colors["icon"], colors["accent"], colors["bg"]
     tag_style = f"background:{bg};color:{accent};border:1px solid {accent}33;"
+    chips = "".join(f'<span class="proj-chip">{html.escape(t.strip())}</span>'
+                    for t in proj["stack"].split(",") if t.strip())
     st.html(
         f"""
         <div class="proj-card">
             <div class="proj-accent" style="background:{accent};"></div>
             <div class="proj-body">
-                <div style="margin-bottom:4px;">
-                    <span class="proj-domain-tag" style="{tag_style}">{icon} {domain}</span>
-                </div>
-                <div class="proj-title">{proj['name']}</div>
-                <div class="proj-stack">🛠 {proj['stack']}</div>
-                <div class="proj-summary">{proj['summary']}</div>
+                <span class="proj-domain-tag" style="{tag_style}">{icon} {html.escape(domain)}</span>
+                <div class="proj-title">{html.escape(proj['name'])}</div>
+                <div class="proj-summary">{html.escape(proj['summary'])}</div>
+                <div class="proj-chips">{chips}</div>
             </div>
         </div>
         """
     )
     if proj.get("repo"):
-        st.link_button("Open GitHub Repo ↗", proj["repo"])
+        st.link_button("Open on GitHub ↗", proj["repo"])
+    else:
+        st.caption("No public repository yet.")
 
 
 def render_stack_card(icon: str, title: str, items: list[str]) -> None:
@@ -476,14 +645,14 @@ def render_scroll_character_script():
         }
         /* The chat's height is set on its wrapper (Streamlit sizes scrolling containers there). */
         [data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat) {
-            --twin-chat-h: clamp(150px, calc(min(720px, 100vh - 116px) - 318px), 440px);
+            --twin-chat-h: clamp(150px, calc(min(720px, 100vh - 116px) - 356px), 440px);
             height: var(--twin-chat-h) !important;
             flex: 0 0 var(--twin-chat-h) !important;
         }
         /* Phones: the header, quick prompts and Chat with Gui each wrap onto two lines. */
         @media (max-width: 640px) {
             [data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat) {
-                --twin-chat-h: clamp(140px, calc(min(720px, 100vh - 116px) - 440px), 440px);
+                --twin-chat-h: clamp(140px, calc(min(720px, 100vh - 116px) - 458px), 440px);
             }
         }
         /* The chat itself: a tinted area of its own, the only part that scrolls. */
@@ -493,6 +662,33 @@ def render_scroll_character_script():
             border-radius: 14px;
             padding: 4px 10px !important;
         }
+        div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) {
+            width: min(620px, calc(100vw - 32px)) !important;
+        }
+        /* Messenger-style chat: the visitor on the right in colour, the Twin and Gui on the left. */
+        .st-key-twin_chat [data-testid="stChatMessage"] {
+            width: fit-content;
+            max-width: 88%;
+            background: #FFFFFF;
+            border: 1px solid rgba(109, 74, 255, 0.10);
+            border-radius: 18px 18px 18px 6px;
+            padding: 0.55rem 0.85rem;
+            margin: 4px 0;
+            gap: 0.6rem;
+            box-shadow: 0 2px 8px rgba(45, 30, 70, 0.05);
+        }
+        .st-key-twin_chat [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+            flex-direction: row-reverse;
+            margin-left: auto;
+            background: linear-gradient(135deg, #6D4AFF 0%, #A855F7 100%);
+            border: none;
+            border-radius: 18px 18px 6px 18px;
+        }
+        .st-key-twin_chat [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p {
+            color: #FFFFFF !important;
+        }
+        .st-key-twin_chat [data-testid="stChatMessage"] p { font-size: 1.02rem; line-height: 1.55; }
+        .st-key-twin_chat [data-testid="stChatMessageAvatarUser"] { display: none; }
         .st-key-twin_head { min-height: 32px; }
         .st-key-twin_head [data-testid="stMarkdownContainer"] p { margin: 0; font-size: 1.05rem; }
         /* The top bar: quick prompts and the buttons, set apart by a thin line. */
@@ -524,12 +720,38 @@ def render_scroll_character_script():
         @media (prefers-reduced-motion: reduce) {
             .twin-typing span { animation: none; opacity: 0.8; }
         }
+
+        /* "Ask my Digital Twin" next to the 🤖 button, so visitors notice it; hidden while it is open. */
+        .twin-teaser {
+            position: fixed; right: 104px; bottom: 44px; z-index: 9998;
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 0.55rem 1rem; border-radius: 999px;
+            background: #FFFFFF; color: #3B2A7A; border: 1px solid rgba(109, 74, 255, 0.25);
+            font-size: 1rem; font-weight: 700; cursor: pointer;
+            box-shadow: 0 10px 26px rgba(68, 38, 120, 0.18);
+            animation: fadeUp 0.6s ease-out 1.2s both;
+            transition: opacity 0.2s ease, transform 0.15s ease;
+        }
+        .twin-teaser:hover { transform: translateY(-2px); }
+        body:has([data-testid="stPopoverBody"] .st-key-twin_chat) .twin-teaser { visibility: hidden; }
+        @media (max-width: 640px) { .twin-teaser { display: none; } }
         </style>
         """
     )
     st.html(
         """
+        <button type="button" class="twin-teaser" aria-label="Open the Digital Twin chat">💬 Ask my Digital Twin</button>
         <script>
+        (function() {
+            // The "Ask my Digital Twin" label opens the chat, like the 🤖 button.
+            document.querySelectorAll('.twin-teaser:not([data-ready])').forEach(function (b) {
+                b.setAttribute('data-ready', '1');
+                b.addEventListener('click', function () {
+                    const t = document.querySelector('[data-testid="stPopoverButton"]');
+                    if (t) t.click();
+                });
+            });
+        })();
         (function() {
             const win = window.parent || window;
             const doc = win.document;

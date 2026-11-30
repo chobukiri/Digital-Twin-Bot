@@ -121,3 +121,35 @@ def test_a_statement_with_a_question_gets_a_card_and_an_answer(bot, db, llm):
     texts = bot.console.texts
     assert any("Save this fact?" in t for t in texts)
     assert any("skills" in t for t in texts)
+
+
+# --- page design (2026-11-29): bubbles, projects first, readable stats ---------------------------
+def _site_html(at) -> str:
+    return " ".join(str(e.proto.body) for e in at.get("html"))
+
+
+def test_the_hero_has_draggable_tech_bubbles(monkeypatch, tmp_path):
+    import design
+    import twin_memory
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    page = _site_html(at)
+    assert page.count('class="tech-bubble"') == len(design.TECH_BUBBLES)
+    assert "tech-playground" in page and "pointerdown" in page  # draggable
+    assert "prefers-reduced-motion" in page                      # still for visitors who ask
+    assert "12+ weeks" in page and "Phase" not in page          # a stat an interviewer can read
+
+
+def test_projects_come_first_and_the_filter_works(monkeypatch, tmp_path):
+    import twin_memory
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    assert at.tabs[0].label == "🚀 Projects"
+    assert "Expenses Tracker Mobile App" in _site_html(at)
+    at.session_state["project_filter"] = "Game Dev & VR"
+    at.run()
+    page = _site_html(at)
+    assert "Escape From Mutation" in page and "Unity VR Racing Simulation" in page
+    assert "Expenses Tracker Mobile App" not in page
