@@ -693,6 +693,64 @@ def _visitor_me(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  # 
     return [{"name": v.get("name"), "company": v.get("company")} for v in db.rows("visitors") if v["session_id"] == desk.session]
 
 
+def _use_job_match(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  # sql/23
+    desk = _Desk(db, params.get("p_session"))
+    g, u = desk.daily(True), desk.usage(True)
+    _expire_takeover(db, u, desk.d)
+    lim = None if u["unlimited"] else desk.s["per_session_daily"] + u["extra"]
+    mode = _desk_mode(db, desk.s)
+    month = sum(r["used"] for r in db.rows("chat_usage_daily") if desk.d[:8] + "01" <= r["day"] <= desk.d)
+    status = ("taken_over" if u["taken_over"] else "off" if mode == "off" else "low_mode" if mode != "normal"
+              else "match_limit" if u.get("job_matches", 0) >= 2
+              else "monthly_budget" if month + 3 > desk.s["monthly_budget"]
+              else "global_limit" if g["used"] + 3 > desk.s["global_daily"] + g["extra"]
+              else "session_limit" if lim is not None and u["used"] + 3 > lim else "ok")
+    if status == "ok":
+        u["used"] += 3
+        u["job_matches"] = u.get("job_matches", 0) + 1
+        u["recent"] = (["📋 Job match: " + re.sub(r"\s+", " ", params.get("p_text") or "")[:150]] + list(u.get("recent") or []))[:5]
+        g["used"] += 3
+        _check_usage(desk)
+    return [{"status": status, "used": u["used"], "allowed": lim}]
+
+
+def _job_match_log(db: FakeDB, params: dict[str, Any]) -> bool:  # sql/23
+    desk = _Desk(db, params.get("p_session"))
+    u, text = desk.usage(False), (params.get("p_text") or "").strip()[:4000]
+    if not u or not text or u.get("job_matches_logged", 0) >= u.get("job_matches", 0):
+        return False
+    u["job_matches_logged"] = u.get("job_matches_logged", 0) + 1
+    text = "📋 Job match: " + text
+    for i in range(0, len(text), 1800):
+        if text[i:i + 1800].strip():
+            db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "visitor", "text": text[i:i + 1800]})
+    if (params.get("p_answer") or "").strip():
+        db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "bot", "text": params["p_answer"][:1900]})
+    return True
+
+
+def _send_job_offer(db: FakeDB, params: dict[str, Any]) -> str:  # sql/23
+    desk = _Desk(db, params.get("p_session"))
+    if not (params.get("p_scope") or "").strip():
+        return "empty"
+    g = desk.daily(True)
+    if g.get("job_offers", 0) >= 20:
+        return "full"
+    u = desk.usage(True)
+    if u.get("job_offers", 0) >= 3:
+        return "limit"
+    one = lambda t, n: " ".join((t or "").split())[:n] or None  # noqa: E731
+    db._insert("job_offers", {
+        "session_id": desk.session, "day": desk.d, "scope": params["p_scope"].strip()[:4000],
+        "company": one(params.get("p_company"), 100), "role": one(params.get("p_role"), 100),
+        "kind": params.get("p_kind") if params.get("p_kind") in ("internship", "job") else None,
+        "contact": one(params.get("p_contact"), 200), "status": "new", "message_id": None})
+    u["job_offers"], g["job_offers"] = u.get("job_offers", 0) + 1, g.get("job_offers", 0) + 1
+    db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "note",
+                                 "text": "📋 The visitor sent you a job scope: its card is in #twin-review."})
+    return "sent"
+
+
 def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
     desk = _Desk(db, params.get("p_session"))
     u = desk.usage(True)
@@ -715,6 +773,9 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "call_status": (_call_status, {"anon", "service"}),  # sql/20
     "visitor_introduce": (_visitor_introduce, {"anon", "service"}),  # sql/22
     "visitor_me": (_visitor_me, {"anon", "service"}),
+    "use_job_match": (_use_job_match, {"anon", "service"}),  # sql/23
+    "job_match_log": (_job_match_log, {"anon", "service"}),
+    "send_job_offer": (_send_job_offer, {"anon", "service"}),
 }
 
 

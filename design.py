@@ -1,6 +1,9 @@
 import html
+from pathlib import Path
 
 import streamlit as st
+
+import portfolio_media
 
 
 # ── Domain colour accents ──────────────────────────────────────────────────
@@ -144,6 +147,7 @@ def apply_styles():
             transition: transform 0.15s ease, box-shadow 0.15s ease;
         }
         .hero-btn.primary { background: #18181B; color: #FFFFFF !important; }
+        .hero-btn.second { background: #FFFFFF; color: #3B2A7A !important; border: 1.5px solid rgba(109, 74, 255, 0.35); }
         .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(24, 24, 27, 0.18); }
         .hero-hint { font-size: 1.02rem; color: #52525B; }
 
@@ -308,6 +312,17 @@ def apply_styles():
             margin-bottom: 0.8rem;
         }
 
+        .proj-part {
+            font-size: 1.02rem; color: #27272A; line-height: 1.55;
+            border-left: 3px solid rgba(109, 74, 255, 0.35);
+            padding-left: 0.8rem; margin-bottom: 0.8rem;
+            white-space: pre-line; overflow-wrap: anywhere;
+        }
+        /* A card's pictures: the same frame for every shape, nothing cut off. */
+        [class*="st-key-proj_cover_"] img {
+            width: 100%; aspect-ratio: 16 / 9; object-fit: contain;
+            background: #F4F1FA; border-radius: 14px;
+        }
         .proj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .proj-chip {
             font-size: 0.86rem; font-weight: 600; color: #3F3F46;
@@ -497,7 +512,9 @@ _BUBBLES_JS = """
 """
 
 
-def render_hero():
+def render_hero(email: str | None = None, cv: Path | None = None):
+    mail = (f'<a class="hero-btn second" href="mailto:{html.escape(email, quote=True)}'
+            f'?subject=Internship%20enquiry">Email me ✉</a>') if email else ""
     bubbles = "".join(
         f'<span class="tech-bubble" style="--d:{d}px;color:{fg};background:{bg};border-color:{fg}2E;">{label}</span>'
         for label, fg, bg, d in TECH_BUBBLES
@@ -517,6 +534,7 @@ def render_hero():
               </p>
               <div class="hero-links">
                 <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
+                {mail}
                 <span class="hero-hint">💬 Questions? The Digital Twin answers from my own notes.</span>
               </div>
             </div>
@@ -529,6 +547,9 @@ def render_hero():
         """ + _BUBBLES_JS,
         unsafe_allow_javascript=True,
     )
+    if cv is not None:
+        st.download_button("Download my CV (PDF)", cv.read_bytes(), file_name="Gui-Shi-Jun-CV.pdf",
+                           mime="application/pdf", icon=":material/download:", key="cv_download", on_click="ignore")
     st.divider()
 
 
@@ -552,6 +573,12 @@ def render_stat_row(repo_count: int, lang_count: int):
 
 
 def render_project_card(proj: dict) -> None:
+    media = portfolio_media.for_project(proj.get("media", ""))
+    if media.images:
+        with st.container(key=f"proj_cover_{proj['media']}"):
+            st.image(str(media.images[0]), width="stretch",
+                     alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
+    part = (f'<div class="proj-part"><b>My part:</b> {html.escape(media.my_part)}</div>' if media.my_part else "")
     domain = proj.get("domain", "")
     colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF", "icon": "🔧"})
     icon, accent, bg = colors["icon"], colors["accent"], colors["bg"]
@@ -566,15 +593,26 @@ def render_project_card(proj: dict) -> None:
                 <span class="proj-domain-tag" style="{tag_style}">{icon} {html.escape(domain)}</span>
                 <div class="proj-title">{html.escape(proj['name'])}</div>
                 <div class="proj-summary">{html.escape(proj['summary'])}</div>
+                {part}
                 <div class="proj-chips">{chips}</div>
             </div>
         </div>
         """
     )
-    if proj.get("repo"):
-        st.link_button("Open on GitHub ↗", proj["repo"])
-    else:
-        st.caption("No public repository yet.")
+    with st.container(horizontal=True, gap="small"):
+        if proj.get("repo"):
+            st.link_button("Open on GitHub ↗", proj["repo"])
+        else:
+            st.caption("No public repository yet.")
+        if media.video_url:
+            st.link_button("Watch the video ↗", media.video_url)
+    if len(media.images) > 1 or media.clips:
+        with st.expander("More pictures and clips"):  # not a popover: design pins those to the corner
+            for image in media.images[1:]:
+                text = portfolio_media.caption(image)
+                st.image(str(image), caption=text or None, width="stretch", alt=text or proj["name"])
+            for clip in media.clips:
+                st.video(str(clip), alt=portfolio_media.caption(clip) or proj["name"])
 
 
 def render_stack_card(icon: str, title: str, items: list[str]) -> None:
@@ -715,6 +753,8 @@ def render_scroll_character_script():
             padding-bottom: 6px;
             border-bottom: 1px solid rgba(24, 24, 27, 0.07);
         }
+        /* The job forms take the chat's place and scroll with it. */
+        .st-key-job_fields_row > div { flex: 1 1 200px !important; min-width: 0; }
         /* "Chat with Gui" while the visitor has to wait: still red, just faded. */
         .st-key-call_gui_btn button:disabled {
             background-color: rgb(197, 57, 72) !important;

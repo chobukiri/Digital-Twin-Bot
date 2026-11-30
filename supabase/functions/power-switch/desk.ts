@@ -67,9 +67,17 @@ export function inert(text: unknown, limit = 200): string {
   return t || "(empty)";
 }
 
+/** Longer visitor text for a code block: as inert(), but its line breaks stay. */
+export function inertBlock(text: unknown, limit: number): string {
+  let t = String(text ?? "").replace(/\r\n?/g, "\n").replace(INVISIBLE, "").replace(/\n{3,}/g, "\n\n").trim()
+    .replaceAll("`", "ˋ");
+  if (t.length > limit) t = t.slice(0, limit - 1).trimEnd() + "…";
+  return t || "(empty)";
+}
+
 /** A typed name or company: inert, and without anything Discord could render as a link or markdown. */
-function plainName(text: unknown): string {
-  const t = inert(String(text ?? "").replace(/[*_~|<>@#\[\]\\/:"`ˋ{}=()]/g, " "), 60);
+export function plainName(text: unknown, limit = 60): string {
+  const t = inert(String(text ?? "").replace(/[*_~|<>@#\[\]\\/:"`ˋ{}=()]/g, " "), limit);
   return t === "(empty)" ? "" : t;
 }
 

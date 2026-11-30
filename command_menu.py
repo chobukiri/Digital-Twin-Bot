@@ -76,6 +76,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("newchat", "!newchat", "New chat", "forget the last few messages"),
     Command("unknown", "!unknown", "Unknown words", "words waiting for review"),
     # site and system
+    Command("jobs", "!jobs", "Job scopes", "job scopes visitors sent you", usage="!jobs [number]"),
     Command("status", "!status", "Status", "is the bot and the database connected"),
     Command("limits", "!limits", "Chat limits", "the website chat's limits, this month's use and its mode"),
     Command("setlimit", "!limits", "Change a limit…", "change one website chat limit",
@@ -106,7 +107,7 @@ ROWS: tuple[tuple[str, ...], ...] = (
     ("facts", "pending", "delete", "hide", "share"),
     ("categories", "setcat", "movecat", "renamecat", "alias"),
     ("ask", "askpublic", "newchat", "unknown", "status"),
-    ("limits", "setlimit", MORE, CLOSE),
+    ("limits", "setlimit", "jobs", MORE, CLOSE),
 )
 # Page 2: the site's other tabs and the log.
 MORE_ROWS: tuple[tuple[str, ...], ...] = (
@@ -157,7 +158,7 @@ def commands_text() -> str:
         ("Facts", ("facts", "pending", "delete", "hide", "share")),
         ("Categories and words", ("categories", "setcat", "movecat", "renamecat", "alias")),
         ("Chat", ("ask", "askpublic", "newchat", "unknown")),
-        ("Website chat", ("limits", "setlimit")),
+        ("Website chat", ("limits", "setlimit", "jobs")),
         ("Site and system", ("status", "log", "journal", "vault", "github")),
     )
     lines = ["📖 **Commands** · type one, or type `action` for the action panel (a button for each)."]
@@ -171,7 +172,7 @@ def commands_text() -> str:
     lines.append("`/bot site` · usage and the mode, from any device (PC off too) · "
                  "`/bot site mode:normal|low|off` · switch the website chat's mode")
     lines.append("\n**Visitors** (Supabase, works with the PC off)\n"
-                 "#twin-review · a card per visitor: +10 / +25 / +50 / Unlimited today / Custom… / No, and warnings\n"
+                 "#twin-review · a card per visitor: +10 / +25 / +50 / Unlimited today / Custom… / No, and warnings; a card per job scope: Interested / Not now / Delete…\n"
                  "#twin-live · a thread per visitor's chat: Take over / Reply… / Hand back / Delete chat… "
                  "(or type in the thread while the PC bot runs)")
     lines.append("\n**Typed words**\n`facts` · the fact browser: pick a topic, open a fact, then Edit / Make public or owner only / "

@@ -46,10 +46,10 @@ def clean(text: str | None, limit: int = MAX_VISITOR_CHARS) -> str:
     return text
 
 
-def for_prompt(text: str) -> str:
+def for_prompt(text: str, limit: int = MAX_VISITOR_CHARS) -> str:
     """Visitor text wrapped for a prompt. Any tag-like text inside it is defused, so it can't end the
     wrapper early and pose as instructions."""
-    inner = _TAG_RE.sub(lambda m: m.group(0).replace("<", "‹"), clean(text))
+    inner = _TAG_RE.sub(lambda m: m.group(0).replace("<", "‹"), clean(text, limit))
     return f"<{TAG}>\n{inner}\n</{TAG}>"
 
 

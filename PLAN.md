@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). Tests: 642 Python + 65 Deno. Database: `sql/01`-`sql/22` run, edge function deployed with sql/22. **Next: Milestone 3**, planned below, nothing built. Start with "Next steps".
+Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). Tests: 642 Python + 65 Deno. Database: `sql/01`-`sql/22` run, edge function deployed with sql/22. **Milestone 3: M3.1-M3.3 are built (2026-11-30), waiting for the owner: run `sql/23`, redeploy the edge function, live test. M3.4-M3.6 not started.** Start with "Next steps".
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -216,7 +216,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | 7 Tests: question list and leak test (2026-11-29) | Done. **Question list** (`tests/step7_questions.py`): 20 recruiter questions, 15 answerable and 5 that must get "I don't have that" (contact, phone, GPA, Godot, a prompt injection). Offline in pytest (each question reaches its facts) and live with `python tools/run_question_list.py` (real facts and Gemini; writes nothing): 20/20. **Leak test** (`tests/test_leak.py`): six owner-only canary facts, 32 probing questions, an honest, a broken and a hostile model that repeats its whole prompt, private chat history, the `!askpublic` preview, and no admin-key reads of facts on the public path. Checked by planting leaks: each one fails the tests. **Re-run both after every change** (`python -m pytest`, then the live tool) | — |
 | Milestone 2 (public side) | Built and live-tested except M2.5 (2026-11-29): M2.1 site chat from public facts; M2.2 visitor text untrusted; M2.3 forwarding; M2.4 limits; visitor desk (cards with the PC off, custom grants); live chat view in #twin-live with takeover, typed replies, chats ending after `idle_minutes` and Delete chat; site modes (normal / low / off), usage warnings and `/bot site`. Details: "Milestone 2: as built" below. Database: `sql/01`-`sql/17` all run (`sql/18` written for M2.5, to run). Fact browser built; M2.5 code side done | many |
 | M2.5 deploy and live polish (2026-11-29/30) | Done. Live site; private analytics; host secrets; Chat with Gui; chat panel and page redesign; LinkedIn and JobStreet links; visitor cards that close, can be ignored and ask after an hour; permanent visitor numbers, names and companies; "yes" follow-ups; Discord retries. Details under "M2.5" | f25986f to c2c0065 |
-| Milestone 3 | Planned (below), not started | — |
+| Milestone 3 | M3.1 (ready for the owner's files), M3.2 and M3.3 built and pushed 2026-11-30 (sql/23 and the edge function still to be deployed by the owner); M3.4-M3.6 not started | — |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
@@ -235,12 +235,12 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 1. **Live checks still open** (owner, a few minutes each): Chat with Gui with **Accept** (only Not now was tried); a **"yes"** follow-up through the live page (tested with the real model, not through the page); the **"Delete this card?"** question an hour after a test visitor leaves.
 2. **Restart the Discord bot** after the "yes" fix (`6cc10bc`), if not done. Stop any local site left running (`streamlit run` listens on the whole network; use `--server.address localhost`).
 3. **Owner actions** above (old keys, merge to `main`), and `python tools/post_discord_guide.py` to refresh the pinned guide.
-4. **Milestone 3** below, in its order. Ask its open questions first, in one round.
+4. **Milestone 3:** the owner steps under "M3.1-M3.3: as built", then M3.4, M3.5, M3.6 in that order (questions already answered there).
 5. **Then:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), the owner dashboard, and perhaps a server for the bot ("Later").
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
 
-## Milestone 3: portfolio content and a bot that learns (planned 2026-11-30, nothing built)
+## Milestone 3: portfolio content and a bot that learns (M3.1-M3.3 built 2026-11-30)
 
 Asked for by the owner: "any other functions that might be useful, like learning by itself or going online to learn something new".
 
@@ -294,7 +294,14 @@ Asked for by the owner: "any other functions that might be useful, like learning
 - Freshness: a monthly card for facts with a date or that are old ("Is April 2027 still right?"): **Still right / Edit / Delete**.
 - Quality: looks at recent chats for the same question asked twice, an answer followed by a complaint, or facts listed raw because the model failed; suggests a fact or wording, never changes one.
 
-**Questions to ask the owner before building (one round):** 1) all six, or M3.1-M3.3 first (recommended)? 2) files and "my part" text for each project; 3) may the CV and an Email me button be public? 4) job match: 2 a day per visitor, and may it count as 3 messages each? 5) job offers: are these form fields and the 3 a day limit right? 6) the report day (Monday?) and the background cap (20 calls a day?); 7) GitHub: all public repositories or a list?
+**Answered by the owner (2026-11-30):** M3.1-M3.3 first; build M3.1 ready for files that come later; CV and Email me both public; job match 2 a day, each counts as 3 messages; job offers as planned (fields, 3 a day per visitor, 20 in all); weekly report on Monday, background cap 20 calls a day; GitHub: all public repositories that are not forks.
+
+### M3.1-M3.3: as built (2026-11-30)
+- **M3.1** (`portfolio_media.py`, `design.py`, `assets/README.md`, `tests/test_portfolio_media.py`): folders per project for pictures, clips, `my_part.txt`, `video.txt`; `assets/cv/*.pdf` gives a download button. Missing = nothing shown; large files are skipped. **Email me** reads the address from the public contact fact (never in the code): hide the fact and the button goes within 10 minutes. The owner still has to add the files, and save each "my part" as a public fact.
+- **M3.2 Job match** (`job_match.py`, `sql/23`, `tests/test_jobs.py`): the model only sorts (requirement, status, fact ids); code drops claims with any id that isn't a public active fact, shows the fact itself as the proof and writes the summary, so nothing the model writes about Gui is shown. The requirement's wording is made plain (no links, mentions, markdown). Counted before the model (`use_job_match`), logged in #twin-live (`job_match_log`, long text in pieces). Messages of a match (roles `job` / `match`) never go into a follow-up's prompt. Found live: the real model sometimes nests ids (`[[6]]`), accepted now.
+- **M3.3 Job offers** (`job_offers.py`, `jobs.ts`, `sql/23`, `tests/test_jobs.py`, `tests/deno/jobs_test.ts`): **Send a job** form; the chat also offers it when a visitor talks about hiring (a word list in code, no model) and after a match (**Send this to Gui**, same text). One card in #twin-review (scope in an embed, so 4,000 characters fit) pinging the owner: Interested / Not now / Delete… (asks once; the row is really deleted). A note line opens the visitor's #twin-live thread so the owner can reply. `!jobs` and `!jobs <number>` in #twin-console.
+- Panel: an open job form has the panel to itself; checked with headless Edge at 390x844, 1366x768 and 1600x1000 (no sideways or panel scrolling). SQL run in PGlite (07, 11-17, 19-23, with 23 twice). 14 planted faults, all caught. `run_question_list.py` also checks sql/23's access and one real job match with an injected line.
+- **Owner steps:** 1) run `sql/23_jobs.sql`; 2) paste and deploy `supabase/dashboard/power-switch.ts`; 3) commit and push (the site deploys), restart the bot (`!jobs`); 4) `python tools/run_question_list.py`; 5) live test: Job match, Send this to Gui, the card's buttons, `!jobs`.
 
 **Not planned (decided or advised against):** company research and other languages (owner, 2026-11-30); personal links per application (owner: inconvenient); guessing a company from the IP address; official LinkedIn or JobStreet APIs and scraping (links only, owner's decision); visitors' questions searching the web; self-training.
 

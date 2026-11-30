@@ -13,8 +13,11 @@ import streamlit as st  # noqa: E402
 import database  # noqa: E402,F401  (loaded here, after TWIN_PUBLIC_SITE: no service key on the site)
 import design  # noqa: E402
 import ai_service  # noqa: E402
+import job_match  # noqa: E402
+import job_offers  # noqa: E402
 import limits_store  # noqa: E402
 import live_chat  # noqa: E402
+import portfolio_media  # noqa: E402
 import visitor_id  # noqa: E402
 import visitor_intro  # noqa: E402
 
@@ -32,6 +35,7 @@ CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "Dart", "SQL"]
 PROJECTS = [
     {
         "name": "AR Automotive Customizer (iOS & Unity)",
+        "media": "ar-automotive",  # its folder in assets/projects
         "domain": "AR & Spatial",
         "stack": "Swift, SwiftUI, ARKit, RealityKit, Blender USDZ / Unity",
         "summary": (
@@ -42,6 +46,7 @@ PROJECTS = [
     },
     {
         "name": "Escape From Mutation (FPS-Mutation)",
+        "media": "fps-mutation",
         "domain": "Game Dev & VR",
         "stack": "Unreal Engine 5, Blueprints, Combat & Boss Mechanics",
         "summary": (
@@ -51,6 +56,7 @@ PROJECTS = [
     },
     {
         "name": "Expenses Tracker Mobile App",
+        "media": "expenses-tracker",
         "domain": "Mobile & Full-Stack",
         "stack": "Flutter, Dart, SQLite (sqflite), flutter_map / OpenStreetMap",
         "summary": (
@@ -61,6 +67,7 @@ PROJECTS = [
     },
     {
         "name": "Digital Twin Bot & Telemetry Hub",
+        "media": "digital-twin-bot",
         "domain": "Mobile & Full-Stack",
         "stack": "Python, Streamlit, Discord.py, Supabase, Git LFS",
         "summary": (
@@ -71,6 +78,7 @@ PROJECTS = [
     },
     {
         "name": "Unity VR Racing Simulation",
+        "media": "vr-racing",
         "domain": "Game Dev & VR",
         "stack": "Unity, C#, Logitech G29 Steering Wheel",
         "summary": (
@@ -89,6 +97,12 @@ def load_repo_count() -> int:
     if count is not None:
         return count
     return sum(1 for p in PROJECTS if p.get("repo"))
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def load_public_email() -> str | None:
+    """From the public contact fact: hide that fact and the Email me button goes too."""
+    return portfolio_media.public_email()
 
 
 # Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
@@ -119,7 +133,7 @@ def _queue_quick_prompt() -> None:
 
 # 2. Inject styles, hero (with the tech bubbles), stat row
 design.apply_styles()
-design.render_hero()
+design.render_hero(email=load_public_email(), cv=portfolio_media.cv())
 design.render_stat_row(repo_count=load_repo_count(), lang_count=len(CORE_LANGUAGES))
 st.write("")  # small spacer
 design.render_scroll_character_script()
@@ -327,10 +341,12 @@ def _call_gui() -> None:
 def _clear_chat() -> None:
     st.session_state.twin_messages = st.session_state.twin_messages[:1]
     st.session_state.show_profiles = False
+    st.session_state.show_job_offer = False
 
 
 def _toggle_intro() -> None:
     st.session_state.intro_open = not st.session_state.get("intro_open")
+    st.session_state.job_form = None
 
 
 def _save_intro() -> None:
@@ -359,6 +375,81 @@ def _intro_form() -> None:
             st.form_submit_button("Cancel", on_click=_toggle_intro)
 
 
+def _toggle_job(form: str | None) -> None:
+    """Open the "match" or "offer" form, or close it (None, or the same one again)."""
+    st.session_state.job_form = None if form == st.session_state.get("job_form") else form
+    st.session_state.intro_open = False
+
+
+def _send_match() -> None:
+    text = st.session_state.get("job_text", "").strip()
+    st.session_state.job_draft = text
+    if len(text) < job_match.MIN_CHARS:  # nothing is counted; the form stays open
+        st.session_state.job_result = job_match.TOO_SHORT
+        return
+    st.session_state.pending_job_match = text
+    st.session_state.job_form = None
+
+
+def _send_offer() -> None:
+    draft = {k: st.session_state.get(f"job_{k}") or "" for k in ("scope", "company", "role", "contact")}
+    kind = st.session_state.get("job_kind")
+    result = job_offers.send(st.session_state.visitor_id, draft["scope"], draft["company"], draft["role"],
+                             job_offers.KINDS.get(kind, ""), draft["contact"])
+    if result == "sent":  # said in the chat itself
+        st.session_state.twin_messages.append({"role": "note", "content": f"💼 {job_offers.MESSAGES['sent']}"})
+        st.session_state.update(job_form=None, job_draft="", job_fields={}, show_job_offer=False)
+        st.session_state.last_chat_at = time.time()  # from now on, check for Gui's reply
+    else:  # keep what they typed
+        st.session_state.job_result = job_offers.MESSAGES[result]
+        st.session_state.job_draft = draft["scope"]
+        st.session_state.job_fields = {**draft, "kind": kind}
+
+
+def _job_match_form() -> None:
+    with st.form(key="job_match_form", border=False):
+        st.text_area("Job description", value=st.session_state.get("job_draft", ""), key="job_text", height=140,
+                     max_chars=job_match.MAX_CHARS, placeholder="Paste the job description here",
+                     label_visibility="collapsed")
+        st.caption(f"Compared with Gui's public notes by an AI; Gui can read it too. Uses {job_match.COST} messages, "
+                   f"{job_match.PER_DAY} times a day. Please leave out personal details.")
+        with st.container(horizontal=True, gap="small"):
+            st.form_submit_button("Compare", type="primary", on_click=_send_match)
+            st.form_submit_button("Cancel", on_click=_toggle_job, args=(None,))
+
+
+def _job_offer_form() -> None:
+    name, company = st.session_state.get("intro", ("", ""))
+    saved = st.session_state.get("job_fields") or {}
+    with st.form(key="job_offer_form", border=False):
+        st.text_area("Job scope", value=st.session_state.get("job_draft", ""), key="job_scope", height=120,
+                     max_chars=job_offers.MAX_SCOPE, placeholder="Describe the role (required)",
+                     label_visibility="collapsed")
+        with st.container(horizontal=True, gap="small", key="job_fields_row"):
+            st.text_input("Company", value=saved.get("company") or company, key="job_company",
+                          placeholder="Company (optional)", max_chars=job_offers.MAX_FIELD, label_visibility="collapsed")
+            st.text_input("Role", value=saved.get("role", ""), key="job_role", placeholder="Role (optional)",
+                          max_chars=job_offers.MAX_FIELD, label_visibility="collapsed")
+        st.segmented_control("Internship or job", list(job_offers.KINDS), default=saved.get("kind"), key="job_kind",
+                             label_visibility="collapsed")
+        st.text_input("How to reach you", value=saved.get("contact") or name, key="job_contact",
+                      placeholder="Your name and how Gui can reach you (optional)",
+                      max_chars=job_offers.MAX_CONTACT, label_visibility="collapsed")
+        st.caption("Only Gui sees this, and no AI reads it. Contact details are used only to reply to you.")
+        with st.container(horizontal=True, gap="small"):
+            st.form_submit_button("Send to Gui", type="primary", on_click=_send_offer)
+            st.form_submit_button("Cancel", on_click=_toggle_job, args=(None,))
+
+
+def _job_buttons() -> None:
+    usage = st.session_state.get("chat_usage_info")
+    if usage is not None and usage.mode == "normal" and not st.session_state.get("gui_here"):
+        st.button("Job match", key="job_match_btn", icon=":material/fact_check:", on_click=_toggle_job, args=("match",),
+                  help="Paste a job description and see what Gui's notes say about each requirement")
+    st.button("Send a job", key="job_offer_btn", icon=":material/work:", on_click=_toggle_job, args=("offer",),
+              help="Send Gui an internship or a job")
+
+
 def _send_typed() -> None:
     typed = (st.session_state.get("twin_input") or "").strip()
     if typed:
@@ -382,6 +473,7 @@ def _call_row() -> None:
     if st.session_state.get("gui_here"):
         with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
             _intro_button()
+            _job_buttons()
             st.caption("🙋 **Gui is chatting with you now.**")
         return
     usage = st.session_state.get("chat_usage_info")
@@ -391,6 +483,7 @@ def _call_row() -> None:
     if not (usage is not None and usage.owner_online) and not wait:  # Gui is away: no chat to offer
         with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
             _intro_button()
+            _job_buttons()
         return
     minutes = max(1, math.ceil(wait / 60))
     if wait and state == "pending":
@@ -407,6 +500,7 @@ def _call_row() -> None:
         st.button("Chat with Gui", key="call_gui_btn", type="primary", icon=":material/call:",
                   on_click=_call_gui, disabled=bool(wait) or left <= 0)
         _intro_button()
+        _job_buttons()
         st.caption(note)
 
 
@@ -415,6 +509,9 @@ def _show_message(msg: dict) -> None:
         st.caption(msg["content"])
     elif msg["role"] == "gui":
         with st.chat_message("Gui", avatar=":material/person:"):
+            st.markdown(msg["content"])
+    elif msg["role"] in ("job", "match"):  # a job match: the visitor's text is never shown as markdown
+        with st.chat_message("user" if msg["role"] == "job" else "assistant"):
             st.markdown(msg["content"])
     else:
         with st.chat_message(msg["role"]):
@@ -443,6 +540,16 @@ def _twin_panel() -> None:
         st.session_state.last_chat_at = time.time()
         if PROFILE_WORDS.search(query):  # the visitor asked about profiles: offer the links below the chat
             st.session_state.show_profiles = True
+        if job_offers.about_hiring(query):  # the visitor talks about hiring: offer the form below the chat
+            st.session_state.show_job_offer = True
+    job_text = st.session_state.pop("pending_job_match", None) if not query else None
+    if job_text:  # role "job" / "match": never part of a follow-up's conversation (ai_service.visitor_turns)
+        st.session_state.twin_messages.append(
+            {"role": "job", "content": f"📋 Job description to compare ({len(job_text):,} characters)"})
+        st.session_state.last_chat_at = time.time()
+    job_result = st.session_state.pop("job_result", None)
+    if job_result:
+        st.toast(job_result, icon=":material/work:")
 
     # --- header: title, status, and the two small tools ------------------------------------------
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_head"):
@@ -461,10 +568,15 @@ def _twin_panel() -> None:
         st.info(limits_store.MODE_BANNERS[usage.mode], icon=":material/info:")
 
     # --- top bar: quick prompts and Chat with Gui ------------------------------------------------
-    with st.container(key="twin_top", gap="small"):
-        st.pills("Quick prompts", list(QUICK_PROMPTS), key="floating_quick_q",
-                 on_change=_queue_quick_prompt, label_visibility="collapsed")
-        _call_row()
+    busy = bool(query or job_text)
+    intro_open = bool(st.session_state.get("intro_open")) and not busy
+    job_form = st.session_state.get("job_form") if not (busy or intro_open) else None
+    form_open = intro_open or bool(job_form)
+    if not job_form:  # a job form needs the room: it has the panel to itself until sent or cancelled
+        with st.container(key="twin_top", gap="small"):
+            st.pills("Quick prompts", list(QUICK_PROMPTS), key="floating_quick_q",
+                     on_change=_queue_quick_prompt, label_visibility="collapsed")
+            _call_row()
     sent = st.session_state.pop("request_more_result", None)
     if sent == "pending":
         st.toast("Request sent to Gui.", icon=":material/send:")
@@ -472,29 +584,36 @@ def _twin_panel() -> None:
         st.toast("Couldn't send a request right now. Please try again later.", icon=":material/error:")
 
     # --- the chat --------------------------------------------------------------------------------
-    intro_open = bool(st.session_state.get("intro_open")) and not query
-    with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat", autoscroll=False if intro_open else None):
+    with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat", autoscroll=False if form_open else None):
         if intro_open:
             _intro_form()
+        elif job_form == "match":
+            _job_match_form()
+        elif job_form == "offer":
+            _job_offer_form()
         else:
             for msg in st.session_state.twin_messages[-30:]:
                 _show_message(msg)
         typing = st.empty()
-        if query:
+        if busy:
             with typing.container():
                 with st.chat_message("assistant"):
                     st.html(TYPING_DOTS)
-        if st.session_state.get("show_profiles") and not intro_open:  # the visitor asked about profiles
+        if st.session_state.get("show_job_offer") and not form_open:  # hiring, or after a job match
+            st.button("Send this to Gui" if st.session_state.get("job_draft") else "Send Gui a job scope",
+                      key="job_offer_hint_btn", icon=":material/send:", on_click=_toggle_job, args=("offer",))
+        if st.session_state.get("show_profiles") and not form_open:  # the visitor asked about profiles
             with st.container(horizontal=True, gap="small", key="twin_profiles"):
                 for label, url in PROFILE_LINKS:
                     st.link_button(label, url, icon=":material/open_in_new:")
 
     # --- the message box -------------------------------------------------------------------------
-    with st.form(key="floating_twin_form", clear_on_submit=True, border=False):
-        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-            st.text_input("Ask a question", key="twin_input", placeholder="Message Digital Twin…",
-                          label_visibility="collapsed", max_chars=ai_service.MAX_QUESTION_CHARS)
-            st.form_submit_button("Send", type="primary", icon=":material/send:", on_click=_send_typed)
+    if not job_form:
+        with st.form(key="floating_twin_form", clear_on_submit=True, border=False):
+            with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+                st.text_input("Ask a question", key="twin_input", placeholder="Message Digital Twin…",
+                              label_visibility="collapsed", max_chars=ai_service.MAX_QUESTION_CHARS)
+                st.form_submit_button("Send", type="primary", icon=":material/send:", on_click=_send_typed)
     footnote = st.empty()
 
     if query:
@@ -506,6 +625,14 @@ def _twin_panel() -> None:
         if st.session_state.get("intro_waiting"):  # typed before the first message: save them now
             if visitor_intro.save(st.session_state.visitor_id, *st.session_state.intro) == "saved":
                 st.session_state.intro_waiting = False
+        _refresh_usage()
+        usage = st.session_state.get("chat_usage_info")
+    if job_text:
+        reply = job_match.run(st.session_state.visitor_id, job_text)
+        st.session_state.twin_messages.append({"role": "match", "content": reply.text})
+        st.session_state.show_job_offer = True  # "Send this to Gui", with the same text
+        with typing.container():
+            _show_message({"role": "match", "content": reply.text})
         _refresh_usage()
         usage = st.session_state.get("chat_usage_info")
     _footnote(footnote, usage)

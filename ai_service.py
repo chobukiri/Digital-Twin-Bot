@@ -95,7 +95,7 @@ def visitor_turns(messages: list[dict]) -> list[dict[str, str]]:
     afresh: Gui's own messages never go into a prompt, and a "yes" after one is meant for Gui."""
     turns: list[dict[str, str]] = []
     for msg in messages:
-        if msg.get("role") == "gui":
+        if msg.get("role") in ("gui", "job", "match"):  # a job match carries pasted text: never in a prompt again
             turns = []
         elif msg.get("role") in ("user", "assistant"):
             turns.append({"role": msg["role"], "content": str(msg.get("content") or "")})

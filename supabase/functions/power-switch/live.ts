@@ -14,7 +14,7 @@
 //
 // The visitor's words are untrusted (M2.2): shown inert in a code block; nothing here may ping
 // anyone except the owner's own ping on a "Chat with Gui" request.
-import { type Deps, inert, whoLabel } from "./desk.ts";
+import { type Deps, inert, inertBlock, whoLabel } from "./desk.ts";
 
 export type LiveInfo = {
   session_id: string;
@@ -95,7 +95,7 @@ export function deleteConfirm(info: Pick<LiveInfo, "session_id" | "day">) {
 
 export function lineContent(line: Line): string {
   const text = String(line.text ?? "");
-  if (line.role === "visitor") return "🧑 **Visitor:**\n```text\n" + inert(text, 500) + "\n```";
+  if (line.role === "visitor") return "🧑 **Visitor:**\n```text\n" + inertBlock(text, 1900) + "\n```";
   if (line.role === "bot") return ("🤖 **Bot:** " + text).slice(0, 2000);
   if (line.role === "owner") return ("🙋 **You:** " + text).slice(0, 2000);
   if (line.role === "note") return "🗒️ " + text.slice(0, 500); // the owner's eyes only

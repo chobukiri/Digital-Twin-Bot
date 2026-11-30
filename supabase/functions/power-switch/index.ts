@@ -14,7 +14,7 @@
 // It also runs the "visitor desk" (desk.ts, sql/12): live cards per site visitor in #twin-review,
 // posted through the Twin Power bot, with buttons that work while the PC is off; and the live chat
 // view (live.ts, sql/14): a thread per visitor in #twin-live, with Take over / Reply / Hand back, and the
-// "Chat with Gui" requests (sql/19): a ping with Accept / Not now.
+// "Chat with Gui" requests (sql/19): a ping with Accept / Not now; and the job scopes they send (jobs.ts, sql/23).
 //
 // Secrets (Supabase > Edge Functions > Secrets): DISCORD_PUBLIC_KEY, OWNER_DISCORD_ID, and for the
 // visitor desk POWER_BOT_TOKEN (the Twin Power bot's token).
@@ -26,6 +26,7 @@ import nacl from "npm:tweetnacl@1.0.3";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Deps, drawCard, handleComponent, handleModal, withRetry } from "./desk.ts";
 import { drawCall, drawLive, handleLiveComponent, handleLiveModal } from "./live.ts";
+import { drawJob, handleJobComponent } from "./jobs.ts";
 import { drawAlert, siteCommand } from "./modes.ts";
 
 const PUBLIC_KEY = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
@@ -187,6 +188,7 @@ async function deskEvent(req: Request): Promise<Response> {
     const work = ev?.desk === "live" ? drawLive(deps, ev)
       : ev?.desk === "call" ? drawCall(deps, ev)
       : ev?.desk === "alert" ? drawAlert(deps, ev)
+      : ev?.desk === "job" ? drawJob(deps, ev)
       : drawCard(deps, ev);
     // The database stops waiting after 8 s; a retry may take longer, so the work goes on without it.
     if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work.catch(() => {}));
@@ -255,6 +257,12 @@ Deno.serve(async (req: Request) => {
     const opensForm = interaction.type === 3 && liveCustomId.startsWith("vl:reply:");
     return await respondLater(interaction, opensForm, () =>
       interaction.type === 3 ? handleLiveComponent(deps, interaction) : handleLiveModal(deps, interaction));
+  }
+  // Interested / Not now / Delete on a job scope a visitor sent (sql/23).
+  if (interaction.type === 3 && liveCustomId.startsWith("vj:")) {
+    const deps = await deskDeps();
+    if (!deps) return reply("The visitor desk isn't set up yet (see PLAN.md).");
+    return await respondLater(interaction, false, () => handleJobComponent(deps, interaction));
   }
   // Buttons and the "Custom..." form on visitor desk cards.
   const customId: string = interaction.data?.custom_id ?? "";

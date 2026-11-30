@@ -11,6 +11,7 @@ from database import supabase_admin as supabase
 import command_menu
 import facts_store
 import interview
+import job_offers
 import proposals_store
 import review_board
 import twin_core
@@ -58,6 +59,11 @@ async def handle_twin_command(message: discord.Message, cmd: str, arg: str) -> b
     if cmd == "!limits":
         text = await asyncio.to_thread(limits_command, arg)
         await message.channel.send(text)
+        return True
+
+    if cmd == "!jobs":  # the job scopes visitors sent (sql/23): their text is inert, and pings nobody
+        for text in await asyncio.to_thread(job_offers.cmd_jobs, arg):
+            await message.channel.send(text, allowed_mentions=discord.AllowedMentions.none())
         return True
 
     if cmd in ("!facts", "!pending"):

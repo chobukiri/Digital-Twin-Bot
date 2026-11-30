@@ -1,0 +1,96 @@
+# portfolio_media.py
+"""The owner's own files for the project cards and the hero (PLAN.md M3.1).
+
+    assets/projects/<name>/*.png|jpg|jpeg|webp|gif   pictures, shown in file-name order
+    assets/projects/<name>/*.mp4|webm                short clips
+    assets/projects/<name>/my_part.txt               "My part", plain text
+    assets/projects/<name>/video.txt                 one https link to a longer video
+    assets/cv/*.pdf                                  the CV (a download button)
+
+Anything missing shows nothing. Files that are too large are skipped, so a forgotten original can't
+slow the page down. How to name and size them: assets/README.md.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import facts_store
+
+logger = logging.getLogger(__name__)
+
+ASSETS = Path(__file__).resolve().parent / "assets"
+IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+CLIP_TYPES = {".mp4", ".webm"}
+MAX_IMAGE_BYTES = 3 * 1024 * 1024
+MAX_CLIP_BYTES = 12 * 1024 * 1024
+MAX_CV_BYTES = 5 * 1024 * 1024
+MAX_IMAGES = 8
+MAX_PART_CHARS = 600
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+@dataclass
+class Media:
+    images: list[Path] = field(default_factory=list)
+    clips: list[Path] = field(default_factory=list)
+    my_part: str = ""
+    video_url: str | None = None
+
+
+def caption(path: Path) -> str:
+    """'01-boss-fight.png' -> 'Boss fight' (the number only sets the order)."""
+    words = re.sub(r"^\d+[-_. ]*", "", path.stem).replace("-", " ").replace("_", " ").strip()
+    return words[:1].upper() + words[1:]
+
+
+def _read(path: Path, limit: int) -> str:
+    try:
+        return path.read_text(encoding="utf-8-sig").strip()[:limit]  # Notepad may add a BOM
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def for_project(name: str) -> Media:
+    media = Media()
+    folder = ASSETS / "projects" / name
+    if not re.fullmatch(r"[a-z0-9-]+", name) or not folder.is_dir():
+        return media
+    for path in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
+        kind = path.suffix.lower()
+        limit = MAX_IMAGE_BYTES if kind in IMAGE_TYPES else MAX_CLIP_BYTES if kind in CLIP_TYPES else 0
+        if not limit or not path.is_file():
+            continue
+        size = path.stat().st_size
+        if not 0 < size <= limit:
+            logger.warning("%s is empty or larger than %d MB; not shown.", path.name, limit // 1024 // 1024)
+            continue
+        (media.images if kind in IMAGE_TYPES else media.clips).append(path)
+    media.images = media.images[:MAX_IMAGES]
+    media.my_part = _read(folder / "my_part.txt", MAX_PART_CHARS)
+    url = _read(folder / "video.txt", 300)
+    media.video_url = url if re.fullmatch(r"https://\S+", url) else None
+    return media
+
+
+def cv() -> Path | None:
+    """The newest PDF in assets/cv, or None."""
+    folder = ASSETS / "cv"
+    found = [p for p in folder.glob("*.pdf") if 0 < p.stat().st_size <= MAX_CV_BYTES] if folder.is_dir() else []
+    return max(found, key=lambda p: p.name.lower()) if found else None
+
+
+def public_email() -> str | None:
+    """Gui's email, only while it is a public fact (topic contact). Never written in the code."""
+    try:
+        rows = facts_store.list_public_facts("contact")
+    except Exception as exc:
+        logger.warning("Public email unavailable: %s", type(exc).__name__)
+        return None
+    for row in rows:
+        found = _EMAIL_RE.search(row.get("text") or "")
+        if found:
+            return found.group(0).rstrip(".")
+    return None
