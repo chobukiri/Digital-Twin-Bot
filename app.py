@@ -16,6 +16,7 @@ import ai_service  # noqa: E402
 import limits_store  # noqa: E402
 import live_chat  # noqa: E402
 import visitor_id  # noqa: E402
+import visitor_intro  # noqa: E402
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(
@@ -278,6 +279,7 @@ def _load_call_status(sync_lines: bool) -> None:
 if st.session_state.get("chat_usage_for") != st.session_state.visitor_id:
     _refresh_usage()
     _load_call_status(sync_lines=True)
+    st.session_state.intro = visitor_intro.me(st.session_state.visitor_id)
     st.session_state.chat_usage_for = st.session_state.visitor_id
 
 
@@ -327,10 +329,46 @@ def _clear_chat() -> None:
     st.session_state.show_profiles = False
 
 
+def _toggle_intro() -> None:
+    st.session_state.intro_open = not st.session_state.get("intro_open")
+
+
+def _save_intro() -> None:
+    """The name and company the visitor typed. Before their first message they wait for it (sql/22)."""
+    details = (st.session_state.get("intro_name", "").strip(), st.session_state.get("intro_company", "").strip())
+    result = visitor_intro.save(st.session_state.visitor_id, *details)
+    st.session_state.intro_result = result
+    if result in ("saved", "no_chat"):
+        st.session_state.intro = details
+        st.session_state.intro_open = False
+        st.session_state.intro_waiting = result == "no_chat"
+
+
+def _intro_form() -> None:
+    """In the chat's place, so the panel keeps its size."""
+    name, company = st.session_state.get("intro", ("", ""))
+    with st.form(key="intro_form", border=False):
+        with st.container(horizontal=True, gap="small", key="intro_fields"):
+            st.text_input("Your name", value=name, key="intro_name", placeholder="Your name (optional)",
+                          max_chars=visitor_intro.MAX_CHARS, label_visibility="collapsed")
+            st.text_input("Company", value=company, key="intro_company", placeholder="Company (optional)",
+                          max_chars=visitor_intro.MAX_CHARS, label_visibility="collapsed")
+        st.caption("Only Gui sees this, next to your chat. Leave a field empty to remove it.")
+        with st.container(horizontal=True, gap="small"):
+            st.form_submit_button("Save", type="primary", on_click=_save_intro)
+            st.form_submit_button("Cancel", on_click=_toggle_intro)
+
+
 def _send_typed() -> None:
     typed = (st.session_state.get("twin_input") or "").strip()
     if typed:
         st.session_state.pending_twin_query = typed
+
+
+def _intro_button() -> None:
+    known = any(st.session_state.get("intro", ("", "")))
+    st.button("Your details" if known else "Introduce yourself", key="intro_btn", icon=":material/badge:",
+              on_click=_toggle_intro, help="Optional: tell Gui your name and company")
 
 
 def _call_row() -> None:
@@ -342,14 +380,18 @@ def _call_row() -> None:
     elif result in CALL_TOASTS:
         st.toast(CALL_TOASTS[result][0], icon=CALL_TOASTS[result][1])
     if st.session_state.get("gui_here"):
-        st.caption("🙋 **Gui is chatting with you now.**")
+        with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
+            _intro_button()
+            st.caption("🙋 **Gui is chatting with you now.**")
         return
     usage = st.session_state.get("chat_usage_info")
     wait = max(0.0, st.session_state.get("call_ready_at", 0) - time.time())
     left = st.session_state.get("calls_left", live_chat.CALLS_PER_DAY)
     state = st.session_state.get("call_state")
-    if not (usage is not None and usage.owner_online) and not wait:
-        return  # Gui is away: nothing to offer
+    if not (usage is not None and usage.owner_online) and not wait:  # Gui is away: no chat to offer
+        with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
+            _intro_button()
+        return
     minutes = max(1, math.ceil(wait / 60))
     if wait and state == "pending":
         note = "📞 Gui has been notified. Gui's answer appears in the chat below."
@@ -364,6 +406,7 @@ def _call_row() -> None:
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
         st.button("Chat with Gui", key="call_gui_btn", type="primary", icon=":material/call:",
                   on_click=_call_gui, disabled=bool(wait) or left <= 0)
+        _intro_button()
         st.caption(note)
 
 
@@ -386,6 +429,15 @@ def _twin_panel() -> None:
     usage = st.session_state.get("chat_usage_info")
 
     query = st.session_state.pop("pending_twin_query", None)
+    intro_result = st.session_state.pop("intro_result", None)
+    if intro_result == "saved":
+        st.toast("Thanks! Gui can see your details.", icon=":material/badge:")
+    elif intro_result == "no_chat":
+        st.toast("Thanks! Gui will see your details with your first message.", icon=":material/badge:")
+    elif intro_result == "limit":
+        st.toast("You've changed your details a few times today. Please try again tomorrow.", icon=":material/info:")
+    elif intro_result == "unavailable":
+        st.toast("Couldn't save your details right now.", icon=":material/error:")
     if query:  # shown at once; the reply is worked out at the end of this run
         st.session_state.twin_messages.append({"role": "user", "content": query})
         st.session_state.last_chat_at = time.time()
@@ -420,21 +472,22 @@ def _twin_panel() -> None:
         st.toast("Couldn't send a request right now. Please try again later.", icon=":material/error:")
 
     # --- the chat --------------------------------------------------------------------------------
-    with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat"):
-        for msg in st.session_state.twin_messages[-30:]:
-            _show_message(msg)
+    intro_open = bool(st.session_state.get("intro_open")) and not query
+    with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat", autoscroll=False if intro_open else None):
+        if intro_open:
+            _intro_form()
+        else:
+            for msg in st.session_state.twin_messages[-30:]:
+                _show_message(msg)
         typing = st.empty()
         if query:
             with typing.container():
                 with st.chat_message("assistant"):
                     st.html(TYPING_DOTS)
-
-    # --- profile links (only after the visitor asked about profiles) -----------------------------
-    if st.session_state.get("show_profiles"):
-        with st.container(horizontal=True, gap="small", key="twin_profiles"):
-            st.caption("Gui's profiles:")
-            for label, url in PROFILE_LINKS:
-                st.link_button(label, url, icon=":material/open_in_new:")
+        if st.session_state.get("show_profiles") and not intro_open:  # the visitor asked about profiles
+            with st.container(horizontal=True, gap="small", key="twin_profiles"):
+                for label, url in PROFILE_LINKS:
+                    st.link_button(label, url, icon=":material/open_in_new:")
 
     # --- the message box -------------------------------------------------------------------------
     with st.form(key="floating_twin_form", clear_on_submit=True, border=False):
@@ -450,6 +503,9 @@ def _twin_panel() -> None:
         st.session_state.twin_messages.append({"role": "assistant", "content": reply})
         with typing.container():  # the reply takes the typing dots' place
             _show_message({"role": "assistant", "content": reply})
+        if st.session_state.get("intro_waiting"):  # typed before the first message: save them now
+            if visitor_intro.save(st.session_state.visitor_id, *st.session_state.intro) == "saved":
+                st.session_state.intro_waiting = False
         _refresh_usage()
         usage = st.session_state.get("chat_usage_info")
     _footnote(footnote, usage)

@@ -24,7 +24,7 @@
 
 import nacl from "npm:tweetnacl@1.0.3";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { type Deps, drawCard, handleComponent, handleModal } from "./desk.ts";
+import { type Deps, drawCard, handleComponent, handleModal, withRetry } from "./desk.ts";
 import { drawCall, drawLive, handleLiveComponent, handleLiveModal } from "./live.ts";
 import { drawAlert, siteCommand } from "./modes.ts";
 
@@ -160,7 +160,7 @@ async function deskDeps(): Promise<Deps | null> {
       if (error) throw new Error(`${name}: ${error.message}`);
       return data;
     },
-    discord: async (method, path, body) => {
+    discord: (method, path, body) => withRetry(method, async () => {
       const res = await fetch(`https://discord.com/api/v10${path}`, {
         method,
         headers: { Authorization: `Bot ${POWER_BOT_TOKEN}`, "Content-Type": "application/json" },
@@ -171,7 +171,7 @@ async function deskDeps(): Promise<Deps | null> {
       try { data = text ? JSON.parse(text) : null; } catch { data = text; }
       if (res.status >= 300 && res.status !== 404) console.warn(`Discord ${method} ${path}: ${res.status}`);
       return { status: res.status, data };
-    },
+    }, (ms) => new Promise((r) => setTimeout(r, ms))),
   };
 }
 
@@ -184,10 +184,13 @@ async function deskEvent(req: Request): Promise<Response> {
   if (!deps) return new Response("desk not set up (channel or POWER_BOT_TOKEN missing)", { status: 503 });
   try {
     const ev = await req.json();
-    const outcome = ev?.desk === "live" ? await drawLive(deps, ev)
-      : ev?.desk === "call" ? await drawCall(deps, ev)
-      : ev?.desk === "alert" ? await drawAlert(deps, ev)
-      : await drawCard(deps, ev);
+    const work = ev?.desk === "live" ? drawLive(deps, ev)
+      : ev?.desk === "call" ? drawCall(deps, ev)
+      : ev?.desk === "alert" ? drawAlert(deps, ev)
+      : drawCard(deps, ev);
+    // The database stops waiting after 8 s; a retry may take longer, so the work goes on without it.
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work.catch(() => {}));
+    const outcome = await work;
     return new Response(outcome, { status: 200 });
   } catch (e) {
     console.error("desk event failed", e);

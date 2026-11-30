@@ -672,6 +672,27 @@ def _call_status(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  #
              "taken_over": bool(u.get("taken_over")), "last_line_id": max(ids, default=0)}]
 
 
+def _visitor_introduce(db: FakeDB, params: dict[str, Any]) -> str:  # sql/22
+    desk = _Desk(db, params.get("p_session"))
+    if desk.usage(False) is None:
+        return "no_chat"
+    row = next((v for v in db.rows("visitors") if v["session_id"] == desk.session), None)
+    if row is None:
+        db._insert("visitors", {"session_id": desk.session, "intro_day": None, "intro_count": 0})
+        row = db.rows("visitors")[-1]
+    if row["intro_day"] == desk.d and row["intro_count"] >= 5:
+        return "limit"
+    clean = lambda t: " ".join((t or "").split())[:60] or None  # noqa: E731
+    row["intro_count"] = row["intro_count"] + 1 if row["intro_day"] == desk.d else 1
+    row.update(name=clean(params.get("p_name")), company=clean(params.get("p_company")), intro_day=desk.d)
+    return "saved"
+
+
+def _visitor_me(db: FakeDB, params: dict[str, Any]) -> list[dict[str, Any]]:  # sql/22
+    desk = _Desk(db, params.get("p_session"))
+    return [{"name": v.get("name"), "company": v.get("company")} for v in db.rows("visitors") if v["session_id"] == desk.session]
+
+
 def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
     desk = _Desk(db, params.get("p_session"))
     u = desk.usage(True)
@@ -692,6 +713,8 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "call_answer": (_call_answer, {"service"}),
     "call_info": (_call_info, {"service"}),
     "call_status": (_call_status, {"anon", "service"}),  # sql/20
+    "visitor_introduce": (_visitor_introduce, {"anon", "service"}),  # sql/22
+    "visitor_me": (_visitor_me, {"anon", "service"}),
 }
 
 

@@ -42,6 +42,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //     Every decision goes through the database function desk_grant(); this file only draws.
 //   * A card closes by itself (one line, no usage buttons) when the chat ends or the day is over, and
 //     Ignore removes it; only a new request from that visitor brings it back (sql/21).
+//   * Visitors have a permanent number and may type a name and company (sql/22, unverified). An hour
+//     after they were last here the card asks "Delete this card?": Delete / Keep.
 //
 // Visitor text is untrusted (M2.2): inert() strips hidden characters and backticks and it is shown
 // inside a code block, and no message here may ping anyone except the owner's own ping.
@@ -57,6 +59,10 @@ export type Card = {
   allowed: number | null; // null = unlimited today
   recent: string[];
   request: "pending" | "denied" | "none";
+  name?: string | null; // typed by the visitor (sql/22)
+  company?: string | null;
+  visits?: number; // days this browser has chatted
+  asked?: boolean; // nobody here for an hour: "Delete this card?" (sql/22)
   ended?: boolean; // the chat ended (sql/16)
   hidden?: boolean; // the owner pressed Ignore (sql/21)
   card_message_id: string | null;
@@ -95,6 +101,37 @@ export function inert(text: unknown, limit = 200): string {
   return t || "(empty)";
 }
 
+/** A typed name or company: inert, and without anything Discord could render as a link or markdown. */
+function plainName(text: unknown): string {
+  const t = inert(String(text ?? "").replace(/[*_~|<>@#\[\]\\/:"`ˋ{}=()]/g, " "), 60);
+  return t === "(empty)" ? "" : t;
+}
+
+/** "Visitor 12 (Sarah, ABC Games)": the number is ours, the rest is what they typed. */
+export function whoLabel(v: { visitor_no?: number | null; name?: string | null; company?: string | null }): string {
+  const typed = [plainName(v.name), plainName(v.company)].filter(Boolean).join(", ");
+  return `Visitor ${v.visitor_no ?? "?"}` + (typed ? ` (${typed})` : "");
+}
+
+type Sent = { status: number; data: any };
+
+/** Discord says "too many edits" (429) when several cards change at once: wait as told and try again.
+ *  A server error is tried again only when repeating can't post something twice. */
+export async function withRetry(
+  method: string, send: () => Promise<Sent>, sleep: (ms: number) => Promise<unknown>, tries = 4,
+): Promise<Sent> {
+  let res = await send();
+  for (let i = 1; i < tries; i++) {
+    if (res.status === 429) {
+      await sleep(Math.min(Math.max(Number(res.data?.retry_after) || 1, 0.3), 10) * 1000);
+    } else if (res.status >= 500 && method !== "POST") {
+      await sleep(1000);
+    } else break;
+    res = await send();
+  }
+  return res;
+}
+
 function fmt(n: number): string {
   return Number(n || 0).toLocaleString("en-US");
 }
@@ -120,11 +157,17 @@ export function isClosed(c: Card): boolean {
   return !c.is_today || (!!c.ended && c.request !== "pending");
 }
 
+const ASK = "🕐 **Nobody has been here for an hour. Delete this card?** (The chat stays saved in #twin-live.)";
+
+function isAsking(c: Card): boolean {
+  return !!c.asked && c.is_today && c.kind === "session";
+}
+
 export function cardContent(c: Card): string {
   if (isClosed(c)) {
-    const who = c.kind === "global" ? "Site-wide limit card" : `Visitor ${c.visitor_no ?? "?"}`;
+    const who = c.kind === "global" ? "Site-wide limit card" : whoLabel(c);
     const why = c.is_today ? "chat ended (opens again if they write today)" : "day over, the count has reset";
-    return `📁 **${who}** · ${c.day} · ${fmt(c.used)} messages · ${why}`;
+    return `📁 **${who}** · ${c.day} · ${fmt(c.used)} messages · ${why}` + (isAsking(c) ? "\n" + ASK : "");
   }
   const lines: string[] = [];
   const budget = `This month: ${fmt(c.month_used)} of ${fmt(c.monthly_budget)} messages (a hard cap).`;
@@ -132,7 +175,8 @@ export function cardContent(c: Card): string {
     lines.push(`🚦 **The site reached its daily limit for all visitors** (${fmt(c.used)} of ${fmt(c.allowed ?? 0)} messages today).`);
   } else {
     const limit = c.allowed === null ? "unlimited today" : `of ${fmt(c.allowed)}`;
-    lines.push(`👀 **Visitor ${c.visitor_no ?? "?"}** is chatting · ${fmt(c.used)} ${limit} messages used today`);
+    const back = (c.visits ?? 1) > 1 ? ` · 🔁 returning, visit ${c.visits}` : "";
+    lines.push(`👀 **${whoLabel(c)}** is chatting · ${fmt(c.used)} ${limit} messages used today${back}`);
   }
   if (c.request === "pending") {
     lines.push(c.kind === "global" ? "🙋 **Allow more today?**" : "🙋 **They asked for more messages.**");
@@ -144,6 +188,7 @@ export function cardContent(c: Card): string {
     if (recent.length) lines.push("Latest questions (newest first):\n```text\n" + recent.join("\n") + "\n```");
   }
   lines.push(budget);
+  if (isAsking(c)) lines.push(ASK);
   return lines.join("\n").slice(0, 2000);
 }
 
@@ -152,7 +197,8 @@ function button(label: string, action: string, card: Card, style = 2) {
 }
 
 export function cardComponents(c: Card): unknown[] {
-  if (isClosed(c)) return [{ type: 1, components: [button("Remove", "ign", c, 2)] }];
+  const asking = [button("Delete", "del", c, 4), button("Keep", "keep", c, 2)];
+  if (isClosed(c)) return [{ type: 1, components: isAsking(c) ? asking : [button("Remove", "ign", c, 2)] }];
   const row: unknown[] = [];
   if (c.kind === "global") {
     row.push(button("Yes, +50", "a50", c, 3), button("Yes, +100", "a100", c, 3), button("Custom…", "cus", c, 1));
@@ -165,13 +211,13 @@ export function cardComponents(c: Card): unknown[] {
   const rows: unknown[] = [];
   if (row.length) rows.push({ type: 1, components: row });
   const last = c.request === "pending" ? [button("No", "no", c, 4)] : [];
-  rows.push({ type: 1, components: [...last, button("Ignore", "ign", c, 2)] });
+  rows.push({ type: 1, components: [...last, ...(isAsking(c) ? asking : [button("Ignore", "ign", c, 2)])] });
   return rows;
 }
 
 export function pingContent(c: Card, ownerId: string): string {
   const who = c.kind === "global" ? "🚦 The site reached its daily limit for all visitors." :
-    `🙋 Visitor ${c.visitor_no ?? "?"} wants more messages (${fmt(c.used)} used today).`;
+    `🙋 ${whoLabel(c)} wants more messages (${fmt(c.used)} used today).`;
   return `<@${ownerId}> ${who} Answer on the card above. No answer means no.`;
 }
 
@@ -254,6 +300,10 @@ async function finish(
   const body = (c: Card) => ({ content: cardContent(c), components: cardComponents(c), allowed_mentions: NO_PINGS });
   if (patch && outcome !== "posted") {
     const res = await deps.discord("PATCH", `${base}/${card.card_message_id}`, body(card));
+    if (res.status >= 300 && res.status !== 404) outcome = `update failed (${res.status})`;
+    if (res.status < 300 && isAsking(card)) {
+      await deps.rpc("desk_ask_drawn", { p_session: session, p_day: ev.day });
+    }
     if (!card.is_today && (res.status < 300 || res.status === 404)) {
       await deps.rpc("desk_card_closed", { p_kind: kind, p_session: session, p_day: ev.day });
       outcome = "closed";
@@ -291,7 +341,7 @@ async function decide(deps: Deps, kind: "session" | "global", session: string | 
   });
   if (result === "bad") return ephemeral("That choice doesn't fit this card.");
   const card = await loadCard(deps, kind, session, day);
-  const who = kind === "global" ? "all visitors" : `Visitor ${card.visitor_no ?? "?"}`;
+  const who = kind === "global" ? "all visitors" : whoLabel(card);
   const note = result === "expired" ? "⌛ That day is over, so nothing changed."
     : action === "add" ? `✅ Allowed ${amount} more messages today for ${who}.`
     : action === "unlimited" ? `✅ ${who} can chat as much as they like today (the daily and monthly caps still apply).`
@@ -301,9 +351,14 @@ async function decide(deps: Deps, kind: "session" | "global", session: string | 
   return { type: 7, data: { content: cardContent(card), components: cardComponents(card), allowed_mentions: NO_PINGS }, note };
 }
 
-/** Ignore / Remove: take the card (and its ping) out of the channel. The visitor's limits don't change. */
-async function dismiss(deps: Deps, kind: "session" | "global", session: string | null, day: string, pressedOn?: string) {
-  const gone = (await deps.rpc("desk_dismiss", { p_kind: kind, p_session: session, p_day: day })) as
+/** Ignore / Remove / Delete: take the card (and its ping) out of the channel. The limits don't change.
+ *  Delete (after the hour's question) also closes an unanswered request, so they may ask again. */
+async function dismiss(
+  deps: Deps, kind: "session" | "global", session: string | null, day: string, pressedOn?: string, closeRequest = false,
+) {
+  const gone = (closeRequest
+    ? await deps.rpc("desk_delete", { p_session: session, p_day: day })
+    : await deps.rpc("desk_dismiss", { p_kind: kind, p_session: session, p_day: day })) as
     { card: string | null; ping: string | null } | null;
   const base = `/channels/${deps.channelId}/messages`;
   let removed = true;
@@ -327,6 +382,14 @@ export async function handleComponent(deps: Deps, interaction: any) {
   const p = parseId(interaction?.data?.custom_id);
   if (!p || p.prefix !== "vd") return ephemeral("This button is from an older version.");
   if (p.action === "cus") return customModal({ kind: p.kind, session_id: p.session, day: p.day });
+  if (p.action === "del" && p.kind === "session") {
+    return await dismiss(deps, p.kind, p.session, p.day, interaction?.message?.id, true);
+  }
+  if (p.action === "keep" && p.kind === "session") {
+    await deps.rpc("desk_keep", { p_session: p.session, p_day: p.day });
+    const card = await loadCard(deps, p.kind, p.session, p.day);
+    return { type: 7, data: { content: cardContent(card), components: cardComponents(card), allowed_mentions: NO_PINGS } };
+  }
   if (p.action === "ign") return await dismiss(deps, p.kind, p.session, p.day, interaction?.message?.id);
   const table = p.kind === "global" ? GLOBAL_ACTIONS : SESSION_ACTIONS;
   const choice = table[p.action];
@@ -378,6 +441,9 @@ export type LiveInfo = {
   taken_over: boolean;
   is_today: boolean;
   live_channel_id: string | null;
+  name?: string | null; // typed by the visitor (sql/22)
+  company?: string | null;
+  visits?: number;
   ended?: boolean;
   idle_minutes?: number; // quiet minutes that end a takeover and the chat (sql/17; 10 by default)
 };
@@ -400,7 +466,8 @@ export function parseLiveId(id: string): { prefix: string; action: string; sessi
 }
 
 export function headerContent(info: LiveInfo): string {
-  const who = `👀 **Visitor ${info.visitor_no ?? "?"}** · live chat · ${info.day}`;
+  const back = (info.visits ?? 1) > 1 ? ` · 🔁 visit ${info.visits}` : "";
+  const who = `👀 **${whoLabel(info)}** · live chat · ${info.day}${back}`;
   if (!info.is_today) return `${who}\n📁 This day is over. The chat stays saved below until you delete it.`;
   if (info.ended) {
     return `${who}\n📁 **Chat ended.** Everything is saved below; nothing is deleted unless you press ` +
@@ -481,6 +548,10 @@ function threadReady(id: string | null): boolean {
   return !!id && !id.startsWith("making:");
 }
 
+function threadName(li: LiveInfo): string {
+  return `${whoLabel(li)} · ${li.day}`.slice(0, 100);
+}
+
 /** Make sure the visitor has a header + thread. Returns the thread id, or null. */
 async function ensureThread(deps: Deps, li: LiveInfo): Promise<string | null> {
   if (threadReady(li.thread_id)) return li.thread_id;
@@ -501,7 +572,7 @@ async function ensureThread(deps: Deps, li: LiveInfo): Promise<string | null> {
     return null;
   }
   const thread = await deps.discord("POST", `/channels/${li.live_channel_id}/messages/${header.data.id}/threads`, {
-    name: `Visitor ${li.visitor_no ?? "?"} · ${li.day}`, auto_archive_duration: 1440,
+    name: threadName(li), auto_archive_duration: 1440,
   });
   if (thread.status >= 300) {
     await deps.rpc("live_set_thread", { p_session: li.session_id, p_day: li.day, p_thread: "" });
@@ -512,7 +583,9 @@ async function ensureThread(deps: Deps, li: LiveInfo): Promise<string | null> {
 }
 
 /** A trigger event: redraw the header and post the visitor's new lines into their thread. */
-export async function drawLive(deps: Deps, ev: { session_id?: string | null; day: string }): Promise<string> {
+export async function drawLive(
+  deps: Deps, ev: { session_id?: string | null; day: string; rename?: boolean },
+): Promise<string> {
   const session = String(ev.session_id ?? "");
   if (!LIVE_SESSION_RE.test(session) || !LIVE_DAY_RE.test(String(ev.day))) return "bad event";
   const li = await info(deps, session, ev.day);
@@ -530,6 +603,7 @@ export async function drawLive(deps: Deps, ev: { session_id?: string | null; day
   await deps.discord("PATCH", `/channels/${li.live_channel_id}/messages/${thread}`, {
     content: headerContent(fresh), components: headerComponents(fresh), allowed_mentions: LIVE_NO_PINGS,
   });
+  if (ev.rename) await deps.discord("PATCH", `/channels/${thread}`, { name: threadName(fresh) }); // they typed a name
   let posted = 0;
   for (let round = 0; round < 5; round++) {
     const lines = pending ?? (await deps.rpc("live_claim", { p_session: session, p_day: ev.day })) as Line[] | null;
@@ -551,16 +625,18 @@ export type CallInfo = {
   session_id: string;
   day: string;
   visitor_no: number | null;
+  name?: string | null;
+  company?: string | null;
   last_question: string | null;
   call_state: "pending" | "accepted" | "declined" | null;
   is_today: boolean;
   live_channel_id: string | null;
 };
 
-export function callContent(info: Pick<CallInfo, "visitor_no" | "last_question">, ownerId: string): string {
+export function callContent(info: Pick<CallInfo, "visitor_no" | "last_question" | "name" | "company">, ownerId: string): string {
   const ping = ownerId ? `<@${ownerId}> ` : "";
   const fence = "`".repeat(3);
-  const lines = [`${ping}📞 **Visitor ${info.visitor_no ?? "?"} wants to chat with you.**`];
+  const lines = [`${ping}📞 **${whoLabel(info)} wants to chat with you.**`];
   if (info.last_question) {
     lines.push("Their latest question:", `${fence}text`, inert(info.last_question, 300), fence);
   }
@@ -597,7 +673,7 @@ export async function drawCall(deps: Deps, ev: { session_id?: string | null; day
 async function answerCall(deps: Deps, session: string, day: string, action: "accept" | "decline") {
   const result = await deps.rpc("call_answer", { p_session: session, p_day: day, p_action: action });
   const ci = (await deps.rpc("call_info", { p_session: session, p_day: day })) as CallInfo | null;
-  const who = `Visitor ${ci?.visitor_no ?? "?"}`;
+  const who = whoLabel(ci ?? {});
   const done = (content: string) => ({ type: 7, data: { content, components: [], allowed_mentions: LIVE_NO_PINGS } });
   if (result === "expired") return done("⌛ That day is over, so nothing changed.");
   if (result === "already") return done(`ℹ️ ${who}'s request was already answered.`);
@@ -886,7 +962,7 @@ async function deskDeps(): Promise<Deps | null> {
       if (error) throw new Error(`${name}: ${error.message}`);
       return data;
     },
-    discord: async (method, path, body) => {
+    discord: (method, path, body) => withRetry(method, async () => {
       const res = await fetch(`https://discord.com/api/v10${path}`, {
         method,
         headers: { Authorization: `Bot ${POWER_BOT_TOKEN}`, "Content-Type": "application/json" },
@@ -897,7 +973,7 @@ async function deskDeps(): Promise<Deps | null> {
       try { data = text ? JSON.parse(text) : null; } catch { data = text; }
       if (res.status >= 300 && res.status !== 404) console.warn(`Discord ${method} ${path}: ${res.status}`);
       return { status: res.status, data };
-    },
+    }, (ms) => new Promise((r) => setTimeout(r, ms))),
   };
 }
 
@@ -910,10 +986,13 @@ async function deskEvent(req: Request): Promise<Response> {
   if (!deps) return new Response("desk not set up (channel or POWER_BOT_TOKEN missing)", { status: 503 });
   try {
     const ev = await req.json();
-    const outcome = ev?.desk === "live" ? await drawLive(deps, ev)
-      : ev?.desk === "call" ? await drawCall(deps, ev)
-      : ev?.desk === "alert" ? await drawAlert(deps, ev)
-      : await drawCard(deps, ev);
+    const work = ev?.desk === "live" ? drawLive(deps, ev)
+      : ev?.desk === "call" ? drawCall(deps, ev)
+      : ev?.desk === "alert" ? drawAlert(deps, ev)
+      : drawCard(deps, ev);
+    // The database stops waiting after 8 s; a retry may take longer, so the work goes on without it.
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(work.catch(() => {}));
+    const outcome = await work;
     return new Response(outcome, { status: 200 });
   } catch (e) {
     console.error("desk event failed", e);

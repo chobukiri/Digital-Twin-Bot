@@ -8,6 +8,8 @@
 //     Every decision goes through the database function desk_grant(); this file only draws.
 //   * A card closes by itself (one line, no usage buttons) when the chat ends or the day is over, and
 //     Ignore removes it; only a new request from that visitor brings it back (sql/21).
+//   * Visitors have a permanent number and may type a name and company (sql/22, unverified). An hour
+//     after they were last here the card asks "Delete this card?": Delete / Keep.
 //
 // Visitor text is untrusted (M2.2): inert() strips hidden characters and backticks and it is shown
 // inside a code block, and no message here may ping anyone except the owner's own ping.
@@ -23,6 +25,10 @@ export type Card = {
   allowed: number | null; // null = unlimited today
   recent: string[];
   request: "pending" | "denied" | "none";
+  name?: string | null; // typed by the visitor (sql/22)
+  company?: string | null;
+  visits?: number; // days this browser has chatted
+  asked?: boolean; // nobody here for an hour: "Delete this card?" (sql/22)
   ended?: boolean; // the chat ended (sql/16)
   hidden?: boolean; // the owner pressed Ignore (sql/21)
   card_message_id: string | null;
@@ -61,6 +67,37 @@ export function inert(text: unknown, limit = 200): string {
   return t || "(empty)";
 }
 
+/** A typed name or company: inert, and without anything Discord could render as a link or markdown. */
+function plainName(text: unknown): string {
+  const t = inert(String(text ?? "").replace(/[*_~|<>@#\[\]\\/:"`ˋ{}=()]/g, " "), 60);
+  return t === "(empty)" ? "" : t;
+}
+
+/** "Visitor 12 (Sarah, ABC Games)": the number is ours, the rest is what they typed. */
+export function whoLabel(v: { visitor_no?: number | null; name?: string | null; company?: string | null }): string {
+  const typed = [plainName(v.name), plainName(v.company)].filter(Boolean).join(", ");
+  return `Visitor ${v.visitor_no ?? "?"}` + (typed ? ` (${typed})` : "");
+}
+
+type Sent = { status: number; data: any };
+
+/** Discord says "too many edits" (429) when several cards change at once: wait as told and try again.
+ *  A server error is tried again only when repeating can't post something twice. */
+export async function withRetry(
+  method: string, send: () => Promise<Sent>, sleep: (ms: number) => Promise<unknown>, tries = 4,
+): Promise<Sent> {
+  let res = await send();
+  for (let i = 1; i < tries; i++) {
+    if (res.status === 429) {
+      await sleep(Math.min(Math.max(Number(res.data?.retry_after) || 1, 0.3), 10) * 1000);
+    } else if (res.status >= 500 && method !== "POST") {
+      await sleep(1000);
+    } else break;
+    res = await send();
+  }
+  return res;
+}
+
 function fmt(n: number): string {
   return Number(n || 0).toLocaleString("en-US");
 }
@@ -86,11 +123,17 @@ export function isClosed(c: Card): boolean {
   return !c.is_today || (!!c.ended && c.request !== "pending");
 }
 
+const ASK = "🕐 **Nobody has been here for an hour. Delete this card?** (The chat stays saved in #twin-live.)";
+
+function isAsking(c: Card): boolean {
+  return !!c.asked && c.is_today && c.kind === "session";
+}
+
 export function cardContent(c: Card): string {
   if (isClosed(c)) {
-    const who = c.kind === "global" ? "Site-wide limit card" : `Visitor ${c.visitor_no ?? "?"}`;
+    const who = c.kind === "global" ? "Site-wide limit card" : whoLabel(c);
     const why = c.is_today ? "chat ended (opens again if they write today)" : "day over, the count has reset";
-    return `📁 **${who}** · ${c.day} · ${fmt(c.used)} messages · ${why}`;
+    return `📁 **${who}** · ${c.day} · ${fmt(c.used)} messages · ${why}` + (isAsking(c) ? "\n" + ASK : "");
   }
   const lines: string[] = [];
   const budget = `This month: ${fmt(c.month_used)} of ${fmt(c.monthly_budget)} messages (a hard cap).`;
@@ -98,7 +141,8 @@ export function cardContent(c: Card): string {
     lines.push(`🚦 **The site reached its daily limit for all visitors** (${fmt(c.used)} of ${fmt(c.allowed ?? 0)} messages today).`);
   } else {
     const limit = c.allowed === null ? "unlimited today" : `of ${fmt(c.allowed)}`;
-    lines.push(`👀 **Visitor ${c.visitor_no ?? "?"}** is chatting · ${fmt(c.used)} ${limit} messages used today`);
+    const back = (c.visits ?? 1) > 1 ? ` · 🔁 returning, visit ${c.visits}` : "";
+    lines.push(`👀 **${whoLabel(c)}** is chatting · ${fmt(c.used)} ${limit} messages used today${back}`);
   }
   if (c.request === "pending") {
     lines.push(c.kind === "global" ? "🙋 **Allow more today?**" : "🙋 **They asked for more messages.**");
@@ -110,6 +154,7 @@ export function cardContent(c: Card): string {
     if (recent.length) lines.push("Latest questions (newest first):\n```text\n" + recent.join("\n") + "\n```");
   }
   lines.push(budget);
+  if (isAsking(c)) lines.push(ASK);
   return lines.join("\n").slice(0, 2000);
 }
 
@@ -118,7 +163,8 @@ function button(label: string, action: string, card: Card, style = 2) {
 }
 
 export function cardComponents(c: Card): unknown[] {
-  if (isClosed(c)) return [{ type: 1, components: [button("Remove", "ign", c, 2)] }];
+  const asking = [button("Delete", "del", c, 4), button("Keep", "keep", c, 2)];
+  if (isClosed(c)) return [{ type: 1, components: isAsking(c) ? asking : [button("Remove", "ign", c, 2)] }];
   const row: unknown[] = [];
   if (c.kind === "global") {
     row.push(button("Yes, +50", "a50", c, 3), button("Yes, +100", "a100", c, 3), button("Custom…", "cus", c, 1));
@@ -131,13 +177,13 @@ export function cardComponents(c: Card): unknown[] {
   const rows: unknown[] = [];
   if (row.length) rows.push({ type: 1, components: row });
   const last = c.request === "pending" ? [button("No", "no", c, 4)] : [];
-  rows.push({ type: 1, components: [...last, button("Ignore", "ign", c, 2)] });
+  rows.push({ type: 1, components: [...last, ...(isAsking(c) ? asking : [button("Ignore", "ign", c, 2)])] });
   return rows;
 }
 
 export function pingContent(c: Card, ownerId: string): string {
   const who = c.kind === "global" ? "🚦 The site reached its daily limit for all visitors." :
-    `🙋 Visitor ${c.visitor_no ?? "?"} wants more messages (${fmt(c.used)} used today).`;
+    `🙋 ${whoLabel(c)} wants more messages (${fmt(c.used)} used today).`;
   return `<@${ownerId}> ${who} Answer on the card above. No answer means no.`;
 }
 
@@ -220,6 +266,10 @@ async function finish(
   const body = (c: Card) => ({ content: cardContent(c), components: cardComponents(c), allowed_mentions: NO_PINGS });
   if (patch && outcome !== "posted") {
     const res = await deps.discord("PATCH", `${base}/${card.card_message_id}`, body(card));
+    if (res.status >= 300 && res.status !== 404) outcome = `update failed (${res.status})`;
+    if (res.status < 300 && isAsking(card)) {
+      await deps.rpc("desk_ask_drawn", { p_session: session, p_day: ev.day });
+    }
     if (!card.is_today && (res.status < 300 || res.status === 404)) {
       await deps.rpc("desk_card_closed", { p_kind: kind, p_session: session, p_day: ev.day });
       outcome = "closed";
@@ -257,7 +307,7 @@ async function decide(deps: Deps, kind: "session" | "global", session: string | 
   });
   if (result === "bad") return ephemeral("That choice doesn't fit this card.");
   const card = await loadCard(deps, kind, session, day);
-  const who = kind === "global" ? "all visitors" : `Visitor ${card.visitor_no ?? "?"}`;
+  const who = kind === "global" ? "all visitors" : whoLabel(card);
   const note = result === "expired" ? "⌛ That day is over, so nothing changed."
     : action === "add" ? `✅ Allowed ${amount} more messages today for ${who}.`
     : action === "unlimited" ? `✅ ${who} can chat as much as they like today (the daily and monthly caps still apply).`
@@ -267,9 +317,14 @@ async function decide(deps: Deps, kind: "session" | "global", session: string | 
   return { type: 7, data: { content: cardContent(card), components: cardComponents(card), allowed_mentions: NO_PINGS }, note };
 }
 
-/** Ignore / Remove: take the card (and its ping) out of the channel. The visitor's limits don't change. */
-async function dismiss(deps: Deps, kind: "session" | "global", session: string | null, day: string, pressedOn?: string) {
-  const gone = (await deps.rpc("desk_dismiss", { p_kind: kind, p_session: session, p_day: day })) as
+/** Ignore / Remove / Delete: take the card (and its ping) out of the channel. The limits don't change.
+ *  Delete (after the hour's question) also closes an unanswered request, so they may ask again. */
+async function dismiss(
+  deps: Deps, kind: "session" | "global", session: string | null, day: string, pressedOn?: string, closeRequest = false,
+) {
+  const gone = (closeRequest
+    ? await deps.rpc("desk_delete", { p_session: session, p_day: day })
+    : await deps.rpc("desk_dismiss", { p_kind: kind, p_session: session, p_day: day })) as
     { card: string | null; ping: string | null } | null;
   const base = `/channels/${deps.channelId}/messages`;
   let removed = true;
@@ -293,6 +348,14 @@ export async function handleComponent(deps: Deps, interaction: any) {
   const p = parseId(interaction?.data?.custom_id);
   if (!p || p.prefix !== "vd") return ephemeral("This button is from an older version.");
   if (p.action === "cus") return customModal({ kind: p.kind, session_id: p.session, day: p.day });
+  if (p.action === "del" && p.kind === "session") {
+    return await dismiss(deps, p.kind, p.session, p.day, interaction?.message?.id, true);
+  }
+  if (p.action === "keep" && p.kind === "session") {
+    await deps.rpc("desk_keep", { p_session: p.session, p_day: p.day });
+    const card = await loadCard(deps, p.kind, p.session, p.day);
+    return { type: 7, data: { content: cardContent(card), components: cardComponents(card), allowed_mentions: NO_PINGS } };
+  }
   if (p.action === "ign") return await dismiss(deps, p.kind, p.session, p.day, interaction?.message?.id);
   const table = p.kind === "global" ? GLOBAL_ACTIONS : SESSION_ACTIONS;
   const choice = table[p.action];

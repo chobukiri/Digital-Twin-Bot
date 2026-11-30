@@ -14,7 +14,7 @@
 //
 // The visitor's words are untrusted (M2.2): shown inert in a code block; nothing here may ping
 // anyone except the owner's own ping on a "Chat with Gui" request.
-import { type Deps, inert } from "./desk.ts";
+import { type Deps, inert, whoLabel } from "./desk.ts";
 
 export type LiveInfo = {
   session_id: string;
@@ -24,6 +24,9 @@ export type LiveInfo = {
   taken_over: boolean;
   is_today: boolean;
   live_channel_id: string | null;
+  name?: string | null; // typed by the visitor (sql/22)
+  company?: string | null;
+  visits?: number;
   ended?: boolean;
   idle_minutes?: number; // quiet minutes that end a takeover and the chat (sql/17; 10 by default)
 };
@@ -46,7 +49,8 @@ export function parseLiveId(id: string): { prefix: string; action: string; sessi
 }
 
 export function headerContent(info: LiveInfo): string {
-  const who = `👀 **Visitor ${info.visitor_no ?? "?"}** · live chat · ${info.day}`;
+  const back = (info.visits ?? 1) > 1 ? ` · 🔁 visit ${info.visits}` : "";
+  const who = `👀 **${whoLabel(info)}** · live chat · ${info.day}${back}`;
   if (!info.is_today) return `${who}\n📁 This day is over. The chat stays saved below until you delete it.`;
   if (info.ended) {
     return `${who}\n📁 **Chat ended.** Everything is saved below; nothing is deleted unless you press ` +
@@ -127,6 +131,10 @@ function threadReady(id: string | null): boolean {
   return !!id && !id.startsWith("making:");
 }
 
+function threadName(li: LiveInfo): string {
+  return `${whoLabel(li)} · ${li.day}`.slice(0, 100);
+}
+
 /** Make sure the visitor has a header + thread. Returns the thread id, or null. */
 async function ensureThread(deps: Deps, li: LiveInfo): Promise<string | null> {
   if (threadReady(li.thread_id)) return li.thread_id;
@@ -147,7 +155,7 @@ async function ensureThread(deps: Deps, li: LiveInfo): Promise<string | null> {
     return null;
   }
   const thread = await deps.discord("POST", `/channels/${li.live_channel_id}/messages/${header.data.id}/threads`, {
-    name: `Visitor ${li.visitor_no ?? "?"} · ${li.day}`, auto_archive_duration: 1440,
+    name: threadName(li), auto_archive_duration: 1440,
   });
   if (thread.status >= 300) {
     await deps.rpc("live_set_thread", { p_session: li.session_id, p_day: li.day, p_thread: "" });
@@ -158,7 +166,9 @@ async function ensureThread(deps: Deps, li: LiveInfo): Promise<string | null> {
 }
 
 /** A trigger event: redraw the header and post the visitor's new lines into their thread. */
-export async function drawLive(deps: Deps, ev: { session_id?: string | null; day: string }): Promise<string> {
+export async function drawLive(
+  deps: Deps, ev: { session_id?: string | null; day: string; rename?: boolean },
+): Promise<string> {
   const session = String(ev.session_id ?? "");
   if (!LIVE_SESSION_RE.test(session) || !LIVE_DAY_RE.test(String(ev.day))) return "bad event";
   const li = await info(deps, session, ev.day);
@@ -176,6 +186,7 @@ export async function drawLive(deps: Deps, ev: { session_id?: string | null; day
   await deps.discord("PATCH", `/channels/${li.live_channel_id}/messages/${thread}`, {
     content: headerContent(fresh), components: headerComponents(fresh), allowed_mentions: LIVE_NO_PINGS,
   });
+  if (ev.rename) await deps.discord("PATCH", `/channels/${thread}`, { name: threadName(fresh) }); // they typed a name
   let posted = 0;
   for (let round = 0; round < 5; round++) {
     const lines = pending ?? (await deps.rpc("live_claim", { p_session: session, p_day: ev.day })) as Line[] | null;
@@ -197,16 +208,18 @@ export type CallInfo = {
   session_id: string;
   day: string;
   visitor_no: number | null;
+  name?: string | null;
+  company?: string | null;
   last_question: string | null;
   call_state: "pending" | "accepted" | "declined" | null;
   is_today: boolean;
   live_channel_id: string | null;
 };
 
-export function callContent(info: Pick<CallInfo, "visitor_no" | "last_question">, ownerId: string): string {
+export function callContent(info: Pick<CallInfo, "visitor_no" | "last_question" | "name" | "company">, ownerId: string): string {
   const ping = ownerId ? `<@${ownerId}> ` : "";
   const fence = "`".repeat(3);
-  const lines = [`${ping}📞 **Visitor ${info.visitor_no ?? "?"} wants to chat with you.**`];
+  const lines = [`${ping}📞 **${whoLabel(info)} wants to chat with you.**`];
   if (info.last_question) {
     lines.push("Their latest question:", `${fence}text`, inert(info.last_question, 300), fence);
   }
@@ -243,7 +256,7 @@ export async function drawCall(deps: Deps, ev: { session_id?: string | null; day
 async function answerCall(deps: Deps, session: string, day: string, action: "accept" | "decline") {
   const result = await deps.rpc("call_answer", { p_session: session, p_day: day, p_action: action });
   const ci = (await deps.rpc("call_info", { p_session: session, p_day: day })) as CallInfo | null;
-  const who = `Visitor ${ci?.visitor_no ?? "?"}`;
+  const who = whoLabel(ci ?? {});
   const done = (content: string) => ({ type: 7, data: { content, components: [], allowed_mentions: LIVE_NO_PINGS } });
   if (result === "expired") return done("⌛ That day is over, so nothing changed.");
   if (result === "already") return done(`ℹ️ ${who}'s request was already answered.`);

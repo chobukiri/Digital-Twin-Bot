@@ -279,6 +279,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Visitor follow-ups (2026-11-30).** A visitor's "yes" to the bot's own offer is answered instead of being forwarded. Public answers still drop the owner's `history`; visitors get a separate `visitor_turns`: their own last exchange with the bot, only for a follow-up, their words wrapped as untrusted, never anything Gui typed. Bare yes/no replies are never forwarded. Tests: `tests/test_visitor_follow_up.py` (18).
 
+**Visitor names and tidy cards (2026-11-30, owner request; personal links rejected).** A permanent number per browser (`visitors` table; "returning, visit N" counts days) instead of the day's order; an optional **Introduce yourself** form (name, company; only after a message that day, 5 changes a day, never in a prompt, shown inert, cleared by Delete chat) on cards, pings, live headers and thread names; an hour after a visitor was last here their card asks **Delete / Keep** (no ping; Delete also closes an open request); Discord calls retry on 429 (and 5xx for non-POST). The chat panel is now a flex column, so only the chat scrolls whatever rows are added. Needs **`sql/22_visitor_names.sql` first, then a redeploy**. Code: `visitor_intro.py`, `app.py`, `desk.ts`, `live.ts`, `index.ts`. Tests: `tests/test_visitor_intro.py`, Deno (65 in all); the SQL was also run in PGlite.
+
 **Owner steps left, in order:**
 1. ~~Run `sql/18_private_analytics.sql`~~ done 2026-11-29, checked live (both analytics_log lines PASS). Then `python tools/run_question_list.py` (all PASS, including the two analytics_log lines).
 2. ~~Add the public contact fact~~ done (#44).

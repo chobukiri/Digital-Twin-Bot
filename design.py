@@ -637,23 +637,28 @@ def render_scroll_character_script():
         }
 
         /* ── The chat panel inside the 🤖 popover (app.py `_twin_panel`) ── */
-        /* The popover may use the screen's height (above the 🤖 button); everything in it except the
-           chat has a fixed size, and the chat takes the rest, so only the chat scrolls. */
+        /* The popover uses the screen's height (above the 🤖 button). Everything from it down to the
+           chat is a column that may not overflow, and the chat takes the room the rest leaves, so only
+           the chat scrolls, however many rows the buttons need. */
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) {
+            height: min(720px, calc(100vh - 116px)) !important;
             max-height: min(720px, calc(100vh - 116px)) !important;
             overflow-y: auto;
+            display: flex !important;
+            flex-direction: column;
         }
+        div[data-testid="stPopoverBody"] div:has(.st-key-twin_chat):not([data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat)) {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+        }
+        div[data-testid="stPopoverBody"] div:has(> [data-testid="stLayoutWrapper"] > .st-key-twin_chat) > * { flex-shrink: 0; }
         /* The chat's height is set on its wrapper (Streamlit sizes scrolling containers there). */
-        [data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat) {
-            --twin-chat-h: clamp(150px, calc(min(720px, 100vh - 116px) - 356px), 440px);
-            height: var(--twin-chat-h) !important;
-            flex: 0 0 var(--twin-chat-h) !important;
-        }
-        /* Phones: the header, quick prompts and Chat with Gui each wrap onto two lines. */
-        @media (max-width: 640px) {
-            [data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat) {
-                --twin-chat-h: clamp(140px, calc(min(720px, 100vh - 116px) - 458px), 440px);
-            }
+        div[data-testid="stPopoverBody"] [data-testid="stLayoutWrapper"]:has(> .st-key-twin_chat) {
+            height: auto !important;
+            min-height: 140px !important;
+            flex: 1 1 0 !important;
         }
         /* The chat itself: a tinted area of its own, the only part that scrolls. */
         .st-key-twin_chat {
@@ -689,6 +694,20 @@ def render_scroll_character_script():
         }
         .st-key-twin_chat [data-testid="stChatMessage"] p { font-size: 1.02rem; line-height: 1.55; }
         .st-key-twin_chat [data-testid="stChatMessageAvatarUser"] { display: none; }
+        /* Small screens: the quick prompts stay on one line that slides sideways. */
+        @media (max-width: 640px) {
+            .st-key-floating_quick_q [data-testid="stButtonGroup"] > div,
+            .st-key-floating_quick_q [role="group"], .st-key-floating_quick_q [role="radiogroup"] {
+                flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none;
+            }
+            .st-key-floating_quick_q button { flex-shrink: 0; }
+        }
+        /* The note beside "Chat with Gui" takes the rest of that line (its own line on phones). */
+        .st-key-twin_call_row > [data-testid="stElementContainer"]:last-child:has([data-testid="stCaptionContainer"]) {
+            flex: 1 1 200px !important;
+            width: auto !important;
+            min-width: 0;
+        }
         .st-key-twin_head { min-height: 32px; }
         .st-key-twin_head [data-testid="stMarkdownContainer"] p { margin: 0; font-size: 1.05rem; }
         /* The top bar: quick prompts and the buttons, set apart by a thin line. */

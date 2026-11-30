@@ -197,3 +197,18 @@ Deno.test("a deleted or empty chat never gets a new header or thread", async () 
   eq(await drawLive(w.deps, { session_id: S, day: DAY }), "nothing to post");
   eq(w.calls.length, 0);
 });
+
+Deno.test("a typed name shows on the header and renames the thread once", async () => {
+  const w = world({ thread_id: "777", name: "Sarah", company: "ABC Games", visits: 2 });
+  await drawLive(w.deps, { session_id: S, day: DAY, rename: true });
+  assert(w.calls[0].body.content.includes("**Visitor 4 (Sarah, ABC Games)**") && w.calls[0].body.content.includes("visit 2"));
+  eq([w.calls[1].path, w.calls[1].body], ["/channels/777", { name: `Visitor 4 (Sarah, ABC Games) · ${DAY}` }]);
+  await drawLive(w.deps, { session_id: S, day: DAY });
+  eq(w.calls.filter((c) => c.path === "/channels/777").length, 1);
+});
+
+Deno.test("a name typed before the first line creates no thread", async () => {
+  const w = world({ name: "Sarah" });
+  eq(await drawLive(w.deps, { session_id: S, day: DAY, rename: true }), "nothing to post");
+  eq(w.calls.length, 0);
+});

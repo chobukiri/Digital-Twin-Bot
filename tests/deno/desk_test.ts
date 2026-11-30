@@ -3,7 +3,7 @@
 // No network: the database and Discord are fakes.
 import {
   type Card, cardComponents, cardContent, customId, type Deps, drawCard, handleComponent, handleModal,
-  inert, parseId,
+  inert, parseId, whoLabel, withRetry,
 } from "../../supabase/functions/power-switch/desk.ts";
 
 function assert(cond: unknown, msg = "assertion failed"): asserts cond {
@@ -56,6 +56,14 @@ function world(card: Card) {
       if (name === "desk_dismiss") {
         const gone = { card: card.card_message_id, ping: card.ping_message_id };
         Object.assign(card, { hidden: true, card_message_id: null, ping_message_id: null });
+        return gone;
+      }
+      if (name === "desk_ask_drawn") { grants.push("asked"); return null; }
+      if (name === "desk_keep") { card.asked = false; grants.push("kept"); return null; }
+      if (name === "desk_delete") {
+        const gone = { card: card.card_message_id, ping: card.ping_message_id };
+        Object.assign(card, { hidden: true, card_message_id: null, ping_message_id: null, request: "none" });
+        grants.push("deleted");
         return gone;
       }
       if (name === "desk_unhide") { card.hidden = false; return null; }
@@ -312,4 +320,71 @@ Deno.test("only the owner can ignore", async () => {
   await handleComponent(w.deps, press(customId("ign", w.card), "999"));
   eq(w.calls, []);
   eq(w.card.hidden, undefined);
+});
+
+// --- names, the hour's question, retries (sql/22) -----------------------------------------------------
+const labelsOf = (c: Card) => (cardComponents(c) as any[]).flatMap((r) => r.components.map((b: any) => b.label));
+
+Deno.test("a card shows the typed name and company, and that a visitor is back", () => {
+  const text = cardContent(baseCard({ visitor_no: 12, name: "Sarah", company: "ABC Games", visits: 3 }));
+  assert(text.includes("**Visitor 12 (Sarah, ABC Games)** is chatting") && text.includes("returning, visit 3"));
+  assert(!cardContent(baseCard({ visits: 1 })).includes("returning"));
+  eq(whoLabel({ visitor_no: 4 }), "Visitor 4");
+  eq(whoLabel({ visitor_no: 4, company: "ABC" }), "Visitor 4 (ABC)");
+});
+
+Deno.test("a typed name can't ping, link or format", () => {
+  const label = whoLabel({ visitor_no: 1, name: "@everyone **x** [a](https://evil.com)", company: "`<@1>`\u202e" });
+  for (const bad of ["@", "*", "[", "]", "/", ":", "<", ">", "`", "\u202e"]) assert(!label.includes(bad), bad);
+  eq(whoLabel({ visitor_no: 1, name: "@@@", company: "***" }), "Visitor 1");
+});
+
+Deno.test("after an hour the card asks; Delete and Keep replace Ignore, with no ping", async () => {
+  const c = baseCard({ asked: true, ended: true, card_message_id: "77" });
+  eq(labelsOf(c), ["Delete", "Keep"]);
+  assert(cardContent(c).includes("Delete this card?"));
+  assert(labelsOf(baseCard({ asked: true, request: "pending" })).join().includes("No,Delete,Keep"));
+  eq(labelsOf(baseCard({ asked: true, is_today: false })), ["Remove"]);
+  const w = world(c);
+  eq(await drawCard(w.deps, ev()), "updated");
+  eq(w.grants, ["asked"]);
+  eq(w.calls.map((x) => x.method), ["PATCH"]);
+});
+
+Deno.test("the question is asked again later if Discord refused the edit", async () => {
+  const w = world(baseCard({ asked: true, card_message_id: "77" }));
+  w.deps.discord = async () => ({ status: 429, data: null });
+  eq(await drawCard(w.deps, ev()), "update failed (429)");
+  eq(w.grants, []);
+});
+
+Deno.test("Delete removes the card and closes the request; Keep puts the card back", async () => {
+  const w = world(baseCard({ asked: true, request: "pending", card_message_id: "77", ping_message_id: "88" }));
+  await handleComponent(w.deps, press(customId("del", w.card)));
+  eq(w.grants, ["deleted"]);
+  eq(w.calls.map((c) => c.path), ["/channels/333/messages/77", "/channels/333/messages/88"]);
+  const k = world(baseCard({ asked: true, card_message_id: "77" }));
+  const r: any = await handleComponent(k.deps, press(customId("keep", k.card)));
+  assert(r.type === 7 && !r.data.content.includes("Delete this card?"));
+  for (const action of ["del", "keep"]) {
+    const x = world(baseCard({ asked: true }));
+    await handleComponent(x.deps, press(customId(action, x.card), "999"));
+    eq(x.grants, []);
+  }
+});
+
+Deno.test("a 429 waits as told and tries again; a server error never posts twice", async () => {
+  const run = async (method: string, statuses: number[]) => {
+    const waits: number[] = [];
+    let n = 0;
+    const res = await withRetry(method, async () => ({ status: statuses[Math.min(n++, statuses.length - 1)], data: { retry_after: 2 } }),
+      async (ms) => { waits.push(ms); });
+    return [res.status, n, waits];
+  };
+  eq(await run("PATCH", [429, 429, 200]), [200, 3, [2000, 2000]]);
+  eq(await run("POST", [429, 200]), [200, 2, [2000]]);
+  eq(await run("POST", [500, 200]), [500, 1, []]);
+  eq(await run("PATCH", [500, 200]), [200, 2, [1000]]);
+  eq(await run("PATCH", [429]), [429, 4, [2000, 2000, 2000]]);
+  eq(await run("PATCH", [404]), [404, 1, []]);
 });
