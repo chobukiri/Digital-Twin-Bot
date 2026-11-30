@@ -181,3 +181,15 @@ def test_other_questions_do_not_show_the_profile_buttons(monkeypatch, tmp_path, 
     at.run()
     assert not at.session_state.get("show_profiles")
     assert not [e for e in at.get("link_button") if e.proto.label in ("LinkedIn ↗", "JobStreet ↗")]
+
+
+def test_the_linkedin_and_jobstreet_quick_prompts_open_their_profile(monkeypatch, tmp_path):
+    import twin_memory
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    chips = [o.content for p in at.get("button_group") for o in p.proto.options] if at.get("button_group") else []
+    assert "LinkedIn" in chips and "JobStreet" in chips
+    at.session_state["pending_twin_query"] = "What is Gui's JobStreet profile?"
+    at.run()
+    assert at.session_state["show_profiles"] is True

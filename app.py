@@ -96,6 +96,8 @@ QUICK_PROMPTS = {
     "AR iOS car app": "What is the AR iOS automotive app?",
     "FPS-Mutation": "What is FPS-Mutation?",
     "Apr 2027 internship": "When is Gui available for an internship?",
+    "LinkedIn": "What is Gui's LinkedIn profile?",
+    "JobStreet": "What is Gui's JobStreet profile?",
     "My profiles": "Where can I find Gui's LinkedIn and JobStreet profiles?",
 }
 
