@@ -202,7 +202,7 @@ def test_the_page_has_no_button_while_gui_is_away(world, monkeypatch, tmp_path):
     world.rows("bot_status")[0]["owner_presence"] = "idle"
     at = _page(monkeypatch, tmp_path)
     assert _call_button(at) is None
-    assert not any("Gui is online." in c for c in _captions(at))
+    assert not any("Gui is online" in c for c in _captions(at))
 
 
 def test_after_a_press_the_button_stays_but_is_dimmed(world, monkeypatch, tmp_path):
@@ -273,7 +273,7 @@ def test_when_gui_accepts_the_page_shows_the_chat_with_gui(world, monkeypatch, t
     sid = at.session_state["visitor_id"]
     assert answer("accept", sid) == "ok"
     at.run()
-    assert "🙋 **Gui is chatting with you now.**" in _captions(at)
+    assert "**Gui is chatting with you now.**" in _captions(at)
     assert _call_button(at) is None
     assert "Gui has joined the chat." in _captions(at)  # joined/left notes still show in the chat
 
@@ -282,7 +282,7 @@ def test_a_reload_while_gui_is_chatting_keeps_listening(world, monkeypatch, tmp_
     live_chat.call_gui(V)
     answer("accept")
     at = _page(monkeypatch, tmp_path, session=V)
-    assert "🙋 **Gui is chatting with you now.**" in _captions(at)
+    assert "**Gui is chatting with you now.**" in _captions(at)
     world.seed("chat_messages", {"session_id": V, "day": limits_store.today().isoformat(), "role": "owner",
                                  "text": "Hi, Gui here!"})
     at.run()
@@ -339,3 +339,62 @@ def test_clear_chat_keeps_only_the_greeting(world, monkeypatch, tmp_path):
     at.run()
     next(b for b in at.button if b.key == "clear_floating_chat").click().run()
     assert len(at.session_state["twin_messages"]) == 1
+
+
+# --- two states, kept apart: Gui (the person) and the assistant ------------------------------------------------
+def _states(at):
+    """(Gui's box, the assistant's line)"""
+    caps = _captions(at)
+    return (next((c for c in caps if c.startswith("**Gui is")), None),
+            next((c for c in caps if c.startswith("**Digital Twin**")), None))
+
+
+def test_gui_and_the_assistant_have_separate_states(world, monkeypatch, tmp_path):
+    gui, twin = _states(_page(monkeypatch, tmp_path))
+    assert gui.startswith("**Gui is online now.**") and twin == "**Digital Twin** · assistant online"
+    world.rows("bot_status")[0]["owner_presence"] = "offline"
+    gui, twin = _states(_page(monkeypatch, tmp_path))
+    assert gui == "**Gui is away.** The assistant below can still help you." and twin == "**Digital Twin** · assistant online"
+
+
+@pytest.mark.parametrize("mode, words", [("low", "assistant limited"), ("off", "assistant switched off")])
+def test_the_assistant_s_state_follows_the_site_mode(world, monkeypatch, tmp_path, mode, words):
+    world.seed("chat_limit_settings", {"id": 1, "site_mode": mode})
+    gui, twin = _states(_page(monkeypatch, tmp_path))
+    assert gui.startswith("**Gui is online") and twin.endswith(words)
+
+
+def test_an_unknown_state_promises_nothing(world, monkeypatch, tmp_path):
+    world.fail = lambda role, name, op: name == "chat_status"
+    assert _states(_page(monkeypatch, tmp_path))[0] is None
+
+
+def test_the_status_updates_by_itself_after_30_seconds(world, monkeypatch, tmp_path):
+    world.rows("bot_status")[0]["owner_presence"] = "offline"
+    at = _page(monkeypatch, tmp_path)
+    world.rows("bot_status")[0]["owner_presence"] = "online"
+    at.run()
+    assert _states(at)[0].startswith("**Gui is away")  # not looked up on every 5-second refresh
+    at.session_state["usage_checked_at"] = time.time() - 31
+    at.run()
+    assert _states(at)[0].startswith("**Gui is online") and _call_button(at) is not None
+
+
+def test_a_quiet_page_looks_less_often(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path)
+    world.rows("bot_status")[0]["owner_presence"] = "offline"
+    at.session_state["panel_opened_at"] = time.time() - 3600
+    at.session_state["usage_checked_at"] = time.time() - 60
+    at.run()
+    assert _states(at)[0].startswith("**Gui is online")
+    at.session_state["usage_checked_at"] = time.time() - 121
+    at.run()
+    assert _states(at)[0].startswith("**Gui is away")
+
+
+def test_a_hiccup_keeps_the_count_but_stops_promising_gui(world, monkeypatch, tmp_path):
+    at = _page(monkeypatch, tmp_path)
+    world.fail = lambda role, name, op: name == "chat_status"
+    at.session_state["usage_checked_at"] = time.time() - 31
+    at.run()
+    assert _states(at)[0].startswith("**Gui is away") and any("20 of 20 messages left" in c for c in _captions(at))

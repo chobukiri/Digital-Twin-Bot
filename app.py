@@ -3,6 +3,7 @@ import math
 import re
 import os
 import time
+from dataclasses import replace
 
 os.environ["TWIN_PUBLIC_SITE"] = "1"  # must come before `database` is imported: no service key here (P3)
 
@@ -249,6 +250,8 @@ if "pending_twin_query" not in st.session_state:
 st.session_state.visitor_id = visitor_id.current()
 
 LIVE_POLL_FOR_SEC = 30 * 60  # check for Gui's replies only while the visitor chatted recently
+STATUS_EVERY_SEC = 30        # how often Gui's online status is looked up while the chat is open
+STATUS_IDLE_SEC = 2 * 60
 CHAT_HEIGHT = 300            # px; design.py may shrink it on short screens
 TYPING_DOTS = '<div class="twin-typing" aria-label="The assistant is typing"><span></span><span></span><span></span></div>'
 CALL_TOASTS = {  # what a visitor is told when "Chat with Gui" doesn't send a request (sql/19)
@@ -260,7 +263,22 @@ CALL_TOASTS = {  # what a visitor is told when "Chat with Gui" doesn't send a re
 
 
 def _refresh_usage() -> None:
+    st.session_state.usage_checked_at = time.time()
     st.session_state.chat_usage_info = limits_store.status(st.session_state.visitor_id)
+
+
+def _refresh_if_old() -> None:
+    """While the chat is open, look again by itself, so Gui's status and the Chat with Gui button don't
+    need a reload: every 30 seconds, or every 2 minutes once the visitor has been quiet for a while."""
+    now = time.time()
+    last_active = st.session_state.get("last_chat_at") or st.session_state.setdefault("panel_opened_at", now)
+    every = STATUS_EVERY_SEC if now - last_active < LIVE_POLL_FOR_SEC else STATUS_IDLE_SEC
+    if now - st.session_state.setdefault("usage_checked_at", now) < every:
+        return
+    before = st.session_state.get("chat_usage_info")
+    _refresh_usage()
+    if st.session_state.chat_usage_info is None and before is not None:  # a hiccup: keep the count, but
+        st.session_state.chat_usage_info = replace(before, owner_online=False)  # don't go on promising Gui
 
 
 def _request_more() -> None:
@@ -474,7 +492,6 @@ def _call_row() -> None:
         with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
             _intro_button()
             _job_buttons()
-            st.caption("🙋 **Gui is chatting with you now.**")
         return
     usage = st.session_state.get("chat_usage_info")
     wait = max(0.0, st.session_state.get("call_ready_at", 0) - time.time())
@@ -495,13 +512,14 @@ def _call_row() -> None:
     elif left <= 0:
         note = "You've used today's requests to chat with Gui."
     else:
-        note = "🟢 **Gui is online.** Want to talk to Gui directly? Gui gets a notification."
+        note = ""  # the box at the top says it
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
         st.button("Chat with Gui", key="call_gui_btn", type="primary", icon=":material/call:",
                   on_click=_call_gui, disabled=bool(wait) or left <= 0)
         _intro_button()
         _job_buttons()
-        st.caption(note)
+        if note:
+            st.caption(note)
 
 
 def _show_message(msg: dict) -> None:
@@ -523,6 +541,8 @@ def _twin_panel() -> None:
     """The whole chat panel. Reruns by itself every 5 seconds, so Gui's replies and the Chat with
     Gui button's state update without a reload."""
     _poll_gui_replies()
+    if not st.session_state.get("pending_twin_query") and not st.session_state.get("pending_job_match"):
+        _refresh_if_old()
     usage = st.session_state.get("chat_usage_info")
 
     query = st.session_state.pop("pending_twin_query", None)
@@ -551,19 +571,7 @@ def _twin_panel() -> None:
     if job_result:
         st.toast(job_result, icon=":material/work:")
 
-    # --- header: title, status, and the two small tools ------------------------------------------
-    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_head"):
-        st.markdown("**Digital Twin**")
-        st.caption(_status_text(usage))
-        st.space("stretch")
-        if (usage is not None and usage.request == "none" and usage.left is not None
-                and usage.status != "monthly_budget" and usage.mode == "normal"):
-            st.button("More messages", key="request_more_btn", type="tertiary",
-                      icon=":material/add_comment:", on_click=_request_more,
-                      help="Ask Gui to allow you more messages today")
-        if len(st.session_state.twin_messages) > 1:
-            st.button("Clear", key="clear_floating_chat", type="tertiary",
-                      icon=":material/delete_sweep:", on_click=_clear_chat, help="Clear this conversation")
+    _gui_status(usage)
     if usage is not None and usage.mode in limits_store.MODE_BANNERS:
         st.info(limits_store.MODE_BANNERS[usage.mode], icon=":material/info:")
 
@@ -583,6 +591,18 @@ def _twin_panel() -> None:
     elif sent in ("none", "unavailable"):
         st.toast("Couldn't send a request right now. Please try again later.", icon=":material/error:")
 
+    # --- the chat's own header: the assistant's state (a green dot), and the two small tools -------
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_head"):
+        _assistant_status(usage)
+        st.space("stretch")
+        if (usage is not None and usage.request == "none" and usage.left is not None
+                and usage.status != "monthly_budget" and usage.mode == "normal"):
+            st.button("More messages", key="request_more_btn", type="tertiary",
+                      icon=":material/add_comment:", on_click=_request_more,
+                      help="Ask Gui to allow you more messages today")
+        if len(st.session_state.twin_messages) > 1:
+            st.button("Clear", key="clear_floating_chat", type="tertiary",
+                      icon=":material/delete_sweep:", on_click=_clear_chat, help="Clear this conversation")
     # --- the chat --------------------------------------------------------------------------------
     with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat", autoscroll=False if form_open else None):
         if intro_open:
@@ -638,15 +658,39 @@ def _twin_panel() -> None:
     _footnote(footnote, usage)
 
 
-def _status_text(usage) -> str:
-    has_key = bool(ai_service.get_gemini_api_key())
-    if ai_service.site_owner_mode():  # .env hints are for the owner only (audit P7)
-        text = "🟢 Gemini key loaded" if has_key else "🟡 No GEMINI_API_KEY in .env"
+def _gui_status(usage) -> None:
+    """Gui, the person: a box of its own at the top, so it can't be mixed up with the assistant's state."""
+    if st.session_state.get("gui_here"):
+        state, text = "here", "**Gui is chatting with you now.**"
+    elif usage is None:
+        return  # unknown: say nothing rather than something wrong
+    elif usage.owner_online:
+        state, text = "online", "**Gui is online now.**"
+        waiting = st.session_state.get("call_ready_at", 0) > time.time()
+        if not waiting and st.session_state.get("calls_left", live_chat.CALLS_PER_DAY) > 0:
+            text += " Want to talk to Gui directly? Gui gets a notification."
     else:
-        text = "🟢 Online" if has_key else "🟡 Offline mode"
-    if usage is not None:
-        text += " · Gui is online now" if usage.owner_online else " · Gui is away"
-    return text
+        state, text = "away", "**Gui is away.** The assistant below can still help you."
+    with st.container(key=f"twin_gui_{state}"):
+        st.caption(text)
+
+
+def _assistant_status(usage) -> None:
+    """The Digital Twin, on the chat itself: a coloured dot (design.py) and its state in words."""
+    has_key = bool(ai_service.get_gemini_api_key())
+    mode = usage.mode if usage is not None else "normal"
+    if st.session_state.get("gui_here"):
+        state, text = "limited", "assistant paused while Gui answers"
+    elif mode == "off":
+        state, text = "off", "assistant switched off"
+    elif mode == "low" or not has_key:
+        state, text = "limited", "assistant limited"
+    else:
+        state, text = "online", "assistant online"
+    if ai_service.site_owner_mode():  # .env hints are for the owner only (audit P7)
+        text += " (Gemini key loaded)" if has_key else " (no GEMINI_API_KEY in .env)"
+    with st.container(key=f"twin_bot_{state}", width="content"):
+        st.caption(f"**Digital Twin** · {text}")
 
 
 def _footnote(slot, usage) -> None:

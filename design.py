@@ -747,7 +747,24 @@ def render_scroll_character_script():
             min-width: 0;
         }
         .st-key-twin_head { min-height: 32px; }
-        .st-key-twin_head [data-testid="stMarkdownContainer"] p { margin: 0; font-size: 1.05rem; }
+        .st-key-twin_head [data-testid="stMarkdownContainer"] p { margin: 0; }
+        /* Two states, kept apart: Gui (the person) in a box at the top, the assistant on the chat itself. */
+        [class*="st-key-twin_gui_"] {
+            border-radius: 12px; padding: 0.5rem 0.85rem;
+            border: 1px solid rgba(24, 24, 27, 0.12); background: #F6F5F1;
+        }
+        .st-key-twin_gui_online, .st-key-twin_gui_here { background: #EFFBF3; border-color: rgba(22, 163, 74, 0.35); }
+        [class*="st-key-twin_gui_"] [data-testid="stCaptionContainer"],
+        [class*="st-key-twin_bot_"] [data-testid="stCaptionContainer"] { margin: 0 !important; opacity: 1 !important; color: #27272A; }
+        [class*="st-key-twin_gui_"] p, [class*="st-key-twin_bot_"] p { margin: 0; color: #27272A !important; }
+        [class*="st-key-twin_gui_"] p::before, [class*="st-key-twin_bot_"] p::before {
+            content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 50%;
+            margin: 0 8px 0 3px; background: #A1A1AA;
+        }
+        .st-key-twin_gui_online p::before, .st-key-twin_gui_here p::before, .st-key-twin_bot_online p::before {
+            background: #16A34A; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+        }
+        .st-key-twin_bot_limited p::before { background: #D97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18); }
         /* The top bar: quick prompts and the buttons, set apart by a thin line. */
         .st-key-twin_top {
             padding-bottom: 6px;
