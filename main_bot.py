@@ -21,6 +21,7 @@ import console_power
 import console_chat
 import console_interview
 import console_cards
+import console_jobs
 import console_limits
 import console_live
 import console_review
@@ -82,6 +83,15 @@ async def on_interaction(interaction: discord.Interaction):
             await console_limits.handle(interaction, action, rest)
         except Exception as exc:
             logger.exception("Limit card %s failed", custom_id)
+            if interaction.response.is_done():
+                await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+        return
+
+    if area == "job":  # !jobs: the menu and Back (console_jobs.py)
+        try:
+            await console_jobs.handle(interaction, action)
+        except Exception as exc:
+            logger.exception("Job scopes %s failed", custom_id)
             if interaction.response.is_done():
                 await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
         return
@@ -284,6 +294,13 @@ async def on_message(message):
 
     # The owner typing in a visitor's #twin-live thread: that is a reply to the visitor (sql/16).
     if state.mode == "on" and await console_live.handle_thread_message(message):
+        return
+
+    # !jobs also works in #twin-review, where the job cards are (owner only, like everything).
+    words = message.content.strip().split(maxsplit=1)
+    if (words and words[0] == "!jobs" and state.mode == "on" and state.OWNER_DISCORD_ID is not None
+            and message.author.id == state.OWNER_DISCORD_ID and message.channel.id == state.REVIEW_CHANNEL_ID):
+        await console_jobs.open_jobs(message, words[1] if len(words) > 1 else "")
         return
 
     if not is_authorized(message):

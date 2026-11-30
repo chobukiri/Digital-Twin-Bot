@@ -12,7 +12,7 @@ from database import supabase
 from fakes.discord_fake import fake_message
 from fakes.llm_fake import ANSWER, JOB_MATCH
 from fakes.supabase_fake import FakeAPIError
-from helpers import OWNER_ID, add_fact, run, site_reply
+from helpers import OWNER_ID, REVIEW_ID, add_fact, press, run, site_reply
 
 V = "visitor-jobs-0001"
 JD = "We want a game development intern who knows Unity and C#, for 12 weeks from April 2027. Kubernetes is a plus."
@@ -247,38 +247,133 @@ def test_ordinary_questions_do_not(text):
 
 
 # --- !jobs in Discord --------------------------------------------------------------------------------------------
-def _jobs(bot, arg=""):
-    run(bot.on_message(fake_message(OWNER_ID, bot.console, f"!jobs {arg}".strip())))
-    return bot.console.texts
+EVIL = "```\n@everyone <@111111> [x](http://evil.example)"
 
 
-def test_jobs_lists_and_shows_one_inert(bot, world):
-    evil = "```\n@everyone <@111111> [x](http://evil.example)"
-    job_offers.send(V, evil + "\n" + "z" * 3800, evil, "Unity intern", "job", evil)
-    listed = _jobs(bot)[-1]
-    assert "`#1`" in listed and "Unity intern" in listed and "🆕 new" in listed and "@everyone" not in listed and "](" not in listed
-    before = len(bot.console.texts)
-    shown = _jobs(bot, "#1")[before:]
-    assert len(shown) == 4 and all(len(t) <= 2000 for t in shown)
-    for text in shown:  # the visitor's words only inside closed code blocks
-        assert text.count("```") % 2 == 0
-        assert "@everyone" not in re.sub(r"```text\n.*?```", "", text, flags=re.S)
+def _jobs(bot, arg="", author=OWNER_ID, channel=None):
+    channel = channel or bot.console
+    run(bot.on_message(fake_message(author, channel, f"!jobs {arg}".strip())))
+    return channel.sent[-1] if channel.sent else None
+
+
+def _open(bot, message, number):
+    return press(bot, "tw:job:open:0", message, values=[str(number)])
+
+
+def _plain_outside_blocks(text):
+    outside = re.sub(r"```text\n.*?```", "", text, flags=re.S)
+    assert "```" not in outside and "@everyone" not in outside and "<@" not in outside and "](" not in outside
+
+
+def test_jobs_lists_them_with_a_menu(bot, world):
+    job_offers.send(V, "Build games with Unity", "ABC Games", "Unity intern", "internship")
+    job_offers.send(V, "Second one")
+    msg = _jobs(bot)
+    assert msg.content.index("`#2`") < msg.content.index("`#1`") and "Unity intern · ABC Games · internship · 🆕 new" in msg.content
+    options = msg.view.children[0].options
+    assert [o.value for o in options] == ["2", "1"] and options[1].description == "Build games with Unity"
+
+
+def test_opening_one_shows_the_whole_description_and_details_then_back(bot, world):
+    scope = "Build games.\n" + "z" * 3900 + " END"
+    job_offers.send(V, scope, "ABC Games", "Unity intern", "job", "hr@example.com")
+    job_offers.send(V, "Second one")
+    msg = _jobs(bot)
+    _open(bot, msg, 1)
+    embed = msg.edits[-1]["embed"]
+    assert embed.description == f"```text\n{scope}\n```" and "hr@example.com" in embed.fields[0].value
+    for words in ("Job scope #1", "Role: **Unity intern**", "Company: **ABC Games**", "Type: **job**"):
+        assert words in msg.content
+    assert len(bot.console.sent) == 1  # the same message, edited
+    _open(bot, msg, 2)
+    assert msg.edits[-1]["embed"].description == "```text\nSecond one\n```"
+    assert "Role: not given" in msg.content and "How to reach them: not given" in msg.content
+    press(bot, "tw:job:list:0", msg)
+    assert msg.edits[-1]["embed"] is None and "Open one in the menu" in msg.content
+
+
+def test_jobs_with_a_number_opens_it_at_once(bot, world):
+    job_offers.send(V, "Build games")
+    for arg in ("1", "#1"):
+        msg = _jobs(bot, arg)
+        assert "Job scope #1" in msg.content and msg.kwargs["embed"].description == "```text\nBuild games\n```"
+
+
+def test_everything_typed_is_inert_and_pings_nobody(bot, world):
+    job_offers.send(V, EVIL, EVIL, EVIL, "job", EVIL)
+    msg = _jobs(bot)
+    _plain_outside_blocks(msg.content)
+    assert msg.kwargs["allowed_mentions"].to_dict() == {"parse": []}
+    _open(bot, msg, 1)
+    edit = msg.edits[-1]
+    _plain_outside_blocks(msg.content)
+    _plain_outside_blocks(edit["embed"].description)
+    _plain_outside_blocks(edit["embed"].fields[0].value)
+    assert edit["allowed_mentions"].to_dict() == {"parse": []}
+
+
+def test_the_fullest_list_and_detail_fit_discord(bot, world):
+    for i in range(30):
+        world.seed("job_offers", {"session_id": V, "day": "2026-11-30", "scope": "s" * 4000, "company": "c" * 100,
+                                  "role": "r" * 100, "kind": "internship", "contact": "k" * 200, "status": "interested",
+                                  "message_id": "9" * 19})
+    msg = _jobs(bot)
+    options = msg.view.children[0].options
+    assert len(options) == 25 and all(len(o.label) <= 100 and len(o.description) <= 100 for o in options)
+    assert "the rest are in the menu" in msg.content  # (the fake refuses messages over 2,000 characters)
+    _open(bot, msg, 30)
+    embed = msg.edits[-1]["embed"]
+    assert len(embed.description) <= 4096 and len(embed) <= 6000 and len(embed.fields[0].value) <= 1024
+
+
+def test_the_detail_links_to_its_card(bot, world):
+    from types import SimpleNamespace
+    job_offers.send(V, "Build games")
+    world.rows("job_offers")[0]["message_id"] = "777"
+    msg = _jobs(bot)
+    press(bot, "tw:job:open:0", msg, values=["1"], guild=SimpleNamespace(id=55))
+    assert [c.url for c in msg.view.children if getattr(c, "url", None)] == [f"https://discord.com/channels/55/{REVIEW_ID}/777"]
+    world.rows("job_offers")[0]["message_id"] = "posting:1"
+    press(bot, "tw:job:open:0", msg, values=["1"], guild=SimpleNamespace(id=55))
+    assert not [c for c in msg.view.children if getattr(c, "url", None)]
+
+
+def test_one_deleted_meanwhile_goes_back_to_the_list(bot, world):
+    job_offers.send(V, "Build games")
+    msg = _jobs(bot)
+    world.rows("job_offers").clear()
+    _open(bot, msg, 1)
+    assert "There is no job scope #1" in msg.content and msg.edits[-1]["embed"] is None and msg.view is None
 
 
 @pytest.mark.parametrize("arg, words", [("", "No job scopes yet"), ("7", "no job scope #7"), ("abc", "Use: `!jobs`")])
 def test_jobs_edges(bot, db, arg, words):
-    assert words in _jobs(bot, arg)[-1]
+    assert words in _jobs(bot, arg).content
 
 
 def test_jobs_before_sql_23(bot, db):
     db.fail = lambda role, table, op: table == "job_offers"
-    assert "sql/23" in _jobs(bot)[-1]
+    assert "sql/23" in _jobs(bot).content
 
 
-def test_jobs_is_owner_only(bot, world):
-    job_offers.send(V, "Scope")
-    run(bot.on_message(fake_message(999_999, bot.console, "!jobs")))
-    assert bot.console.texts == []
+def test_jobs_also_works_in_the_review_channel(bot, world):
+    job_offers.send(V, "Build games")
+    assert "`#1`" in _jobs(bot, channel=bot.review).content and bot.console.sent == []
+
+
+def test_jobs_is_owner_only_and_waits_while_asleep(bot, world):
+    job_offers.send(V, "Build games")
+    for channel in (bot.console, bot.review):
+        assert _jobs(bot, author=999_999, channel=channel) is None
+    bot.state.mode = "sleep"
+    for channel in (bot.console, bot.review):
+        assert _jobs(bot, channel=channel) is None
+
+
+def test_other_words_in_the_review_channel_stay_ignored(bot, world):
+    for text in ("!jobsx", "!facts", "jobs", "bot panel"):
+        run(bot.on_message(fake_message(OWNER_ID, bot.review, text)))
+    assert bot.review.sent == [] and bot.console.sent == []
 
 
 # --- the page ------------------------------------------------------------------------------------------------------

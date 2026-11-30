@@ -76,7 +76,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("newchat", "!newchat", "New chat", "forget the last few messages"),
     Command("unknown", "!unknown", "Unknown words", "words waiting for review"),
     # site and system
-    Command("jobs", "!jobs", "Job scopes", "job scopes visitors sent you", usage="!jobs [number]"),
+    Command("jobs", "!jobs", "Job scopes", "job scopes visitors sent you: open one to read it (also in #twin-review)", usage="!jobs [number]"),
     Command("status", "!status", "Status", "is the bot and the database connected"),
     Command("limits", "!limits", "Chat limits", "the website chat's limits, this month's use and its mode"),
     Command("setlimit", "!limits", "Change a limit…", "change one website chat limit",

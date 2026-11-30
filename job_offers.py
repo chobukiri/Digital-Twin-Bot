@@ -2,7 +2,7 @@
 """The job offers log (PLAN.md M3.3): a visitor sends Gui a job scope. Discord-free.
 
     site:  send()                - publishable key, the sql/23 function only. Can't read anything back.
-    bot:   list_all() / get()    - service key, for !jobs in #twin-console.
+    bot:   list_all() / get()    - service key, for !jobs (console_jobs.py).
 
 It is a message to the owner, not a question: no model call anywhere, so it works in every site mode
 and nothing typed here (above all the contact details) ever reaches a model. The card in #twin-review
@@ -75,8 +75,8 @@ def _admin():
     return supabase_admin
 
 
-def list_all(limit: int = 10) -> list[dict[str, Any]]:
-    """The newest offers first."""
+def list_all(limit: int = 25) -> list[dict[str, Any]]:
+    """The newest offers first (25: what one Discord menu holds)."""
     return _admin().table("job_offers").select("*").order("id", desc=True).limit(limit).execute().data or []
 
 
@@ -86,41 +86,47 @@ def get(offer_id: int) -> dict[str, Any] | None:
 
 
 _STATUS = {"new": "🆕 new", "interested": "⭐ interested", "not_now": "💤 not now"}
-SHOW_CHARS = 1700  # per Discord message; a long scope takes several
-
-
 def _inline(text: Any, limit: int = MAX_FIELD) -> str:
     """A typed field inside a Discord line: plain words only, nothing renders or pings."""
     return " ".join(re.sub(r"[*_~|<>@#\[\]\\/:\"`ˋ{}=()]", " ", untrusted.clean(str(text or ""), limit)).split())
 
 
-def _line(row: dict[str, Any]) -> str:
+def _what(row: dict[str, Any]) -> str:
     parts = [_inline(row.get("role")), _inline(row.get("company")), row.get("kind") or ""]
-    what = " · ".join(p for p in parts if p) or "no details"
-    return f"`#{row['id']}` {row['day']} · {what} · {_STATUS.get(row.get('status'), '?')}"
+    return " · ".join(p for p in parts if p) or "no details"
 
 
-def cmd_jobs(arg: str) -> list[str]:
-    """!jobs (the list) or !jobs <number> (one in full), as Discord messages."""
-    arg = arg.strip().lstrip("#")
-    try:
-        if not arg:
-            rows = list_all()
-            if not rows:
-                return ["💼 No job scopes yet. Visitors can send one from the chat on your site."]
-            lines = ["💼 **Job scopes** (newest first). `!jobs <number>` shows one; decide or delete on its card in #twin-review."]
-            return ["\n".join(lines + [_line(r) for r in rows])[:1900]]
-        if not arg.isdigit():
-            return ["⚠️ Use: `!jobs` or `!jobs <number>`"]
-        row = get(int(arg))
-    except Exception as exc:
-        logger.warning("!jobs failed: %s", type(exc).__name__)
-        return ["❌ Couldn't read the job scopes. Is the database reachable, and has sql/23 been run?"]
-    if row is None:
-        return [f"There is no job scope #{arg}."]
-    scope = row["scope"]
-    out = ["💼 " + _line(row)]
-    if row.get("contact"):
-        out[0] += "\nHow to reach them (only for a reply):\n" + untrusted.for_discord(row["contact"], MAX_CONTACT)
-    out += [untrusted.for_discord(scope[i:i + SHOW_CHARS], SHOW_CHARS) for i in range(0, len(scope), SHOW_CHARS)]
-    return out
+def _line(row: dict[str, Any]) -> str:
+    return f"`#{row['id']}` {row['day']} · {_what(row)} · {_STATUS.get(row.get('status'), '?')}"
+
+
+def list_text(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return "💼 No job scopes yet. Visitors can send one from the chat on your site."
+    head = "💼 **Job scopes** (newest first). Open one in the menu to read its description and details."
+    lines = [head]
+    for row in rows:  # whole lines only, so a long one is never cut in the middle
+        if sum(len(x) + 1 for x in lines) + len(_line(row)) > 1800:
+            lines.append("… the rest are in the menu below.")
+            break
+        lines.append(_line(row))
+    return "\n".join(lines)
+
+
+def detail_text(row: dict[str, Any]) -> str:
+    lines = [f"💼 **Job scope #{row['id']}** · {row['day']} · {_STATUS.get(row.get('status'), '?')}"]
+    for label, value in (("Role", _inline(row.get("role"))), ("Company", _inline(row.get("company"))),
+                         ("Type", row.get("kind") or "")):
+        lines.append(f"{label}: " + (f"**{value}**" if value else "not given"))
+    if not row.get("contact"):
+        lines.append("How to reach them: not given")
+    return "\n".join(lines)
+
+
+def option_label(row: dict[str, Any]) -> str:
+    """Discord: a menu option's label and description hold 100 characters."""
+    return f"#{row['id']} · {_what(row)}"[:100]
+
+
+def preview(row: dict[str, Any]) -> str:
+    return (_inline(row.get("scope"), 400) or "(no readable text)")[:100]
