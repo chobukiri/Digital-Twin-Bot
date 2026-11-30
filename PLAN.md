@@ -315,7 +315,7 @@ Asked for by the owner: "any other functions that might be useful, like learning
 
 ### Open questions: answered by the owner (2026-12-01)
 1. **README of Digital-Twin-Bot:** rewritten before M3.4; the owner reads it, then it is merged to `main` with the owner's OK.
-2. **The Forest Promise (Interactive AR, Unity):** a team project, to be added (card and public fact) with the owner's part stated clearly, like FPS-Mutation. **Still needed from the owner:** team size, their part, a short description, a link or pictures.
+2. **The Forest Promise (Interactive AR, Unity):** a team project, to be added (card and public fact) with the owner's part stated clearly, like FPS-Mutation. Team of three; the owner did the design for the page; no pictures for now (owner, 2026-12-01). **Still needed:** what it is in one or two sentences, which page or screens, a link if there is one.
 3. **FPS-Mutation:** third-person shooter. The site and the facts were right; CLAUDE.md is corrected.
 4. **Modest wording:** only A good fit?; everything else stays as it is.
 5. **CV:** the file only. The bot doesn't read it.
