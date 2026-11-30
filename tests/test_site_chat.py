@@ -147,3 +147,10 @@ def test_site_page_answers_from_facts(site, llm, monkeypatch, tmp_path):
     assert messages[-2] == {"role": "user", "content": "What is FPS-Mutation?"}
     assert messages[-1]["content"].startswith(f"**{twin_core.LABEL_PUBLIC}**")
     assert "five-person team" in messages[-1]["content"]
+
+
+def test_the_quick_prompts_have_a_title(db, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    assert not at.exception
+    assert "**Quick questions** · press one to ask" in [c.value for c in at.caption]

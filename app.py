@@ -582,8 +582,10 @@ def _twin_panel() -> None:
     form_open = intro_open or bool(job_form)
     if not job_form:  # a job form needs the room: it has the panel to itself until sent or cancelled
         with st.container(key="twin_top", gap="small"):
-            st.pills("Quick prompts", list(QUICK_PROMPTS), key="floating_quick_q",
-                     on_change=_queue_quick_prompt, label_visibility="collapsed")
+            with st.container(key="twin_quick", gap="xsmall"):  # a section of its own, with a title
+                st.caption("**Quick questions** · press one to ask")
+                st.pills("Quick questions", list(QUICK_PROMPTS), key="floating_quick_q",
+                         on_change=_queue_quick_prompt, label_visibility="collapsed")
             _call_row()
     sent = st.session_state.pop("request_more_result", None)
     if sent == "pending":

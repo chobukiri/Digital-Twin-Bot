@@ -822,6 +822,15 @@ def render_scroll_character_script():
         }
         .st-key-twin_chat [data-testid="stChatMessage"] p { font-size: 1.02rem; line-height: 1.55; }
         .st-key-twin_chat [data-testid="stChatMessageAvatarUser"] { display: none; }
+        /* The quick prompts: a tinted section with a title, so it is clear what they are. */
+        .st-key-twin_quick {
+            background: #F5F1FF; border: 1px solid rgba(109, 74, 255, 0.22);
+            border-radius: 12px; padding: 0.5rem 0.75rem 0.6rem 0.75rem;
+        }
+        .st-key-twin_quick [data-testid="stCaptionContainer"] { margin: 0 !important; opacity: 1 !important; }
+        .st-key-twin_quick [data-testid="stCaptionContainer"] p { margin: 0; color: #4F35C7 !important; }
+        .st-key-twin_quick button { background: #FFFFFF; border-color: rgba(109, 74, 255, 0.28); }
+        .st-key-twin_quick button:hover { border-color: #6D4AFF; color: #4F35C7; }
         /* Small screens: the quick prompts stay on one line that slides sideways. */
         @media (max-width: 640px) {
             .st-key-floating_quick_q [data-testid="stButtonGroup"] > div,
@@ -829,7 +838,20 @@ def render_scroll_character_script():
                 flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none;
             }
             .st-key-floating_quick_q button { flex-shrink: 0; }
+            /* Every button stays visible; the chat's header stays on one line. */
+            .st-key-twin_call_row { gap: 0.5rem !important; }
+            .st-key-twin_head { flex-wrap: nowrap !important; gap: 0.3rem !important; }
+            .st-key-twin_head p { font-size: 0.82rem !important; white-space: nowrap; }
+            /* "Clear" as its icon only (the word stays for screen readers). */
+            .st-key-clear_floating_chat button [data-testid="stMarkdownContainer"] {
+                position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+            }
+            .st-key-twin_head button { padding: 0 !important; }
+            div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) { padding: 14px 16px 20px 16px !important; }
         }
+        /* Less air between the rows, so the chat keeps its height. */
+        div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) { padding-top: 16px; padding-bottom: 20px; }
+        div[data-testid="stPopoverBody"] div:has(> [data-testid="stLayoutWrapper"] > .st-key-twin_chat) { gap: 0.55rem; }
         /* The note beside "Chat with Gui" takes the rest of that line (its own line on phones). */
         .st-key-twin_call_row > [data-testid="stElementContainer"]:last-child:has([data-testid="stCaptionContainer"]) {
             flex: 1 1 200px !important;
