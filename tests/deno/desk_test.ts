@@ -53,6 +53,13 @@ function world(card: Card) {
         card.request = p.p_action === "deny" ? "denied" : "none";
         return "ok";
       }
+      if (name === "desk_dismiss") {
+        const gone = { card: card.card_message_id, ping: card.ping_message_id };
+        Object.assign(card, { hidden: true, card_message_id: null, ping_message_id: null });
+        return gone;
+      }
+      if (name === "desk_unhide") { card.hidden = false; return null; }
+      if (name === "desk_card_closed") { grants.push("closed"); return null; }
       throw new Error(`unexpected rpc ${name}`);
     },
     discord: async (method, path, body) => {
@@ -85,11 +92,13 @@ Deno.test("a card shows the count, the questions in one code block and the budge
 
 Deno.test("buttons: +10 +25 +50 Unlimited Custom, and No only when they asked", () => {
   const labels = (c: Card) => (cardComponents(c) as any[]).flatMap((r) => r.components.map((b: any) => b.label));
-  eq(labels(baseCard()), ["+10", "+25", "+50", "Unlimited today", "Custom…"]);
-  eq(labels(baseCard({ request: "pending" })), ["+10", "+25", "+50", "Unlimited today", "Custom…", "No"]);
-  eq(labels(baseCard({ allowed: null })), ["Back to normal limit"]);
-  eq(labels(baseCard({ is_today: false, request: "pending" })), []);
-  eq(labels(baseCard({ kind: "global", session_id: null, request: "pending" })), ["Yes, +50", "Yes, +100", "Custom…", "No"]);
+  eq(labels(baseCard()), ["+10", "+25", "+50", "Unlimited today", "Custom…", "Ignore"]);
+  eq(labels(baseCard({ request: "pending" })), ["+10", "+25", "+50", "Unlimited today", "Custom…", "No", "Ignore"]);
+  eq(labels(baseCard({ allowed: null })), ["Back to normal limit", "Ignore"]);
+  eq(labels(baseCard({ is_today: false, request: "pending" })), ["Remove"]);
+  eq(labels(baseCard({ ended: true })), ["Remove"]);
+  assert(labels(baseCard({ ended: true, request: "pending" })).includes("+10")); // still waiting for an answer
+  eq(labels(baseCard({ kind: "global", session_id: null, request: "pending" })), ["Yes, +50", "Yes, +100", "Custom…", "No", "Ignore"]);
 });
 
 Deno.test("button ids round-trip and stay under Discord's 100 characters", () => {
@@ -232,11 +241,75 @@ Deno.test("an unlimited visitor can be put back on the normal limit", async () =
   const res: any = await handleComponent(w.deps, press(customId("lim", w.card)));
   eq(w.grants, [["limit", null]]);
   const labels = res.data.components.flatMap((r: any) => r.components.map((b: any) => b.label));
-  eq(labels, ["+10", "+25", "+50", "Unlimited today", "Custom…"]);
+  eq(labels, ["+10", "+25", "+50", "Unlimited today", "Custom…", "Ignore"]);
 });
 
 Deno.test("every decision carries a private confirmation", async () => {
   const w = world(baseCard({ request: "pending" }));
   const res: any = await handleComponent(w.deps, press(customId("a25", w.card)));
   eq(res.note, "✅ Allowed 25 more messages today for Visitor 3.");
+});
+
+// --- closing and ignoring (sql/21) ------------------------------------------------------------------
+const ev = (ping = false) => ({ desk: "session", session_id: SESSION, day: TODAY, ping });
+
+Deno.test("a past day's card is redrawn as one line, its ping goes, and it is marked closed", async () => {
+  const w = world(baseCard({ is_today: false, card_message_id: "77", ping_message_id: "88" }));
+  eq(await drawCard(w.deps, ev()), "closed");
+  eq(w.calls.map((c) => [c.method, c.path]), [["PATCH", "/channels/333/messages/77"], ["DELETE", "/channels/333/messages/88"]]);
+  assert(w.calls[0].body.content.includes("day over") && !w.calls[0].body.content.includes("```"));
+  eq(w.grants, ["closed"]);
+});
+
+Deno.test("a closed card that was deleted by hand is not posted again", async () => {
+  const w = world(baseCard({ is_today: false, card_message_id: "77" }));
+  w.deps.discord = async (method, path, body) => { w.calls.push({ method, path, body }); return { status: 404, data: null }; };
+  eq(await drawCard(w.deps, ev()), "closed");
+  eq(w.calls.map((c) => c.method), ["PATCH"]);
+  eq(w.grants, ["closed"]);
+});
+
+Deno.test("Discord being down leaves a past day's card to be tried again", async () => {
+  const w = world(baseCard({ is_today: false, card_message_id: "77" }));
+  w.deps.discord = async () => ({ status: 500, data: null });
+  await drawCard(w.deps, ev());
+  eq(w.grants, []);
+});
+
+Deno.test("an ended chat's card closes, and opens again when the visitor writes", async () => {
+  const w = world(baseCard({ ended: true, card_message_id: "77" }));
+  await drawCard(w.deps, ev());
+  assert(w.calls[0].body.content.includes("chat ended"));
+  w.card.ended = false;
+  await drawCard(w.deps, ev());
+  assert(w.calls[1].body.content.includes("is chatting") && w.calls[1].body.components.length === 2);
+});
+
+Deno.test("no card is posted just to say it is closed", async () => {
+  const w = world(baseCard({ is_today: false }));
+  eq(await drawCard(w.deps, ev()), "nothing to close");
+  eq(w.calls, []);
+});
+
+Deno.test("Ignore removes the card and its ping, changes no limit, and new messages don't bring it back", async () => {
+  const w = world(baseCard({ card_message_id: "77", ping_message_id: "88", request: "pending" }));
+  const r: any = await handleComponent(w.deps, press(customId("ign", w.card)));
+  eq(w.calls.map((c) => [c.method, c.path]), [["DELETE", "/channels/333/messages/77"], ["DELETE", "/channels/333/messages/88"]]);
+  eq(w.grants, []);
+  eq(r.data.flags, 64);
+  eq(await drawCard(w.deps, ev()), "ignored by the owner");
+  eq(w.calls.length, 2);
+});
+
+Deno.test("a new request brings an ignored card back, with a ping", async () => {
+  const w = world(baseCard({ hidden: true, request: "pending" }));
+  eq(await drawCard(w.deps, ev(true)), "posted + pinged");
+  eq(w.card.hidden, false);
+});
+
+Deno.test("only the owner can ignore", async () => {
+  const w = world(baseCard({ card_message_id: "77" }));
+  await handleComponent(w.deps, press(customId("ign", w.card), "999"));
+  eq(w.calls, []);
+  eq(w.card.hidden, undefined);
 });

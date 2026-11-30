@@ -42,7 +42,7 @@ Or just say it: "update my internship to May 2027", "delete the hackathon fact".
 ## 🌐 Website chat (visitors)
 Visitors' chats run on Supabase, so this works **even with the PC off**.
 
-**#twin-review** · one card per visitor: messages used today and their latest questions. Buttons: **+10 / +25 / +50 / Unlimited today / Custom…** (any number) and **No** once they ask for more. You get a ping only when they ask or reach the limit. Also the usage warnings (20% left, used up, Gemini out of quota) and visitors' questions the site couldn't answer (**Answer (public)** turns your answer into a fact for the next visitor).
+**#twin-review** · one card per visitor: messages used today and their latest questions. Buttons: **+10 / +25 / +50 / Unlimited today / Custom…** (any number) and **No** once they ask for more. **Ignore** removes the card (it comes back only if that visitor asks for more). Cards close by themselves when the chat ends or the day is over. You get a ping only when they ask or reach the limit. Also the usage warnings (20% left, used up, Gemini out of quota) and visitors' questions the site couldn't answer (**Answer (public)** turns your answer into a fact for the next visitor).
 
 **#twin-live** · a thread per visitor with every question and answer as it happens.
 **Chat with Gui** · while you're **online** the site shows visitors a *Chat with Gui* button. Pressing it pings you in #twin-live with their latest question: **Accept** takes over their chat, **Not now** tells them you can't chat right now. (One request per visitor every 10 minutes, 5 a day. No button while you're idle, away or offline.)

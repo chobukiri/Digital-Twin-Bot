@@ -40,6 +40,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 //     pings the owner when the visitor asks for more (or reaches the limit).
 //   * The card's buttons come back here as Discord interactions: handleComponent() / handleModal().
 //     Every decision goes through the database function desk_grant(); this file only draws.
+//   * A card closes by itself (one line, no usage buttons) when the chat ends or the day is over, and
+//     Ignore removes it; only a new request from that visitor brings it back (sql/21).
 //
 // Visitor text is untrusted (M2.2): inert() strips hidden characters and backticks and it is shown
 // inside a code block, and no message here may ping anyone except the owner's own ping.
@@ -55,6 +57,8 @@ export type Card = {
   allowed: number | null; // null = unlimited today
   recent: string[];
   request: "pending" | "denied" | "none";
+  ended?: boolean; // the chat ended (sql/16)
+  hidden?: boolean; // the owner pressed Ignore (sql/21)
   card_message_id: string | null;
   ping_message_id: string | null;
   month_used: number;
@@ -111,7 +115,17 @@ export function parseId(id: string): { prefix: string; action: string; kind: "se
   return { prefix, action, kind: k === "s" ? "session" : "global", session: k === "s" ? session : null, day };
 }
 
+/** Nothing left to decide: the day is over, or the chat ended with no request waiting. */
+export function isClosed(c: Card): boolean {
+  return !c.is_today || (!!c.ended && c.request !== "pending");
+}
+
 export function cardContent(c: Card): string {
+  if (isClosed(c)) {
+    const who = c.kind === "global" ? "Site-wide limit card" : `Visitor ${c.visitor_no ?? "?"}`;
+    const why = c.is_today ? "chat ended (opens again if they write today)" : "day over, the count has reset";
+    return `📁 **${who}** · ${c.day} · ${fmt(c.used)} messages · ${why}`;
+  }
   const lines: string[] = [];
   const budget = `This month: ${fmt(c.month_used)} of ${fmt(c.monthly_budget)} messages (a hard cap).`;
   if (c.kind === "global") {
@@ -120,9 +134,7 @@ export function cardContent(c: Card): string {
     const limit = c.allowed === null ? "unlimited today" : `of ${fmt(c.allowed)}`;
     lines.push(`👀 **Visitor ${c.visitor_no ?? "?"}** is chatting · ${fmt(c.used)} ${limit} messages used today`);
   }
-  if (!c.is_today) {
-    lines.push(`⌛ ${c.day} is over, so this card is closed. The count has reset.`);
-  } else if (c.request === "pending") {
+  if (c.request === "pending") {
     lines.push(c.kind === "global" ? "🙋 **Allow more today?**" : "🙋 **They asked for more messages.**");
   } else if (c.request === "denied") {
     lines.push("🚫 You said no for today.");
@@ -140,7 +152,7 @@ function button(label: string, action: string, card: Card, style = 2) {
 }
 
 export function cardComponents(c: Card): unknown[] {
-  if (!c.is_today) return [];
+  if (isClosed(c)) return [{ type: 1, components: [button("Remove", "ign", c, 2)] }];
   const row: unknown[] = [];
   if (c.kind === "global") {
     row.push(button("Yes, +50", "a50", c, 3), button("Yes, +100", "a100", c, 3), button("Custom…", "cus", c, 1));
@@ -152,7 +164,8 @@ export function cardComponents(c: Card): unknown[] {
   }
   const rows: unknown[] = [];
   if (row.length) rows.push({ type: 1, components: row });
-  if (c.request === "pending") rows.push({ type: 1, components: [button("No", "no", c, 4)] });
+  const last = c.request === "pending" ? [button("No", "no", c, 4)] : [];
+  rows.push({ type: 1, components: [...last, button("Ignore", "ign", c, 2)] });
   return rows;
 }
 
@@ -203,8 +216,13 @@ export async function drawCard(deps: Deps, ev: { desk: string; session_id?: stri
   const base = `/channels/${deps.channelId}/messages`;
   const body = (c: Card) => ({ content: cardContent(c), components: cardComponents(c), allowed_mentions: NO_PINGS });
 
+  if (card.hidden) { // ignored: only a new request brings it back
+    if (!(ev.ping && card.request === "pending" && card.is_today)) return "ignored by the owner";
+    await deps.rpc("desk_unhide", { p_kind: kind, p_session: session, p_day: ev.day });
+  }
   let outcome = "updated";
   if (isPlaceholder(card.card_message_id)) {
+    if (isClosed(card)) return "nothing to close"; // never post a new card just to say it is closed
     const claimed = await deps.rpc("desk_claim_card", { p_kind: kind, p_session: session, p_day: ev.day });
     if (!claimed) {
       // Another call is posting this card right now. Wait for it, then update (and ping) as usual,
@@ -236,7 +254,11 @@ async function finish(
   const body = (c: Card) => ({ content: cardContent(c), components: cardComponents(c), allowed_mentions: NO_PINGS });
   if (patch && outcome !== "posted") {
     const res = await deps.discord("PATCH", `${base}/${card.card_message_id}`, body(card));
-    if (res.status === 404) { // deleted by hand: post a new one
+    if (!card.is_today && (res.status < 300 || res.status === 404)) {
+      await deps.rpc("desk_card_closed", { p_kind: kind, p_session: session, p_day: ev.day });
+      outcome = "closed";
+    }
+    if (res.status === 404 && !isClosed(card)) { // deleted by hand: post a new one
       const sent = await deps.discord("POST", base, body(card));
       if (sent.status < 300) {
         await deps.rpc("desk_set_messages", { p_kind: kind, p_session: session, p_day: ev.day, p_card: sent.data.id, p_ping: null });
@@ -279,6 +301,22 @@ async function decide(deps: Deps, kind: "session" | "global", session: string | 
   return { type: 7, data: { content: cardContent(card), components: cardComponents(card), allowed_mentions: NO_PINGS }, note };
 }
 
+/** Ignore / Remove: take the card (and its ping) out of the channel. The visitor's limits don't change. */
+async function dismiss(deps: Deps, kind: "session" | "global", session: string | null, day: string, pressedOn?: string) {
+  const gone = (await deps.rpc("desk_dismiss", { p_kind: kind, p_session: session, p_day: day })) as
+    { card: string | null; ping: string | null } | null;
+  const base = `/channels/${deps.channelId}/messages`;
+  let removed = true;
+  for (const id of new Set([pressedOn, gone?.card, gone?.ping])) {
+    if (!id || isPlaceholder(id)) continue;
+    const res = await deps.discord("DELETE", `${base}/${id}`);
+    if (res.status >= 300 && res.status !== 404) removed = false;
+  }
+  return removed
+    ? ephemeral("🙈 Removed. The visitor's limit didn't change; a new request for more messages shows the card again.")
+    : { type: 7, data: { content: "🙈 Ignored.", components: [], allowed_mentions: NO_PINGS } };
+}
+
 function userOf(interaction: any): string {
   return interaction?.member?.user?.id ?? interaction?.user?.id ?? "";
 }
@@ -289,6 +327,7 @@ export async function handleComponent(deps: Deps, interaction: any) {
   const p = parseId(interaction?.data?.custom_id);
   if (!p || p.prefix !== "vd") return ephemeral("This button is from an older version.");
   if (p.action === "cus") return customModal({ kind: p.kind, session_id: p.session, day: p.day });
+  if (p.action === "ign") return await dismiss(deps, p.kind, p.session, p.day, interaction?.message?.id);
   const table = p.kind === "global" ? GLOBAL_ACTIONS : SESSION_ACTIONS;
   const choice = table[p.action];
   if (!choice) return ephemeral("Unknown choice.");
