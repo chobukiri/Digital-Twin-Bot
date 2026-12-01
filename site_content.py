@@ -53,8 +53,8 @@ PROJECTS = [
         "domain": "Mobile & Full-Stack",
         "stack": "Python, Streamlit, Discord.py, Supabase, Git LFS",
         "summary": (
-            "Autonomous portfolio bridge syncing Discord commands, GitHub commits, and "
-            "engineering logs into Supabase with live Streamlit views."
+            "Portfolio assistant that answers visitors from approved notes, with a Discord console for "
+            "managing facts, chats and job scopes, backed by Supabase."
         ),
         "repo": "https://github.com/chobukiri/Digital-Twin-Bot",
     },
