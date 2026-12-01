@@ -23,6 +23,7 @@ import console_chat
 import console_github
 import console_interview
 import console_jobs
+import console_weekly
 import console_cards
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,10 @@ async def handle_twin_command(message: discord.Message, cmd: str, arg: str) -> b
 
     if cmd == "!github" and not arg:  # learn from GitHub (M3.4); with a name it is the older vault sync
         await console_github.command(message.channel)
+        return True
+
+    if cmd == "!report":  # the last 7 days (M3.5)
+        await console_weekly.command(message.channel)
         return True
 
     if cmd == "!jobs":  # the job scopes visitors sent (sql/23)
@@ -314,5 +319,5 @@ def limits_command(arg: str) -> str:
             f"• monthly budget (hard cap): **{s['monthly_budget']:,}** · used this month: {month:,}\n"
             f"• open requests at once: **{s.get('max_open_requests', 10)}**\n"
             f"• a live chat or takeover ends after **{s.get('idle_minutes', 10)}** quiet minutes\n"
-            f"• the bot's own work (GitHub): **{s.get('background_daily', 20)}** model calls a day\n" + mode_line +
+            f"• the bot's own work (GitHub, weekly report): **{s.get('background_daily', 20)}** model calls a day\n" + mode_line +
             "To give one visitor more, use the buttons on their card in #twin-review.\n" + LIMITS_HELP)

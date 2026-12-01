@@ -53,11 +53,15 @@ STATUS_TEXT = {
 }
 
 
+_CONTACT_RE = re.compile(r"\S+@\S+|(?:\+?\d[\s().-]?){8,}")
+
+
 @dataclass
 class Requirement:
     text: str
     status: str
     facts: list[dict[str, Any]] = field(default_factory=list)
+    contact: bool = False  # it held an address or a number: never kept (sql/25)
 
 
 @dataclass
@@ -129,7 +133,8 @@ def _check(parsed: Any, facts: list[dict[str, Any]]) -> list[Requirement] | None
         # An invented id means the claim can't be trusted: the whole claim becomes "no information".
         if status != NO_INFO and (not ids or any(i not in by_id for i in ids)):
             status = NO_INFO
-        out.append(Requirement(text, status, [by_id[i] for i in ids[:MAX_PROOFS]] if status != NO_INFO else []))
+        out.append(Requirement(text, status, [by_id[i] for i in ids[:MAX_PROOFS]] if status != NO_INFO else [],
+                               bool(_CONTACT_RE.search(str(item.get("requirement") or "")))))
         if len(out) >= MAX_REQUIREMENTS:
             break
     return out
@@ -210,6 +215,17 @@ def _log(session_id: str, text: str, answer: str) -> None:
         logger.warning("Job match not logged: %s", type(exc).__name__)
 
 
+def _note(session_id: str, reqs: list[Requirement]) -> None:
+    """Requirements and their status for the weekly report (sql/25): not the job description, no contact details."""
+    items = [{"requirement": r.text, "status": r.status} for r in reqs if not r.contact]
+    if not items or supabase is None:
+        return
+    try:
+        supabase.rpc("job_match_note", {"p_session": session_id, "p_items": items}).execute()
+    except Exception as exc:  # sql/25 not run: the comparison itself is not affected
+        logger.warning("Job match requirements not kept: %s", type(exc).__name__)
+
+
 def run(session_id: str, text: str) -> MatchReply:
     """The site's job match: clean, count, compare, log."""
     text = untrusted.clean(text, MAX_CHARS)
@@ -220,4 +236,5 @@ def run(session_id: str, text: str) -> MatchReply:
         return MatchReply(status, STATUS_TEXT.get(status, NOT_NOW))
     reply = compare(text)
     _log(session_id, text, reply.text)
+    _note(session_id, reply.requirements)
     return reply

@@ -2,7 +2,7 @@
 Commands are typed in #twin-console (only the owner can use them).
 
 ## Panels
-**action** · the action panel: a button for every task. Page 1: interview, **Browse facts**, categories, ask, unknown words, status, **Chat limits**, **Change a limit…**. **More ›** opens page 2: **Learn from GitHub**, log, journal, vault, GitHub sync (**‹ Back** returns). **Close** hides it.
+**action** · the action panel: a button for every task. Page 1: interview, **Browse facts**, categories, ask, unknown words, status, **Chat limits**, **Change a limit…**. **More ›** opens page 2: **Last 7 days**, **Learn from GitHub**, log, journal, vault, GitHub sync (**‹ Back** returns). **Close** hides it.
 **bot panel** · Sleep, Restart, Turn off, Close
 **!commands** · list every command and what it does
 

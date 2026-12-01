@@ -23,6 +23,7 @@ INTERVIEW_QUESTION = "You interview Gui"
 EXTRACT = "You turn Gui's answer to an interview question into facts"
 JOB_MATCH = "You compare a job description with facts about Gui Shi Jun"
 GITHUB = "You read one of Gui's GitHub repositories"
+GROUP = "You group short texts that mean the same"
 SUGGEST = "You help a portfolio chatbot understand words"
 
 

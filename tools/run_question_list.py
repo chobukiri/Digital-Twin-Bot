@@ -234,6 +234,27 @@ def check_github() -> int:
     return failures
 
 
+def check_weekly() -> int:
+    """sql/25: the publishable key can't read what interviewers looked for, and a bad session id is refused."""
+    try:
+        supabase_admin.table("match_requirements").select("id").limit(1).execute()
+    except Exception:
+        print("WARN  weekly report: run sql/25 in Supabase, so the requirements interviewers look for are counted.")
+        return 0
+    try:
+        readable = supabase.table("match_requirements").select("id").limit(1).execute().data
+    except Exception:
+        readable = []
+    print(f"{'PASS' if not readable else 'FAIL'}  the publishable key can't read match_requirements")
+    try:
+        supabase.rpc("job_match_note", {"p_session": "bad id!", "p_items": []}).execute()
+        refused = False
+    except Exception as exc:
+        refused = "invalid session id" in str(exc)
+    print(f"{'PASS' if refused else 'FAIL'}  job_match_note exists and refuses a bad session id")
+    return bool(readable) + (not refused)
+
+
 def check_jobs() -> int:
     """sql/23, without counting or sending anything: the publishable key can't read the job offers or call the
     owner's functions, and the site's functions refuse a bad session id."""
@@ -334,6 +355,7 @@ def main() -> int:
     failures += check_chat_with_gui()
     failures += check_jobs()
     failures += check_github()
+    failures += check_weekly()
 
     sent: list[str] = []
     errors: list[str] = []

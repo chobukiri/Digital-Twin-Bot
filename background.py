@@ -4,6 +4,8 @@ and which day each job last finished. Service key only; Discord-free.
 """
 from __future__ import annotations
 
+from datetime import date
+
 import limits_store
 from database import supabase_admin
 
@@ -25,9 +27,14 @@ def use_call() -> str:
     return str(data[0] if isinstance(data, list) else data)
 
 
-def done_today(job: str) -> bool:
+def last_day(job: str) -> date | None:
+    """The Malaysia day the job last finished."""
     rows = _client().table("background_jobs").select("last_day").eq("name", job).execute().data
-    return bool(rows) and str(rows[0]["last_day"]) == limits_store.today().isoformat()
+    return date.fromisoformat(str(rows[0]["last_day"])) if rows else None
+
+
+def done_today(job: str) -> bool:
+    return last_day(job) == limits_store.today()
 
 
 def mark_done(job: str) -> None:

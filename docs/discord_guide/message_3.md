@@ -12,4 +12,5 @@ The site switches itself to **low** when today's cap, the monthly budget or Gemi
 **!limits idle 10** · quiet minutes that end a live chat or a takeover
 **!limits background 20** · model calls a day for the bot's own work
 **!github** · read your public repositories now (also once a day): new facts come as cards in #twin-review
+**!report** · the last 7 days: what visitors asked and what the site couldn't answer (the report comes by itself on Mondays)
 (or **Chat limits** / **Change a limit…** in the action panel)

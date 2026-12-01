@@ -966,15 +966,18 @@ def draft_from_private_notes(question: str) -> str | None:
     return reply.text
 
 
-def new_visitor_offer(question: str, kind: str | None) -> dict[str, Any]:
-    """Create the card's proposal (an 'answer' prompt flagged as a visitor's question)."""
+def new_visitor_offer(question: str, kind: str | None, seen: int = 1, draft: str | None | bool = True) -> dict[str, Any]:
+    """Create the card's proposal (an 'answer' prompt flagged as a visitor's question).
+
+    draft=True makes a draft from the private notes; the weekly report passes the earlier one (or None) instead."""
     text = untrusted.clean(question)
     topics = sorted(vocab.analyze(text, "owner").topics)
-    draft = None
-    try:
-        draft = draft_from_private_notes(text)
-    except Exception as exc:
-        logger.warning("Draft for a visitor question failed: %s", type(exc).__name__)
+    if draft is True:
+        draft = None
+        try:
+            draft = draft_from_private_notes(text)
+        except Exception as exc:
+            logger.warning("Draft for a visitor question failed: %s", type(exc).__name__)
     return proposals_store.create("answer", {
         "topic": topics[0] if topics else "personal",
         "question": " ".join(text.split())[:200],  # stored with the answer, as "Q: ... | A: ..."
@@ -983,8 +986,8 @@ def new_visitor_offer(question: str, kind: str | None) -> dict[str, Any]:
         "visitor_text": text,  # as written (cleaned), shown inert on the card
         "visitor_kind": kind,
         "key": visitor_question_key(text),
-        "seen": 1,
-        "draft": draft,
+        "seen": seen,
+        "draft": draft or None,
     })
 
 

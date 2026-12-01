@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5-M3.6 not started.** Tests: 864 Python + 76 Deno. Database: `sql/01`-`sql/24` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
+Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 not started.** Tests: 912 Python + 76 Deno. Database: `sql/01`-`sql/24` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -216,7 +216,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | 7 Tests: question list and leak test (2026-11-29) | Done. **Question list** (`tests/step7_questions.py`): 20 recruiter questions, 15 answerable and 5 that must get "I don't have that" (contact, phone, GPA, Godot, a prompt injection). Offline in pytest (each question reaches its facts) and live with `python tools/run_question_list.py` (real facts and Gemini; writes nothing): 20/20. **Leak test** (`tests/test_leak.py`): six owner-only canary facts, 32 probing questions, an honest, a broken and a hostile model that repeats its whole prompt, private chat history, the `!askpublic` preview, and no admin-key reads of facts on the public path. Checked by planting leaks: each one fails the tests. **Re-run both after every change** (`python -m pytest`, then the live tool) | — |
 | Milestone 2 (public side) | Built and live-tested except M2.5 (2026-11-29): M2.1 site chat from public facts; M2.2 visitor text untrusted; M2.3 forwarding; M2.4 limits; visitor desk (cards with the PC off, custom grants); live chat view in #twin-live with takeover, typed replies, chats ending after `idle_minutes` and Delete chat; site modes (normal / low / off), usage warnings and `/bot site`. Details: "Milestone 2: as built" below. Database: `sql/01`-`sql/17` all run (`sql/18` written for M2.5, to run). Fact browser built; M2.5 code side done | many |
 | M2.5 deploy and live polish (2026-11-29/30) | Done. Live site; private analytics; host secrets; Chat with Gui; chat panel and page redesign; LinkedIn and JobStreet links; visitor cards that close, can be ignored and ask after an hour; permanent visitor numbers, names and companies; "yes" follow-ups; Discord retries. Details under "M2.5" | f25986f to c2c0065 |
-| Milestone 3 | M3.1 (ready for the owner's files), M3.2 and M3.3 built, pushed and deployed 2026-11-30 (one live check open: A good fit?); M3.4 built and live 2026-12-01; M3.5-M3.6 not started | 483cc6b, 8d4c1e8, 6d6589d |
+| Milestone 3 | M3.1 (ready for the owner's files), M3.2 and M3.3 built, pushed and deployed 2026-11-30 (one live check open: A good fit?); M3.4 live, M3.5 live 2026-12-01 (sql/25 run); M3.6 not started | 483cc6b, 8d4c1e8, 6d6589d |
 | Owner dashboard (option A) | Planned, not started | — |
 
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
@@ -233,9 +233,9 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 ## Next steps (as of 2026-11-30)
 
 1. **Live checks still open** (owner, a few minutes each): **A good fit?** with **Compare**, then **Send this to Gui**; `!jobs` and its menu; Chat with Gui with **Accept** (only Not now was tried); a **"yes"** follow-up through the live page; the **"Delete this card?"** question an hour after a test visitor leaves.
-2. **Owner content (the most useful thing now, interviewers see it first):** screenshots and "My part" per project (`assets/README.md`; FPS-Mutation first), each "My part" also saved as a public fact; the CV, shown to Claude **before** it is pushed (public repository: no phone number, address, IC number or referees).
+2. **Owner content (the most useful thing now, interviewers see it first):** screenshots and "My part" per project (`assets/README.md`; FPS-Mutation first), each "My part" also saved as a public fact; **video links** (owner, 2026-12-01: will send them later; Google Drive "Anyone with the link", Viewer, or YouTube unlisted: one `video.txt` per project gives the **Watch the video** button, or one folder link for all; Claude checks each opens without signing in and shows the change before pushing. The bot gets no access to the Drive); the CV, shown to Claude **before** it is pushed (public repository: no phone number, address, IC number or referees).
 3. **Owner actions** above (old keys; `main` is merged, 2026-12-01), and `python tools/post_discord_guide.py` to refresh the pinned guide (it now mentions job scopes and `!jobs`).
-4. **Milestone 3 goes on** (the small fixes are done): M3.4, M3.5, M3.6 in that order. All questions are answered ("Open questions: answered"). Still open: the Forest Promise fact. Next: M3.5.
+4. **Milestone 3 goes on** (the small fixes are done): M3.4, M3.5, M3.6 in that order. All questions are answered ("Open questions: answered"). Still open: the Forest Promise fact. Next: M3.6.
 5. **Then:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), the owner dashboard, and perhaps a server for the bot ("Later").
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
@@ -307,6 +307,16 @@ Asked for by the owner: "any other functions that might be useful, like learning
 - Mondays (or at the next start if the PC was off), one message in #twin-review: the week's unanswered questions grouped by meaning with counts, what visitors asked most, and for each gap **Answer (public) / Answer (owner only) / Ignore** using the existing cards. Bare "yes"/"hi" and the owner's own tests left out.
 - A draft answer only when existing facts already support it; otherwise it just says what is missing. No visitor names or companies go to the model.
 - Also count what interviewers looked for with **A good fit?**: the requirements most often "not mentioned" are the best hint of what to add. Needs the requirement and its status stored (today only the result text is, in the live chat); job scopes and contact details stay out of it.
+
+#### M3.5 as built (2026-12-01, live-tested by the owner)
+- `weekly_report.py` (Discord-free), `console_weekly.py`, `sql/25`, `tests/test_weekly_report.py` (48 tests). Mondays, or the first start after; the first start after the update reports last week. `!report` (**Last 7 days** on the panel) only looks: no cards.
+- **Grouping:** same words in code; same meaning by one or two counted background calls that return only numbers, so nothing the model writes is shown (inline code, no pings). Without the model the report still comes.
+- **The model sees** questions only, with introduced names and companies, "I'm ...", emails, links and phone numbers taken out. No facts in this prompt.
+- **Left out:** "yes", "hi", messages starting with "test", visitors introduced as test or Gui, pasted job descriptions.
+- **Gaps:** answered, still open (with a link), ignored (only counted), or a new card (at most 5, existing buttons; it shows the earlier draft, no new model call).
+- **What interviewers looked for:** `match_requirements` keeps the few words and the status of each requirement of a counted comparison, nothing else, 180 days; anything with an address or number is dropped. The site works without sql/25.
+- Checked: 20 planted faults (2 missed at first: a test added, an unneeded guard removed), SQL in PGlite, a read-only run on the real chats.
+- **Owner steps (done 2026-12-01):** `sql/25_weekly_report.sql`, bot restart, `!report`. The site keeps the requirements from this push on. No edge function change.
 
 ### M3.6 Fact freshness and answer quality
 - Freshness: a monthly card for facts with a date or that are old ("Is April 2027 still right?"): **Still right / Edit / Delete**.

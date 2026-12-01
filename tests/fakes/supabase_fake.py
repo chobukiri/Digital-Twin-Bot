@@ -50,6 +50,7 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
                        "recent": lambda: [], "card_message_id": lambda: None, "ping_message_id": lambda: None,
                        "taken_over": lambda: False, "last_owner_at": lambda: None, "thread_id": lambda: None,
                        "chat_state": lambda: "open", "ended_at": lambda: None, "page_seen_at": lambda: None,
+                       "job_matches": lambda: 0, "job_matches_noted": lambda: 0, "job_offers": lambda: 0,
                        "call_state": lambda: None, "call_at": lambda: None, "call_count": lambda: 0},
         "chat_messages": {"posted": lambda: None, "created_at": now},
         "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
@@ -730,6 +731,19 @@ def _job_match_log(db: FakeDB, params: dict[str, Any]) -> bool:  # sql/23
     return True
 
 
+def _job_match_note(db: FakeDB, params: dict[str, Any]) -> bool:  # sql/25
+    desk = _Desk(db, params.get("p_session"))
+    u, items = desk.usage(False), params.get("p_items")
+    if not isinstance(items, list) or not u or u.get("job_matches_noted", 0) >= u.get("job_matches", 0):
+        return False
+    u["job_matches_noted"] = u.get("job_matches_noted", 0) + 1
+    for item in items[:12]:
+        req = " ".join(str(item.get("requirement") or "").split()) if isinstance(item, dict) else ""
+        if 2 <= len(req) <= 140 and item.get("status") in ("supported", "partly", "no_info"):
+            db._insert("match_requirements", {"day": desk.d, "requirement": req, "status": item["status"]})
+    return True
+
+
 def _send_job_offer(db: FakeDB, params: dict[str, Any]) -> str:  # sql/23
     desk = _Desk(db, params.get("p_session"))
     if not (params.get("p_scope") or "").strip():
@@ -790,6 +804,7 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "call_status": (_call_status, {"anon", "service"}),  # sql/20
     "visitor_introduce": (_visitor_introduce, {"anon", "service"}),  # sql/22
     "visitor_me": (_visitor_me, {"anon", "service"}),
+    "job_match_note": (_job_match_note, {"anon", "service"}),  # sql/25
     "use_background_call": (_use_background_call, {"service"}),  # sql/24
     "use_job_match": (_use_job_match, {"anon", "service"}),  # sql/23
     "job_match_log": (_job_match_log, {"anon", "service"}),
