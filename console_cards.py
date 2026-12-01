@@ -69,10 +69,10 @@ class FactEditModal(discord.ui.Modal):
         ))
 
 
-async def show_fact_card(channel, proposal: dict) -> None:
+async def show_fact_card(channel, proposal: dict, **send) -> None:
     payload = proposal["payload"]
     state.card_text[proposal["id"]] = str(payload.get("text") or "")
-    sent = await channel.send(twin_write.describe(payload), view=fact_view(proposal["id"], payload))
+    sent = await channel.send(twin_write.describe(payload), view=fact_view(proposal["id"], payload), **send)
     # Remember the message so it can be auto-ignored after 48 hours and linked from !pending.
     await asyncio.to_thread(proposals_store.set_message, proposal["id"], channel.id, sent.id)
 

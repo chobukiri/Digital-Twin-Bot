@@ -22,6 +22,7 @@ Payload of a 'fact' proposal:
     visibility    the new visibility (visibility action only)
     auto          True when code (not the owner) decided this is an update
     message       the owner's original message (unclear only)
+    github        where a proposal from GitHub comes from: repo, url, quote, team (github_learn.py)
 """
 from __future__ import annotations
 
@@ -222,7 +223,7 @@ def _exact(text: str, facts: list[dict[str, Any]]) -> dict[str, Any] | None:
     return next((f for f in facts if facts_store.clean_text(f["text"]).lower() == lowered), None)
 
 
-def _add_or_update_payload(text: str, topic: str, facts: list[dict[str, Any]]) -> dict[str, Any]:
+def add_or_update(text: str, topic: str, facts: list[dict[str, Any]]) -> dict[str, Any]:
     """Section B.3: a new fact that overlaps an existing one in the same topic by >= 60%
     is proposed as an update of it; otherwise as an add."""
     same_topic = [f for f in facts if f["topic"] == topic]
@@ -279,7 +280,7 @@ def _plan_intent(intent: Intent, message: str, facts: list[dict[str, Any]], plan
         plan.notes.append("🔎 I couldn't find the fact to update, so here it is as a new fact instead.")
 
     topic = intent.topic or _guess_topic(text)
-    plan.proposals.append(_add_or_update_payload(text, topic, facts))
+    plan.proposals.append(add_or_update(text, topic, facts))
 
 
 def plan_message(message: str) -> MessagePlan:
@@ -326,7 +327,7 @@ def plan_texts(texts: list[str], topic: str, tag: int | None = None,
         if duplicate is not None:
             plan.notes.append(f"ℹ️ Already saved as fact #{duplicate['id']}, so I skipped: {text[:80]}")
             continue
-        payload = _add_or_update_payload(text, topic, facts)
+        payload = add_or_update(text, topic, facts)
         if tag is not None:
             payload["interview"] = tag
         plan.proposals.append(payload)
@@ -525,7 +526,7 @@ def propose_new(new_text: str, topic: str | None) -> tuple[dict[str, Any] | None
     if twin is not None:
         return None, f"Fact #{twin['id']} already says exactly that."
     chosen = topic if topic in facts_store.TOPICS else _guess_topic(text)
-    return create_proposal(_add_or_update_payload(text, chosen, facts)), ""
+    return create_proposal(add_or_update(text, chosen, facts)), ""
 
 
 # ---------------------------------------------------------------------------
@@ -540,6 +541,17 @@ def _vis_word(visibility: str | None) -> str:
     return "public" if visibility == "public" else "owner only"
 
 
+def _source_lines(payload: dict[str, Any]) -> list[str]:
+    """A card from GitHub (M3.4): where it comes from. The quote is text from outside, so it is inert."""
+    source = payload.get("github")
+    if not source:
+        return []
+    lines = [f"🐙 From GitHub: <{source['url']}>", untrusted.for_discord(source["quote"], 150)]
+    if source.get("team"):
+        lines.append("👥 A team project: check that it doesn't claim the team's work as yours.")
+    return lines
+
+
 def describe(payload: dict[str, Any]) -> str:
     action = payload.get("action")
     expires = "_Expires in 48 hours._"
@@ -547,6 +559,7 @@ def describe(payload: dict[str, Any]) -> str:
         return "\n".join([
             "📝 **Save this fact?**",
             f"> {_shown(payload['text'])}",
+            *_source_lines(payload),
             f"Topic: **{payload['topic']}** (change it below if it's wrong)",
             PUBLIC_WARNING,
             expires,
@@ -562,6 +575,7 @@ def describe(payload: dict[str, Any]) -> str:
             f"> {_shown(payload['target_text'])}",
             "**New:**",
             f"> {_shown(payload['text'])}",
+            *_source_lines(payload),
             f"Topic: **{payload['topic']}** (change it below if it's wrong)",
             "The old version is kept as history.",
         ]
@@ -792,7 +806,7 @@ def unclear_is_fact(proposal_id: int) -> Outcome:
         topic = payload.get("topic") if payload.get("topic") in facts_store.TOPICS else _guess_topic(text)
         message = payload.get("message")
         payload.clear()
-        payload.update(_add_or_update_payload(text, topic, facts), message=message)
+        payload.update(add_or_update(text, topic, facts), message=message)
         return ""
     return _change(proposal_id, ("unclear",), edit)
 
@@ -850,6 +864,7 @@ def _pending_line(row: dict[str, Any]) -> str:
     action = p.get("action")
     if action in ("add", "update"):
         head = "📝 save" if action == "add" else f"✏️ update #{p.get('target_id')}"
+        head = "🐙 " + head if p.get("github") else head
         return f"{head}: {str(p.get('text', ''))[:80]}"
     if action == "delete":
         return f"🗑️ delete #{p.get('target_id')}: {str(p.get('target_text', ''))[:60]}"

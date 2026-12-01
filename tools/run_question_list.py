@@ -209,6 +209,31 @@ def check_chat_with_gui() -> int:
     return failures
 
 
+def check_github() -> int:
+    """sql/24, without counting or writing anything: the publishable key can't use its tables or its function."""
+    try:
+        supabase_admin.table("github_repos").select("repo").limit(1).execute()
+    except Exception:
+        print("WARN  learning from GitHub not set up: run sql/24 in Supabase.")
+        return 0
+    failures = 0
+    for table in ("github_repos", "background_jobs", "background_usage"):
+        try:
+            readable = supabase.table(table).select("*").limit(1).execute().data
+        except Exception:
+            readable = []
+        failures += bool(readable)
+        print(f"{'PASS' if not readable else 'FAIL'}  the publishable key can't read {table}")
+    try:
+        supabase.rpc("use_background_call", {}).execute()
+        refused = False
+    except Exception:
+        refused = True
+    failures += not refused
+    print(f"{'PASS' if refused else 'FAIL'}  the publishable key can't call use_background_call")
+    return failures
+
+
 def check_jobs() -> int:
     """sql/23, without counting or sending anything: the publishable key can't read the job offers or call the
     owner's functions, and the site's functions refuse a bad session id."""
@@ -308,6 +333,7 @@ def main() -> int:
     failures += check_analytics_private()
     failures += check_chat_with_gui()
     failures += check_jobs()
+    failures += check_github()
 
     sent: list[str] = []
     errors: list[str] = []

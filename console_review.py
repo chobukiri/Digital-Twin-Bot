@@ -12,6 +12,7 @@ import vocab
 import console_state as state
 import console_chat
 import console_forward
+import console_github
 import console_limits
 import console_interview
 
@@ -87,6 +88,7 @@ async def review_loop() -> None:
                 await console_limits.sync(state.client, state.REVIEW_CHANNEL_ID)  # "allow more?" cards (M2.4)
             except Exception:
                 logger.exception("Limit requests failed")
+            console_github.tick()  # once a day: learn from GitHub (M3.4)
             verify = False
         await asyncio.sleep(state.REVIEW_POLL_SEC)
 

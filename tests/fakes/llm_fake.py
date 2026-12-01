@@ -22,6 +22,7 @@ CATEGORY = "You file facts about a person into a category tree"
 INTERVIEW_QUESTION = "You interview Gui"
 EXTRACT = "You turn Gui's answer to an interview question into facts"
 JOB_MATCH = "You compare a job description with facts about Gui Shi Jun"
+GITHUB = "You read one of Gui's GitHub repositories"
 SUGGEST = "You help a portfolio chatbot understand words"
 
 

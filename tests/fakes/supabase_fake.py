@@ -57,7 +57,7 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
                                 "monthly_budget": lambda: 3000, "max_open_requests": lambda: 10,
                                 "site_mode": lambda: "normal", "mode_set_by": lambda: "owner",
                                 "mode_until": lambda: None, "mode_reason": lambda: None,
-                                "idle_minutes": lambda: 10},
+                                "idle_minutes": lambda: 10, "background_daily": lambda: 20},
         "usage_alerts": {"posted": lambda: None, "created_at": now},
         "limit_requests": {"status": lambda: "pending", "review_message_id": lambda: None,
                            "decided_at": lambda: None, "created_at": now},
@@ -294,7 +294,8 @@ class FakeQuery:
             if role != "service":
                 raise FakeAPIError(f"new row violates row-level security policy for table {self._table}")
             for r in rows:
-                if r.get("id") == self._values.get("id"):
+                key = {"github_repos": "repo", "background_jobs": "name"}.get(self._table, "id")  # the primary key
+                if r.get(key) == self._values.get(key):
                     r.update(copy.deepcopy(self._values))
                     return _Result([copy.deepcopy(r)])
             return _Result([db._insert(self._table, dict(self._values))])
@@ -758,6 +759,22 @@ def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
 
 
 # name -> (function(db, params), roles allowed to call it)
+def _use_background_call(db: FakeDB, params: dict) -> str:  # sql/24
+    import limits_store
+    s = next((r for r in db.rows("chat_limit_settings") if r.get("id") == 1), {})
+    if s.get("site_mode", "normal") != "normal":
+        return "paused"
+    day = limits_store.today().isoformat()
+    row = next((r for r in db.rows("background_usage") if r["day"] == day), None)
+    if row is None:
+        db._insert("background_usage", {"day": day, "used": 0})
+        row = db.rows("background_usage")[-1]
+    if row["used"] >= s.get("background_daily", 20):
+        return "limit"
+    row["used"] += 1
+    return "ok"
+
+
 RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "public_category_tree": (lambda db, params: _public_category_tree(db), {"anon", "service"}),
     "use_chat_message": (_use_chat_message, {"anon", "service"}),
@@ -773,6 +790,7 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "call_status": (_call_status, {"anon", "service"}),  # sql/20
     "visitor_introduce": (_visitor_introduce, {"anon", "service"}),  # sql/22
     "visitor_me": (_visitor_me, {"anon", "service"}),
+    "use_background_call": (_use_background_call, {"service"}),  # sql/24
     "use_job_match": (_use_job_match, {"anon", "service"}),  # sql/23
     "job_match_log": (_job_match_log, {"anon", "service"}),
     "send_job_offer": (_send_job_offer, {"anon", "service"}),

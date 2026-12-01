@@ -117,7 +117,8 @@ def set_setting(name: str, value: int) -> dict[str, Any]:
     """Change one default limit (!limits). Raises ValueError for a bad name or number."""
     if name not in SETTING_NAMES.values():
         raise ValueError("Unknown limit.")
-    low, high = (0, 1_000_000) if name == "max_open_requests" else (2, 240) if name == "idle_minutes" else (1, 1_000_000)
+    low, high = {"max_open_requests": (0, 1_000_000), "idle_minutes": (2, 240),
+                 "background_daily": (0, 1000)}.get(name, (1, 1_000_000))
     if not low <= value <= high:
         raise ValueError(f"Use a whole number from {low} to {high:,}.")
     rows = _admin().table("chat_limit_settings").update({name: value}).eq("id", 1).execute().data
@@ -128,7 +129,7 @@ def set_setting(name: str, value: int) -> dict[str, Any]:
 
 # !limits names -> columns
 SETTING_NAMES = {"visitor": "per_session_daily", "daily": "global_daily", "month": "monthly_budget",
-                 "requests": "max_open_requests", "idle": "idle_minutes"}
+                 "requests": "max_open_requests", "idle": "idle_minutes", "background": "background_daily"}
 
 
 GITHUB_HINT = "Meanwhile, you can see Gui's work at https://github.com/chobukiri."

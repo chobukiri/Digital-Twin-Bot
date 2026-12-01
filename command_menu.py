@@ -80,9 +80,9 @@ COMMANDS: tuple[Command, ...] = (
     Command("status", "!status", "Status", "is the bot and the database connected"),
     Command("limits", "!limits", "Chat limits", "the website chat's limits, this month's use and its mode"),
     Command("setlimit", "!limits", "Change a limit…", "change one website chat limit",
-            (Field("name", "Which (visitor, daily, month, requests, idle)", "e.g. daily", max_length=10),
+            (Field("name", "Which (visitor, daily, … background)", "e.g. daily", max_length=12),
              Field("number", "New number", "e.g. 100", max_length=7)),
-            "{name} {number}", "!limits <visitor|daily|month|requests|idle> <number>"),
+            "{name} {number}", "!limits <visitor|daily|month|requests|idle|background> <number>"),
     Command("log", "!log", "Log…", "add a note to the analytics log",
             (Field("note", "Event or note", paragraph=True, max_length=500),), "{note}", "!log <note>"),
     Command("journal", "!journal", "Journal…", "add an engineering-journal entry (shown on the site)",
@@ -95,6 +95,7 @@ COMMANDS: tuple[Command, ...] = (
              Field("code", "Code", paragraph=True, max_length=1500),
              Field("summary", "Summary", paragraph=True, max_length=500)),
             "{language} | {code} | {summary}", "!vault <language> | <code> | <summary>"),
+    Command("learn", "!github", "Learn from GitHub", "read your public repositories now and propose facts (also once a day)"),
     Command("github", "!github", "GitHub sync…", "log a repo's latest commit to the vault",
             (Field("repo", "Repository name", "e.g. FPS-Mutation", max_length=100),), "{repo}", "!github <repo>"),
 )
@@ -111,7 +112,7 @@ ROWS: tuple[tuple[str, ...], ...] = (
 )
 # Page 2: the site's other tabs and the log.
 MORE_ROWS: tuple[tuple[str, ...], ...] = (
-    ("log", "journal", "vault", "github"),
+    ("learn", "log", "journal", "vault", "github"),
     (BACK, CLOSE),
 )
 PANEL_BUTTONS = {CLOSE: "Close", MORE: "More ›", BACK: "‹ Back"}
@@ -148,7 +149,7 @@ def build(command: Command, values: dict[str, str]) -> tuple[str | None, str]:
 
 
 MENU_TEXT = "🧰 **Action panel** · tap one to run it. (`!commands` lists them all with what they do.)"
-MORE_TEXT = "🧰 **Action panel · more** · the site's log, journal, code vault and GitHub sync."
+MORE_TEXT = "🧰 **Action panel · more** · learn from GitHub, and the site's log, journal, code vault and GitHub sync."
 MENU_CLOSED = "🔒 **Action panel** · closed. Type `action` to open it again."
 
 
@@ -159,7 +160,7 @@ def commands_text() -> str:
         ("Categories and words", ("categories", "setcat", "movecat", "renamecat", "alias")),
         ("Chat", ("ask", "askpublic", "newchat", "unknown")),
         ("Website chat", ("limits", "setlimit", "jobs")),
-        ("Site and system", ("status", "log", "journal", "vault", "github")),
+        ("Site and system", ("status", "learn", "log", "journal", "vault", "github")),
     )
     lines = ["📖 **Commands** · type one, or type `action` for the action panel (a button for each)."]
     lines.append("\n**Interview**\n`!interview <topic>` · ask me questions and review the answers "

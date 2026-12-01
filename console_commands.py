@@ -20,6 +20,7 @@ import twin_write
 import console_state as state
 import console_power
 import console_chat
+import console_github
 import console_interview
 import console_jobs
 import console_cards
@@ -59,6 +60,10 @@ async def handle_twin_command(message: discord.Message, cmd: str, arg: str) -> b
     if cmd == "!limits":
         text = await asyncio.to_thread(limits_command, arg)
         await message.channel.send(text)
+        return True
+
+    if cmd == "!github" and not arg:  # learn from GitHub (M3.4); with a name it is the older vault sync
+        await console_github.command(message.channel)
         return True
 
     if cmd == "!jobs":  # the job scopes visitors sent (sql/23)
@@ -236,8 +241,8 @@ async def handle_legacy_command(message, cmd: str, arg: str) -> None:
 
     # 6. GitHub Command
     elif cmd == "!github":
-        if not arg or not VALID_REPO_RE.fullmatch(arg):
-            await message.channel.send("⚠️ **Format Error.** Use: `!github <repo-name>`")
+        if not VALID_REPO_RE.fullmatch(arg):
+            await message.channel.send("⚠️ **Format Error.** Use: `!github` to learn from GitHub, or `!github <repo-name>` to log its latest commit.")
             return
 
         try:
@@ -279,12 +284,13 @@ LIMITS_HELP = (
     "Use: `!limits` to see them, or `!limits <name> <number>` to change one:\n"
     "• `visitor` messages per visitor per day · `daily` for all visitors per day · "
     "`month` the monthly budget (a hard cap) · `requests` open requests at once · "
-    "`idle` quiet minutes that end a live chat or takeover"
+    "`idle` quiet minutes that end a live chat or takeover · "
+    "`background` model calls a day for the bot's own work (GitHub)"
 )
 
 
 def limits_command(arg: str) -> str:
-    """!limits (show) and !limits <visitor|daily|month|requests> <number> (change one default)."""
+    """!limits (show) and !limits <visitor|daily|month|requests|idle|background> <number> (change one default)."""
     parts = arg.split()
     try:
         if parts:
@@ -307,5 +313,6 @@ def limits_command(arg: str) -> str:
             f"• all visitors per day: **{s['global_daily']}**\n"
             f"• monthly budget (hard cap): **{s['monthly_budget']:,}** · used this month: {month:,}\n"
             f"• open requests at once: **{s.get('max_open_requests', 10)}**\n"
-            f"• a live chat or takeover ends after **{s.get('idle_minutes', 10)}** quiet minutes\n" + mode_line +
+            f"• a live chat or takeover ends after **{s.get('idle_minutes', 10)}** quiet minutes\n"
+            f"• the bot's own work (GitHub): **{s.get('background_daily', 20)}** model calls a day\n" + mode_line +
             "To give one visitor more, use the buttons on their card in #twin-review.\n" + LIMITS_HELP)
