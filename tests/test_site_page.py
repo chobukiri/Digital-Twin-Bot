@@ -116,3 +116,9 @@ def test_the_theme_is_the_sites_purple_and_holds_no_secret():
 
 def test_the_chat_button_has_a_name(page):
     assert 'st.popover("Open the Digital Twin chat"' in (ROOT / "app.py").read_text(encoding="utf-8")
+
+
+def test_the_skills_tab_shows_applications_and_no_hardware(page):
+    cards = " ".join(re.findall(r'class="stack-card".*?</div>\s*</div>', html(page), re.S))
+    assert "Blender" in cards and "Unity 6" in cards and "Supabase" in cards
+    assert not any(x in cards for x in ("Windows", "macOS", "VS Code", "iPhone", "iPad", "Galaxy", "Quest", "Logitech"))
