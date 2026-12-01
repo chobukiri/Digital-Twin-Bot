@@ -99,6 +99,7 @@ with tab_stack:
         design.render_stack_card("📦", "Frameworks and SDKs", ["ARKit", "RealityKit", "AR Foundation", "Flutter", "Streamlit"])
     with col2:
         st.markdown("### 🧰 Applications and tools")  # what Gui works with, not Gui's hardware (owner, 2026-12-02)
+        design.render_stack_card("🛠️", "Development environments", ["Xcode", "Visual Studio"])
         design.render_stack_card("🎨", "3D modelling", ["Blender", "Maya"])
         design.render_stack_card("🗄️", "Databases", ["Supabase", "SQLite"])
         design.render_stack_card("🔀", "Version control and hosting", ["Git", "GitHub", "Streamlit Community Cloud"])
