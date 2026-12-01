@@ -22,7 +22,7 @@ PROJECTS = [
         "stack": "Swift, SwiftUI, ARKit, RealityKit, Blender USDZ / Unity",
         "summary": (
             "Interactive car customization app with real-time part swaps, live budget "
-            "calculation, and technical glossaries, with cross-platform Unity porting in progress."
+            "calculation, and technical glossaries, with a cross-platform Unity port explored."
         ),
         "repo": "https://github.com/chobukiri/AR-iOS-Automotive-Application",
     },
