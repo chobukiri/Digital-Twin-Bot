@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live.** Tests: 1073 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
+Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live.** Tests: 1114 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -219,7 +219,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 | Milestone 2 (public side) | Built and live-tested except M2.5 (2026-11-29): M2.1 site chat from public facts; M2.2 visitor text untrusted; M2.3 forwarding; M2.4 limits; visitor desk (cards with the PC off, custom grants); live chat view in #twin-live with takeover, typed replies, chats ending after `idle_minutes` and Delete chat; site modes (normal / low / off), usage warnings and `/bot site`. Details: "Milestone 2: as built" below. Database: `sql/01`-`sql/17` all run (`sql/18` written for M2.5, to run). Fact browser built; M2.5 code side done | many |
 | M2.5 deploy and live polish (2026-11-29/30) | Done. Live site; private analytics; host secrets; Chat with Gui; chat panel and page redesign; LinkedIn and JobStreet links; visitor cards that close, can be ignored and ask after an hour; permanent visitor numbers, names and companies; "yes" follow-ups; Discord retries. Details under "M2.5" | f25986f to c2c0065 |
 | Milestone 3 | M3.1 (ready for the owner's files), M3.2 and M3.3 built, pushed and deployed 2026-11-30 (one live check open: A good fit?); M3.4 live, M3.5 live, M3.6 live 2026-12-01 | 483cc6b, 8d4c1e8, 6d6589d |
-| Owner dashboard (option A) | Planned, not started | — |
+| Owner dashboard (option A) | Built 2026-12-01 | — |
 
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
 - ~~Add a public contact fact~~ done 2026-11-29 (#44, email, public). The question list now expects it answered.
@@ -238,7 +238,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 2. **Owner content (the most useful thing now, interviewers see it first):** screenshots and "My part" per project (`assets/README.md`; FPS-Mutation first), each "My part" also saved as a public fact; **video links** (owner, 2026-12-01: will send them later; Google Drive "Anyone with the link", Viewer, or YouTube unlisted: one `video.txt` per project gives the **Watch the video** button, or one folder link for all; Claude checks each opens without signing in and shows the change before pushing. The bot gets no access to the Drive); the CV, shown to Claude **before** it is pushed (public repository: no phone number, address, IC number or referees).
 3. **Owner actions** above (old keys; `main` is merged, 2026-12-01), and `python tools/post_discord_guide.py` to refresh the pinned guide (it now mentions job scopes and `!jobs`).
 4. **Milestone 3 goes on** (the small fixes are done): M3.4, M3.5, M3.6 in that order. All questions are answered ("Open questions: answered"). All built and live (2026-12-01). Still open: the owner content above.
-5. **Then:** ~~the cleanup~~ (done 2026-12-01), the owner dashboard, and perhaps a server for the bot ("Later").
+5. **Then:** ~~the cleanup~~, ~~the owner dashboard~~ (done 2026-12-01), and perhaps a server for the bot ("Later").
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
 
@@ -665,7 +665,9 @@ Found on the way, not fixed: `--scroll-bob` and `--scroll-progress` always stay 
 - Live end-to-end checks after each setup (a test visitor through the site's own code path) found real bugs the offline tests could not: an unanswered reply not forwarded, a missing button after "Unlimited today", a redraw creating an empty thread. Keep doing them.
 - This shell's heredocs eat backslashes: write edit scripts to the scratchpad and run them, or use the Edit tool.
 
-## Owner dashboard (planned, build after the bot is in use)
+## Owner dashboard (built 2026-12-01)
+
+**As built:** `start_dashboard.bat` opens `owner_dashboard.py` at http://localhost:8765 (PC only). `owner_readonly.py`: the page refuses any other address and the public site's process, and the database clients of that process can only `select`. `owner_data.py` counts (no model calls, no names, session ids, job scopes or contact details). Tabs: Overview (topics, growth per week, gaps, facts due for a check), Category map (block map; the facts of a category through the menu under it, not by clicking), All facts (filters, search by words or number), Review, Visitors (7 / 30 / 90 days: per day, topics, asked most, not answered, what interviewers looked for). Charts: Streamlit's own ECharts, so no new package. Tests: `tests/test_owner_dashboard.py`.
 
 Decisions confirmed by the owner: **option A**, a local-only dashboard.
 
@@ -681,7 +683,6 @@ Decisions confirmed by the owner: **option A**, a local-only dashboard.
   6. Later, once visitors use the bot: most-asked topics and the questions answered with "I don't have that information", so the owner knows what to teach next.
   7. Gaps view: topics with few facts.
 - **Safety:** it needs the admin key, so it must only ever run locally. Keeping the dashboard read-only is enforced in code; a stricter option is a separate read-only database role for it.
-- **Not decided yet:** exact charting library (Plotly is the likely choice, because it has sunburst and treemap).
 
 ## Later (after Milestone 2)
 

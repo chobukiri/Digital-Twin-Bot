@@ -147,11 +147,24 @@ def test_heartbeat_stores_the_owners_presence(db):
 
 def test_heartbeat_still_works_before_sql_12(db, monkeypatch):
     real = status_store._write
-    monkeypatch.setattr(status_store, "_presence_column", True)
+    monkeypatch.setattr(status_store, "_presence_after", 0.0)
     monkeypatch.setattr(status_store, "_write", lambda row: False if "owner_presence" in row else real(row))
     assert status_store.heartbeat("on", "online")
-    assert status_store._presence_column is False
-    assert db.rows("bot_status")[0]["state"] == "on"
+    assert db.rows("bot_status")[0]["state"] == "on" and "owner_presence" not in db.rows("bot_status")[0]
+
+
+def test_one_network_blip_does_not_stop_the_owners_status(db, monkeypatch):
+    """Live bug (2026-12-01): after one failed write the site said "away" until the bot was restarted."""
+    clock = [1000.0]
+    monkeypatch.setattr(status_store.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(status_store, "_presence_after", 0.0)
+    db.fail = lambda role, table, op: True
+    assert not status_store.heartbeat("on", "online")
+    db.fail = None
+    clock[0] += 15
+    assert status_store.heartbeat("on", "online") and "owner_presence" not in db.rows("bot_status")[0]
+    clock[0] += status_store.PRESENCE_RETRY_SEC
+    assert status_store.heartbeat("on", "online") and db.rows("bot_status")[0]["owner_presence"] == "online"
 
 
 def test_presence_is_off_unless_switched_on(bot):

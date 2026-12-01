@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -54,27 +55,29 @@ def _write(row: dict[str, Any]) -> bool:
     return True
 
 
-_presence_column = True  # False after a write failed because sql/12 (owner_presence) isn't run yet
+PRESENCE_RETRY_SEC = 60
+_presence_after = 0.0  # after a failed write (the network, or sql/12 not run): leave the status out until then
 
 
 def heartbeat(state: str, owner_presence: str | None = None) -> bool:
     """True if the database took it (also True while stopping, when nothing needs writing).
 
     `owner_presence` (online / idle / dnd / offline) is the owner's Discord status, shown on the site
-    as online or away. Before sql/12 the column doesn't exist; then it is left out.
+    as online or away. After a failed write it is left out for a minute, then tried again: one network
+    blip used to stop it until the next restart, so the site said "away" all along.
     """
-    global _presence_column
+    global _presence_after
     if state not in STATES:
         raise ValueError(f"Unknown state {state!r}.")
     with _write_lock:
         if _quit_recorded:
             return True  # the program is stopping: "quit" must stay
         row = {"state": state, "last_seen": _now()}
-        if owner_presence and _presence_column:
+        if owner_presence and time.monotonic() >= _presence_after:
             if _write({**row, "owner_presence": owner_presence, "owner_presence_at": _now()}):
                 return True
-            _presence_column = False
-            logger.warning("Could not store the owner's Discord status (did you run sql/12?); skipping it.")
+            _presence_after = time.monotonic() + PRESENCE_RETRY_SEC
+            logger.warning("Could not store the owner's Discord status; trying again in a minute.")
         return _write(row)
 
 
