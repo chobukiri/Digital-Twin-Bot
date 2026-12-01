@@ -12,6 +12,7 @@ import vocab
 import console_state as state
 import console_chat
 import console_forward
+import console_checks
 import console_github
 import console_weekly
 import console_limits
@@ -91,6 +92,7 @@ async def review_loop() -> None:
                 logger.exception("Limit requests failed")
             console_github.tick()  # once a day: learn from GitHub (M3.4)
             console_weekly.tick()  # Mondays: the weekly report (M3.5)
+            console_checks.tick()  # monthly: are the facts right; weekly: answer quality (M3.6)
             verify = False
         await asyncio.sleep(state.REVIEW_POLL_SEC)
 

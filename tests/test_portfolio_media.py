@@ -104,5 +104,5 @@ def test_every_project_has_a_folder():
     import re
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
-    names = re.findall(r'"media": "([^"]+)"', (root / "app.py").read_text(encoding="utf-8"))
+    names = re.findall(r'"media": "([^"]+)"', (root / "site_content.py").read_text(encoding="utf-8"))
     assert len(names) == 6 and all((root / "assets" / "projects" / n).is_dir() for n in names)

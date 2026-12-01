@@ -500,7 +500,7 @@ def propose_visibility(arg: str, visibility: str) -> tuple[dict[str, Any] | None
     return create_proposal({"action": "visibility", "visibility": visibility, **_snapshot(fact)}), ""
 
 
-def propose_edit(fact_id: int, new_text: str) -> tuple[dict[str, Any] | None, str]:
+def propose_edit(fact_id: int, new_text: str, **extra: Any) -> tuple[dict[str, Any] | None, str]:
     """The fact browser's Edit: an update card for one fact (the old version is kept as history)."""
     fact = facts_store.get_fact(fact_id)
     if fact is None or fact["status"] != "active":
@@ -513,7 +513,7 @@ def propose_edit(fact_id: int, new_text: str) -> tuple[dict[str, Any] | None, st
     twin = _exact(text, [f for f in facts_store.list_facts(status="active") if f["id"] != fact_id])
     if twin is not None:
         return None, f"Fact #{twin['id']} already says exactly that."
-    return create_proposal({"action": "update", "text": text, "topic": fact["topic"], **_snapshot(fact)}), ""
+    return create_proposal({"action": "update", "text": text, "topic": fact["topic"], **_snapshot(fact), **extra}), ""
 
 
 def propose_new(new_text: str, topic: str | None) -> tuple[dict[str, Any] | None, str]:
@@ -543,6 +543,9 @@ def _vis_word(visibility: str | None) -> str:
 
 def _source_lines(payload: dict[str, Any]) -> list[str]:
     """A card from GitHub (M3.4): where it comes from. The quote is text from outside, so it is inert."""
+    if payload.get("quality"):  # M3.6: suggested after a visitor's question; their words are inert
+        return ["💬 Suggested wording, because a visitor asked this again or wasn't happy with the answer:",
+                untrusted.for_discord(payload["quality"], 150)]
     source = payload.get("github")
     if not source:
         return []
@@ -599,6 +602,13 @@ def describe(payload: dict[str, Any]) -> str:
             head, tail = f"🔒 **Make fact #{payload['target_id']} owner only?**", (
                 "Visitors will no longer see it.")
         return "\n".join([head, f"> {_shown(payload['target_text'])}", tail, expires])
+    if action == "fresh":  # M3.6: the monthly question
+        return "\n".join([
+            f"🗓️ **Is fact #{payload['target_id']} still right?**",
+            f"> {_shown(payload['target_text'])}",
+            f"({_vis_word(payload.get('target_visibility'))} · {payload.get('why')})",
+            "_If you leave it, nothing changes and I ask again another month._",
+        ])
     if action == "unclear":
         return "\n".join([
             "🤔 **Is that a fact to save, or a question?**",
@@ -866,6 +876,8 @@ def _pending_line(row: dict[str, Any]) -> str:
         head = "📝 save" if action == "add" else f"✏️ update #{p.get('target_id')}"
         head = "🐙 " + head if p.get("github") else head
         return f"{head}: {str(p.get('text', ''))[:80]}"
+    if action == "fresh":
+        return f"🗓️ still right? #{p.get('target_id')}: {str(p.get('target_text', ''))[:60]}"
     if action == "delete":
         return f"🗑️ delete #{p.get('target_id')}: {str(p.get('target_text', ''))[:60]}"
     if action == "visibility":
@@ -877,7 +889,7 @@ def cmd_pending(guild_id: int | None) -> str:
     rows = proposals_store.list_pending()
     if not rows:
         return "🎉 Nothing is waiting for a decision."
-    lines = [f"⏳ **{len(rows)} waiting for a decision** (each is auto-ignored 48 hours after it was made)"]
+    lines = [f"⏳ **{len(rows)} waiting for a decision** (auto-ignored after 48 hours; a monthly question after 14 days)"]
     for row in rows:
         p = row.get("payload") or {}
         line = f"• `{row['id']}` {_pending_line(row)}"

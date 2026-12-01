@@ -22,7 +22,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
+import background  # noqa: E402
 import categories_store  # noqa: E402
+import freshness  # noqa: E402
 import job_match  # noqa: E402
 import llm  # noqa: E402
 import twin_core  # noqa: E402
@@ -255,6 +257,21 @@ def check_weekly() -> int:
     return bool(readable) + (not refused)
 
 
+def check_site_text() -> int:
+    """M3.6, without counting or writing anything: the site's hand-written text against the real public facts."""
+    saved, background.use_call = background.use_call, lambda: "ok"
+    try:
+        site = freshness.compare_site()
+    finally:
+        background.use_call = saved
+    for m in site.mismatches:
+        print(f"WARN  the site ({m.where}) says '{m.site}', fact #{m.fact_id} says '{m.fact}'")
+    for name in site.unmentioned:
+        print(f"WARN  no public fact is about the site's card '{name}'")
+    print(f"{'PASS' if site.status == 'ok' else 'WARN'}  the site's text was compared with the facts ({site.status})")
+    return 0
+
+
 def check_jobs() -> int:
     """sql/23, without counting or sending anything: the publishable key can't read the job offers or call the
     owner's functions, and the site's functions refuse a bad session id."""
@@ -356,6 +373,7 @@ def main() -> int:
     failures += check_jobs()
     failures += check_github()
     failures += check_weekly()
+    failures += check_site_text()
 
     sent: list[str] = []
     errors: list[str] = []

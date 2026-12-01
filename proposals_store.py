@@ -38,10 +38,14 @@ def _client():
     return supabase_admin
 
 
-def create(kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+def create(kind: str, payload: dict[str, Any], days: int | None = None) -> dict[str, Any]:
+    """A new open card. It expires after 48 hours, or after `days`."""
     if kind not in KINDS:
         raise ValueError(f"Unknown proposal kind {kind!r}.")
-    return _client().table("proposals").insert({"kind": kind, "payload": payload}).execute().data[0]
+    row: dict[str, Any] = {"kind": kind, "payload": payload}
+    if days is not None:
+        row["expires_at"] = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
+    return _client().table("proposals").insert(row).execute().data[0]
 
 
 def get(proposal_id: int) -> dict[str, Any] | None:

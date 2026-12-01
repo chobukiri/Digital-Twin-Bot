@@ -5,6 +5,7 @@ from urllib.parse import quote
 import streamlit as st
 
 import portfolio_media
+import site_content
 
 
 # ── Domain colour accents ──────────────────────────────────────────────────
@@ -614,13 +615,11 @@ def render_hero(email: str | None = None, cv: Path | None = None):
         <div class="hero-wrap">
           <div class="hero-grid">
             <div class="hero-text">
-              <div class="status-pill">🟢 Open to internships · from April 2027 · 12 weeks or longer</div>
+              <div class="status-pill">🟢 {html.escape(site_content.STATUS_LINE)}</div>
               <h1 class="main-header">Gui Shi Jun</h1>
               <p class="sub-header"><span>Interactive Game Development</span> · <span>AR/VR Engineer</span> · <span>iOS &amp; Full-Stack</span></p>
               <p class="hero-desc">
-                Final-semester Digital Media Technology student in Malaysia. I build games in Unity and
-                Unreal Engine 5, AR apps for iOS, and mobile and web tools. Browse my projects below, or ask
-                my Digital Twin (bottom right) anything about my work, skills and availability.
+                {html.escape(site_content.ABOUT)}
               </p>
               <div class="hero-links">
                 <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
@@ -648,8 +647,8 @@ def render_stat_row(repo_count: int, lang_count: int):
     for col, num, label in [
         (c1, str(repo_count), "GitHub Repos"),
         (c2, str(lang_count), "Core Languages"),
-        (c3, "Apr 2027", "Available From"),
-        (c4, "12+ weeks", "Internship Length"),
+        (c3, site_content.AVAILABLE_FROM, "Available From"),
+        (c4, site_content.LENGTH, "Internship Length"),
     ]:
         with col:
             st.html(

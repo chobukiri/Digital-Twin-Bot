@@ -170,6 +170,7 @@ _EXPIRED_NOTES = {
     "alias": "⌛ 48 hours passed with no decision, so this proposal was auto-ignored.",
     "fact": "⌛ 48 hours passed with no decision, so this proposal was auto-ignored.",
 }
+_EXPIRED_FRESH_NOTE = "⌛ Not answered, so nothing changed. I'll ask again another month."
 _EXPIRED_WORD_NOTE = (
     "⌛ 48 hours passed with no decision, so this word was auto-ignored. "
     "If it comes up again, I'll ask again."
@@ -202,7 +203,8 @@ async def expire_due(client: discord.Client, review_channel_id: int | None) -> i
             if info.get("channel_id") and info.get("message_id"):
                 await mark_message(
                     client, int(info["channel_id"]), int(info["message_id"]),
-                    _EXPIRED_NOTES.get(row["kind"], _EXPIRED_NOTES["alias"]),
+                    _EXPIRED_FRESH_NOTE if info.get("action") == "fresh"
+                    else _EXPIRED_NOTES.get(row["kind"], _EXPIRED_NOTES["alias"]),
                 )
         for row in await asyncio.to_thread(vocab.list_expired_unknown):
             if not await asyncio.to_thread(vocab.resolve_unknown, row["id"], "expired"):

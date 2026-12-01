@@ -23,6 +23,7 @@ from database import get_setting
 logger = logging.getLogger(__name__)
 
 AUDIENCES = ("owner", "public")
+BUSY_MARK = "I'm a bit busy right now and can't put this into words"  # raw facts: the model failed
 LABEL_PUBLIC = get_setting("LABEL_PUBLIC") or "Public info:"
 LABEL_PRIVATE = get_setting("LABEL_PRIVATE") or "From your private notes:"
 ANSWER_TEMPERATURE = 0.6  # a little room to phrase answers; the facts-only rule is in the prompt and code
@@ -444,7 +445,7 @@ def answer_question(
         if audience == "owner":
             intro = f"I couldn't reach the language model ({result.error}), so here are the matching facts as stored:"
         else:  # visitors never see internals; a friendlier note (Gemini answers 503 when it is busy)
-            intro = ("I'm a bit busy right now and can't put this into words, so here is what Gui has "
+            intro = (f"{BUSY_MARK}, so here is what Gui has "
                      "written on it. Please try again in a moment for a proper answer:")
         return TwinReply(
             "unavailable",
@@ -993,8 +994,10 @@ def new_visitor_offer(question: str, kind: str | None, seen: int = 1, draft: str
 
 def visitor_card_text(payload: dict[str, Any]) -> str:
     seen = int(payload.get("seen") or 1)
+    unhappy = payload.get("visitor_kind") == "unclear"  # M3.6: there was an answer, but it didn't help
     lines = [
-        "🌐 **A visitor asked something the site couldn't answer**"
+        ("🌐 **The site's answer to this may not have helped a visitor**" if unhappy
+         else "🌐 **A visitor asked something the site couldn't answer**")
         + (f" · asked {seen}×" if seen > 1 else ""),
         "Visitor wrote:\n" + untrusted.for_discord(payload.get("visitor_text") or payload.get("question", "")),
     ]

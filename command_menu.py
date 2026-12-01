@@ -96,6 +96,7 @@ COMMANDS: tuple[Command, ...] = (
              Field("summary", "Summary", paragraph=True, max_length=500)),
             "{language} | {code} | {summary}", "!vault <language> | <code> | <summary>"),
     Command("report", "!report", "Last 7 days", "what visitors asked and what the site couldn't answer (the report itself comes on Mondays)"),
+    Command("check", "!check", "Check my facts", "are the facts still right, does the site say the same, did answers help (also by itself)"),
     Command("learn", "!github", "Learn from GitHub", "read your public repositories now and propose facts (also once a day)"),
     Command("github", "!github", "GitHub sync…", "log a repo's latest commit to the vault",
             (Field("repo", "Repository name", "e.g. FPS-Mutation", max_length=100),), "{repo}", "!github <repo>"),
@@ -113,7 +114,7 @@ ROWS: tuple[tuple[str, ...], ...] = (
 )
 # Page 2: the site's other tabs and the log.
 MORE_ROWS: tuple[tuple[str, ...], ...] = (
-    ("report", "learn"),
+    ("report", "check", "learn"),
     ("log", "journal", "vault", "github"),
     (BACK, CLOSE),
 )
@@ -151,7 +152,7 @@ def build(command: Command, values: dict[str, str]) -> tuple[str | None, str]:
 
 
 MENU_TEXT = "🧰 **Action panel** · tap one to run it. (`!commands` lists them all with what they do.)"
-MORE_TEXT = "🧰 **Action panel · more** · the last 7 days, learn from GitHub, and the site's log, journal, code vault and GitHub sync."
+MORE_TEXT = "🧰 **Action panel · more** · the last 7 days, check my facts, learn from GitHub, and the site's log, journal, code vault and GitHub sync."
 MENU_CLOSED = "🔒 **Action panel** · closed. Type `action` to open it again."
 
 
@@ -162,7 +163,7 @@ def commands_text() -> str:
         ("Categories and words", ("categories", "setcat", "movecat", "renamecat", "alias")),
         ("Chat", ("ask", "askpublic", "newchat", "unknown")),
         ("Website chat", ("limits", "setlimit", "jobs")),
-        ("Site and system", ("status", "report", "learn", "log", "journal", "vault", "github")),
+        ("Site and system", ("status", "report", "check", "learn", "log", "journal", "vault", "github")),
     )
     lines = ["📖 **Commands** · type one, or type `action` for the action panel (a button for each)."]
     lines.append("\n**Interview**\n`!interview <topic>` · ask me questions and review the answers "

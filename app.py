@@ -21,6 +21,7 @@ import live_chat  # noqa: E402
 import portfolio_media  # noqa: E402
 import visitor_id  # noqa: E402
 import visitor_intro  # noqa: E402
+from site_content import CORE_LANGUAGES, PROJECTS, QUICK_PROMPTS  # noqa: E402
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(
@@ -29,77 +30,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-
-
-CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "Dart", "SQL"]
-
-PROJECTS = [
-    {
-        "name": "AR Automotive Customizer (iOS & Unity)",
-        "media": "ar-automotive",  # its folder in assets/projects
-        "domain": "AR & Spatial",
-        "stack": "Swift, SwiftUI, ARKit, RealityKit, Blender USDZ / Unity",
-        "summary": (
-            "Interactive car customization app with real-time part swaps, live budget "
-            "calculation, and technical glossaries, with cross-platform Unity porting in progress."
-        ),
-        "repo": "https://github.com/chobukiri/AR-iOS-Automotive-Application",
-    },
-    {
-        "name": "Escape From Mutation (FPS-Mutation)",
-        "media": "fps-mutation",
-        "domain": "Game Dev & VR",
-        "stack": "Unreal Engine 5, Blueprints, Combat & Boss Mechanics",
-        "summary": (
-            "Three-level third-person shooter lab-escape game with gun and knife combat, built with a five-person team."
-        ),
-        "repo": "https://github.com/chobukiri/FPS-Mutation",
-    },
-    {
-        "name": "Expenses Tracker Mobile App",
-        "media": "expenses-tracker",
-        "domain": "Mobile & Full-Stack",
-        "stack": "Flutter, Dart, SQLite (sqflite), flutter_map / OpenStreetMap",
-        "summary": (
-            "Cross-platform expense tracker with local SQLite persistence, monthly/category "
-            "filtering, OpenStreetMap location picking, and audio feedback."
-        ),
-        "repo": "https://github.com/chobukiri/Expenses-Tracker-",
-    },
-    {
-        "name": "Digital Twin Bot & Telemetry Hub",
-        "media": "digital-twin-bot",
-        "domain": "Mobile & Full-Stack",
-        "stack": "Python, Streamlit, Discord.py, Supabase, Git LFS",
-        "summary": (
-            "Autonomous portfolio bridge syncing Discord commands, GitHub commits, and "
-            "engineering logs into Supabase with live Streamlit views."
-        ),
-        "repo": "https://github.com/chobukiri/Digital-Twin-Bot",
-    },
-    {
-        "name": "Unity VR Racing Simulation",
-        "media": "vr-racing",
-        "domain": "Game Dev & VR",
-        "stack": "Unity, C#, Logitech G29 Steering Wheel",
-        "summary": (
-            "Driving simulation integrating physical steering wheel and pedal input with "
-            "vehicle handling and responsive camera feedback."
-        ),
-        "repo": None,
-    },
-    {
-        "name": "The Forest Promise (AR Storybook)",
-        "media": "forest-promise",
-        "domain": "AR & Spatial",
-        "stack": "Unity, AR",
-        "summary": (
-            "AR storybook made by a team of three. Scan a card and the story plays; an interaction "
-            "menu lets you play a mini-game or go to the next page."
-        ),
-        "repo": None,
-    },
-]
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -116,17 +46,6 @@ def load_public_email() -> str | None:
     """From the public contact fact: hide that fact and the Email me button goes too."""
     return portfolio_media.public_email()
 
-
-# Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
-QUICK_PROMPTS = {
-    "GitHub projects": "What projects has Gui built?",
-    "AR iOS car app": "What is the AR iOS automotive app?",
-    "FPS-Mutation": "What is FPS-Mutation?",
-    "Apr 2027 internship": "When is Gui available for an internship?",
-    "LinkedIn": "What is Gui's LinkedIn profile?",
-    "JobStreet": "What is Gui's JobStreet profile?",
-    "My profiles": "Where can I find Gui's LinkedIn and JobStreet profiles?",
-}
 
 # Public profile pages. The bot answers from the matching facts (topic contact); these buttons open them.
 PROFILE_LINKS = [

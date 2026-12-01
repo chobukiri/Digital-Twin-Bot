@@ -24,6 +24,8 @@ EXTRACT = "You turn Gui's answer to an interview question into facts"
 JOB_MATCH = "You compare a job description with facts about Gui Shi Jun"
 GITHUB = "You read one of Gui's GitHub repositories"
 GROUP = "You group short texts that mean the same"
+SITE = "You compare a portfolio site's text with Gui's facts"
+QUALITY = "You look at answers a portfolio assistant gave"
 SUGGEST = "You help a portfolio chatbot understand words"
 
 

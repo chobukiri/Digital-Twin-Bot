@@ -1,0 +1,94 @@
+# site_content.py
+"""What the site says that is written by hand: the project cards, the hero lines and the quick prompts.
+Kept apart from the page code, so the monthly check (freshness.py) can compare it with the facts.
+"""
+from __future__ import annotations
+
+STATUS_LINE = "Open to internships · from April 2027 · 12 weeks or longer"
+AVAILABLE_FROM = "Apr 2027"
+LENGTH = "12+ weeks"
+CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "Dart", "SQL"]
+ABOUT = (
+    "Final-semester Digital Media Technology student in Malaysia. I build games in Unity and "
+    "Unreal Engine 5, AR apps for iOS, and mobile and web tools. Browse my projects below, or ask "
+    "my Digital Twin (bottom right) anything about my work, skills and availability."
+)
+
+PROJECTS = [
+    {
+        "name": "AR Automotive Customizer (iOS & Unity)",
+        "media": "ar-automotive",  # its folder in assets/projects
+        "domain": "AR & Spatial",
+        "stack": "Swift, SwiftUI, ARKit, RealityKit, Blender USDZ / Unity",
+        "summary": (
+            "Interactive car customization app with real-time part swaps, live budget "
+            "calculation, and technical glossaries, with cross-platform Unity porting in progress."
+        ),
+        "repo": "https://github.com/chobukiri/AR-iOS-Automotive-Application",
+    },
+    {
+        "name": "Escape From Mutation (FPS-Mutation)",
+        "media": "fps-mutation",
+        "domain": "Game Dev & VR",
+        "stack": "Unreal Engine 5, Blueprints, Combat & Boss Mechanics",
+        "summary": (
+            "Three-level third-person shooter lab-escape game with gun and knife combat, built with a five-person team."
+        ),
+        "repo": "https://github.com/chobukiri/FPS-Mutation",
+    },
+    {
+        "name": "Expenses Tracker Mobile App",
+        "media": "expenses-tracker",
+        "domain": "Mobile & Full-Stack",
+        "stack": "Flutter, Dart, SQLite (sqflite), flutter_map / OpenStreetMap",
+        "summary": (
+            "Cross-platform expense tracker with local SQLite persistence, monthly/category "
+            "filtering, OpenStreetMap location picking, and audio feedback."
+        ),
+        "repo": "https://github.com/chobukiri/Expenses-Tracker-",
+    },
+    {
+        "name": "Digital Twin Bot & Telemetry Hub",
+        "media": "digital-twin-bot",
+        "domain": "Mobile & Full-Stack",
+        "stack": "Python, Streamlit, Discord.py, Supabase, Git LFS",
+        "summary": (
+            "Autonomous portfolio bridge syncing Discord commands, GitHub commits, and "
+            "engineering logs into Supabase with live Streamlit views."
+        ),
+        "repo": "https://github.com/chobukiri/Digital-Twin-Bot",
+    },
+    {
+        "name": "Unity VR Racing Simulation",
+        "media": "vr-racing",
+        "domain": "Game Dev & VR",
+        "stack": "Unity, C#, Logitech G29 Steering Wheel",
+        "summary": (
+            "Driving simulation integrating physical steering wheel and pedal input with "
+            "vehicle handling and responsive camera feedback."
+        ),
+        "repo": None,
+    },
+    {
+        "name": "The Forest Promise (AR Storybook)",
+        "media": "forest-promise",
+        "domain": "AR & Spatial",
+        "stack": "Unity, AR",
+        "summary": (
+            "AR storybook made by a team of three. Scan a card and the story plays; an interaction "
+            "menu lets you play a mini-game or go to the next page."
+        ),
+        "repo": None,
+    },
+]
+
+# Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
+QUICK_PROMPTS = {
+    "GitHub projects": "What projects has Gui built?",
+    "AR iOS car app": "What is the AR iOS automotive app?",
+    "FPS-Mutation": "What is FPS-Mutation?",
+    "Apr 2027 internship": "When is Gui available for an internship?",
+    "LinkedIn": "What is Gui's LinkedIn profile?",
+    "JobStreet": "What is Gui's JobStreet profile?",
+    "My profiles": "Where can I find Gui's LinkedIn and JobStreet profiles?",
+}

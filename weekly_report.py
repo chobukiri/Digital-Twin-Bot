@@ -97,9 +97,9 @@ def last_days(days: int = 7) -> tuple[date, date]:
     return today - timedelta(days=days - 1), today
 
 
-def due() -> bool:
+def due(job: str = JOB) -> bool:
     """Once for every finished week: on Monday, or at the first start after it."""
-    last = background.last_day(JOB)
+    last = background.last_day(job)
     return last is None or last < monday(limits_store.today())
 
 
@@ -153,6 +153,15 @@ def _people() -> list[dict[str, Any]]:
         return []
 
 
+def visitors_known() -> tuple[set[str], list[str]]:
+    """(sessions of the owner's own test visits, every introduced name and company)"""
+    people = _people()
+    tests = {p["session_id"] for p in people
+             if any((p.get(k) or "").strip().lower() in _TEST_NAMES for k in ("name", "company"))}
+    names = [n.strip() for p in people for n in (p.get("name"), p.get("company")) if n and len(n.strip()) > 1]
+    return tests, names
+
+
 def _is_test(question: str) -> bool:
     return bool(_TEST_RE.match(question or ""))
 
@@ -165,9 +174,9 @@ def _worth_counting(text: str) -> bool:
 # ---------------------------------------------------------------------------
 # Grouping
 # ---------------------------------------------------------------------------
-def scrub(text: str, names: list[str]) -> str:
+def scrub(text: str, names: list[str], limit: int = 200) -> str:
     """What the model may see of a visitor's text: no names, companies, emails, links or phone numbers."""
-    out = _CONTACT_RE.sub("…", untrusted.clean(text, 200))
+    out = _CONTACT_RE.sub("…", untrusted.clean(text, limit))
     for name in sorted(names, key=len, reverse=True):
         out = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", "…", out, flags=re.IGNORECASE)
     return " ".join(_INTRO_RE.sub("… ", out).split())
@@ -283,10 +292,7 @@ def _missing(first: date, last: date) -> list[Group]:
 
 def collect(period: tuple[date, date]) -> Report:
     first, last = period
-    people = _people()
-    tests = {p["session_id"] for p in people
-             if any((p.get(k) or "").strip().lower() in _TEST_NAMES for k in ("name", "company"))}
-    names = [n.strip() for p in people for n in (p.get("name"), p.get("company")) if n and len(n.strip()) > 1]
+    tests, names = visitors_known()
     report = Report(first, last)
 
     messages = _messages(first, last, tests)

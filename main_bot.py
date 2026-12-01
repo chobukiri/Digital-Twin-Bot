@@ -21,6 +21,7 @@ import console_power
 import console_chat
 import console_interview
 import console_cards
+import console_checks
 import console_jobs
 import console_limits
 import console_live
@@ -138,6 +139,18 @@ async def on_interaction(interaction: discord.Interaction):
             await console_cards.handle_fact_interaction(interaction, area, action, rest)
         except Exception as exc:
             logger.exception("Fact card %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}"
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
+        return
+
+    if area in ("chk", "chkm"):  # the monthly "still right?" cards (M3.6)
+        try:
+            await console_checks.handle(interaction, area, action, rest)
+        except Exception as exc:
+            logger.exception("Check card %s failed", custom_id)
             text = f"❌ Something went wrong: {type(exc).__name__}"
             if interaction.response.is_done():
                 await interaction.followup.send(text, ephemeral=True)

@@ -20,6 +20,7 @@ import twin_write
 import console_state as state
 import console_power
 import console_chat
+import console_checks
 import console_github
 import console_interview
 import console_jobs
@@ -69,6 +70,10 @@ async def handle_twin_command(message: discord.Message, cmd: str, arg: str) -> b
 
     if cmd == "!report":  # the last 7 days (M3.5)
         await console_weekly.command(message.channel)
+        return True
+
+    if cmd == "!check":  # facts, the site's text and answer quality (M3.6)
+        await console_checks.command(message.channel)
         return True
 
     if cmd == "!jobs":  # the job scopes visitors sent (sql/23)
