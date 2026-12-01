@@ -11,8 +11,8 @@ import site_content
 # ── Domain colour accents ──────────────────────────────────────────────────
 DOMAIN_COLORS = {
     "AR & Spatial":        {"bg": "#EEF0FF", "accent": "#4F46E5", "icon": "🕶️"},
-    "Game Dev & VR":       {"bg": "#FFF0F7", "accent": "#E056A0", "icon": "🎮"},
-    "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#16A34A", "icon": "📱"},
+    "Game Dev & VR":       {"bg": "#FFF0F7", "accent": "#B3266F", "icon": "🎮"},
+    "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#15803D", "icon": "📱"},
 }
 
 def apply_styles():
@@ -35,7 +35,7 @@ def apply_styles():
         /* Extra outer bottom space so the page can scroll past the board */
         [data-testid="stAppViewContainer"] > .main,
         [data-testid="stMain"] {
-            padding: 2.5rem 1.5rem 14rem 1.5rem;
+            padding: 2.5rem 1.5rem 9rem 1.5rem;
         }
 
         /* ── 2. Floating white interactive board ─────────────────────────── */
@@ -45,19 +45,19 @@ def apply_styles():
             border-radius: 24px;
             border: 1px solid rgba(24, 24, 27, 0.08);
             box-shadow: 0 24px 64px rgba(45, 30, 70, 0.10);
-            padding: 3rem 3.25rem 6rem 3.25rem !important;
-            margin: 0 auto 6rem auto;
+            padding: 3rem 3.25rem 2.5rem 3.25rem !important;
+            margin: 0 auto 1rem auto;
         }
 
         @media (max-width: 768px) {
             [data-testid="stAppViewContainer"] > .main,
             [data-testid="stMain"] {
-                padding: 1rem 0.75rem 10rem 0.75rem;
+                padding: 1rem 0.75rem 8rem 0.75rem;
             }
             .block-container {
                 border-radius: 18px;
-                padding: 1.75rem 1.25rem 4.5rem 1.25rem !important;
-                margin-bottom: 4rem;
+                padding: 1.75rem 1.25rem 1.75rem 1.25rem !important;
+                margin-bottom: 1rem;
             }
         }
 
@@ -141,7 +141,7 @@ def apply_styles():
             margin: 0 0 1.4rem 0;
         }
 
-        .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.2rem; }
+        .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.8rem; }
         .hero-btn {
             display: inline-flex; align-items: center;
             padding: 0.6rem 1.25rem; border-radius: 12px;
@@ -188,7 +188,7 @@ def apply_styles():
         .email-links a:hover { text-decoration: underline; }
         .email-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
         .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(24, 24, 27, 0.18); }
-        .hero-hint { font-size: 1.02rem; color: #52525B; }
+        .hero-hint { flex: 1 1 100%; font-size: 1.02rem; color: #52525B; }
 
         /* ── 5. Tech bubbles: a box of tools to drag around (design.render_hero) ── */
         .tech-playground {
@@ -234,8 +234,18 @@ def apply_styles():
             .hero-grid { grid-template-columns: 1fr; gap: 1.5rem; }
             .tech-playground { height: 300px; }
         }
+        @media (max-width: 640px) { /* smaller, so the projects come sooner */
+            .tech-playground { height: 210px; }
+            .tech-bubble { width: calc(var(--d) * 0.7); height: calc(var(--d) * 0.7); font-size: 0.72rem; }
+        }
 
         /* ── 6. Stat cards row ───────────────────────────────────────────── */
+        .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+        @media (max-width: 768px) {
+            .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+            .stat-row .stat-card { padding: 0.8rem 0.6rem; }
+            .stat-row .stat-number { font-size: 1.7rem; }
+        }
         .stat-card {
             background: linear-gradient(135deg, #F9F7FF 0%, #FFF0FA 100%);
             border: 1px solid rgba(109,74,255,0.15);
@@ -310,7 +320,7 @@ def apply_styles():
             background: #FCFBFA;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
             margin-bottom: 0.6rem;
-            min-height: 236px;
+            min-height: 286px;
         }
 
         .proj-card:hover {
@@ -326,7 +336,16 @@ def apply_styles():
         .proj-body {
             padding: 1.2rem 1.4rem;
             flex: 1;
+            display: flex; flex-direction: column; align-items: flex-start;
         }
+        .proj-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: auto; padding-top: 1rem; }
+        .proj-link {
+            padding: 0.4rem 0.9rem; border-radius: 10px; font-size: 0.98rem; font-weight: 700;
+            color: #4F35C7 !important; background: #FFFFFF; border: 1.5px solid rgba(109, 74, 255, 0.35);
+            text-decoration: none !important; transition: border-color 0.15s ease;
+        }
+        .proj-link:hover { border-color: #6D4AFF; }
+        .proj-link:focus-visible, .hero-btn:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 2px; }
 
         .proj-title {
             font-size: 1.3rem;
@@ -415,7 +434,6 @@ def apply_styles():
             font-weight: 500;
         }
 
-        .bottom-spacer { height: 220px; }
         </style>
         """
     )
@@ -429,14 +447,14 @@ TECH_BUBBLES = [
     ("Unreal<br>Engine 5", "#0D2335", "#E6EEFF", 108),
     ("C#", "#7A2F74", "#F5E6FF", 70),
     ("C++", "#00599C", "#E3F0FB", 72),
-    ("Swift &amp;<br>ARKit", "#D9541E", "#FFEDE4", 100),
+    ("Swift &amp;<br>ARKit", "#AD3F12", "#FFEDE4", 100),
     ("RealityKit", "#4F46E5", "#ECEBFF", 100),
-    ("Flutter /<br>Dart", "#0175C2", "#E2F2FF", 94),
+    ("Flutter /<br>Dart", "#015A99", "#E2F2FF", 94),
     ("Python", "#2F6A9A", "#E8F1FA", 84),
-    ("Supabase", "#1F9D63", "#E2F8EE", 94),
-    ("Blender", "#C25E00", "#FFF0DE", 88),
+    ("Supabase", "#12693F", "#E2F8EE", 94),
+    ("Blender", "#954700", "#FFF0DE", 88),
     ("Meta<br>Quest", "#1C2B5A", "#E8ECF8", 84),
-    ("Streamlit", "#C53948", "#FFE9EC", 92),
+    ("Streamlit", "#AE2A39", "#FFE9EC", 92),
 ]
 
 _BUBBLES_JS = """
@@ -456,9 +474,10 @@ _BUBBLES_JS = """
     let W = root.clientWidth, H = root.clientHeight;
     const cols = Math.max(1, Math.round(Math.sqrt(els.length * W / Math.max(H, 1))));
     const rows = Math.ceil(els.length / cols);
+    const scale = window.matchMedia("(max-width: 640px)").matches ? 0.7 : 1;  // as in the styles
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     const bs = els.map((el, i) => {
-      const r = (parseFloat(el.style.getPropertyValue("--d")) || el.offsetWidth) / 2;
+      const r = (parseFloat(el.style.getPropertyValue("--d")) || el.offsetWidth) / 2 * scale;
       const a = Math.random() * Math.PI * 2, s = reduce ? 0 : 16 + Math.random() * 14;
       return { el, r, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: null,
                x: clamp(((i % cols) + 0.5) * W / cols, r, W - r),
@@ -606,6 +625,8 @@ _EMAIL_JS = """
 
 def render_hero(email: str | None = None, cv: Path | None = None):
     mail = '<button type="button" class="hero-btn second" data-email-open>Email me ✉</button>' if email else ""
+    profiles = "".join(f'<a class="hero-btn second" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{label}</a>'
+                       for label, url in site_content.PROFILE_LINKS)
     bubbles = "".join(
         f'<span class="tech-bubble" style="--d:{d}px;color:{fg};background:{bg};border-color:{fg}2E;">{label}</span>'
         for label, fg, bg, d in TECH_BUBBLES
@@ -623,6 +644,7 @@ def render_hero(email: str | None = None, cv: Path | None = None):
               </p>
               <div class="hero-links">
                 <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
+                {profiles}
                 {mail}
                 <span class="hero-hint">💬 Questions? The Digital Twin answers from my own notes.</span>
               </div>
@@ -643,22 +665,11 @@ def render_hero(email: str | None = None, cv: Path | None = None):
 
 
 def render_stat_row(repo_count: int, lang_count: int):
-    c1, c2, c3, c4 = st.columns(4)
-    for col, num, label in [
-        (c1, str(repo_count), "GitHub Repos"),
-        (c2, str(lang_count), "Core Languages"),
-        (c3, site_content.AVAILABLE_FROM, "Available From"),
-        (c4, site_content.LENGTH, "Internship Length"),
-    ]:
-        with col:
-            st.html(
-                f"""
-                <div class="stat-card">
-                    <div class="stat-number">{html.escape(num)}</div>
-                    <div class="stat-label">{html.escape(label)}</div>
-                </div>
-                """
-            )
+    stats = [(str(repo_count), "GitHub repos"), (str(lang_count), "Core languages"),
+             (site_content.AVAILABLE_FROM, "Available from"), (site_content.LENGTH, "Internship length")]
+    st.html('<div class="stat-row">' + "".join(
+        f'<div class="stat-card"><div class="stat-number">{html.escape(num)}</div>'
+        f'<div class="stat-label">{html.escape(label)}</div></div>' for num, label in stats) + "</div>")
 
 
 def render_project_card(proj: dict) -> None:
@@ -674,6 +685,10 @@ def render_project_card(proj: dict) -> None:
     tag_style = f"background:{bg};color:{accent};border:1px solid {accent}33;"
     chips = "".join(f'<span class="proj-chip">{html.escape(t.strip())}</span>'
                     for t in proj["stack"].split(",") if t.strip())
+    links = "".join(f'<a class="proj-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
+                    f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
+                    for text, url in (("Open on GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url)
+    links = f'<div class="proj-links">{links}</div>' if links else ""
     st.html(
         f"""
         <div class="proj-card">
@@ -684,17 +699,11 @@ def render_project_card(proj: dict) -> None:
                 <div class="proj-summary">{html.escape(proj['summary'])}</div>
                 {part}
                 <div class="proj-chips">{chips}</div>
+                {links}
             </div>
         </div>
         """
     )
-    with st.container(horizontal=True, gap="small"):
-        if proj.get("repo"):
-            st.link_button("Open on GitHub ↗", proj["repo"])
-        else:
-            st.caption("No public repository yet.")
-        if media.video_url:
-            st.link_button("Watch the video ↗", media.video_url)
     if len(media.images) > 1 or media.clips:
         with st.expander("More pictures and clips"):  # not a popover: design pins those to the corner
             for image in media.images[1:]:
@@ -762,6 +771,13 @@ def render_scroll_character_script():
             transform: scale(1.06);
             box-shadow: 0 18px 38px rgba(68, 38, 120, 0.36) !important;
         }
+
+        /* Only the robot shows: no arrow, and the words are for screen readers. */
+        [data-testid="stPopoverButton"] [data-testid="stMarkdownContainer"] {
+            position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+        }
+        [data-testid="stPopoverButton"] [data-testid="stIconMaterial"] { font-size: 2rem !important; color: #FFFFFF; }
+        [data-testid="stPopoverButton"] > div > [aria-hidden="true"] { display: none !important; }  /* the arrow */
 
         /* ── The chat panel inside the 🤖 popover (app.py `_twin_panel`) ── */
         /* The popover uses the screen's height (above the 🤖 button). Everything from it down to the
@@ -883,11 +899,13 @@ def render_scroll_character_script():
         }
         /* The job forms take the chat's place and scroll with it. */
         .st-key-job_fields_row > div { flex: 1 1 200px !important; min-width: 0; }
-        /* "Chat with Gui" while the visitor has to wait: still red, just faded. */
-        .st-key-call_gui_btn button:disabled {
+        /* "Chat with Gui" stays red, so it stands out from the site's purple; faded while the visitor has to wait. */
+        .st-key-call_gui_btn button {
             background-color: rgb(197, 57, 72) !important;
             border-color: rgb(197, 57, 72) !important;
             color: #FFFFFF !important;
+        }
+        .st-key-call_gui_btn button:disabled {
             opacity: 0.42;
             cursor: not-allowed;
         }
@@ -992,7 +1010,3 @@ def render_scroll_character_script():
         """,
         unsafe_allow_javascript=True,
     )
-
-
-def render_bottom_space():
-    st.html('<div class="bottom-spacer"></div>')

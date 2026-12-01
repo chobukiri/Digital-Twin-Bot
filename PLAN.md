@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live.** Tests: 1048 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
+Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live.** Tests: 1073 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -416,7 +416,9 @@ Found on the way, not fixed: `--scroll-bob` and `--scroll-progress` always stay 
 
 **Visitor names and tidy cards (2026-11-30, owner request; personal links rejected).** A permanent number per browser (`visitors` table; "returning, visit N" counts days) instead of the day's order; an optional **Introduce yourself** form (name, company; only after a message that day, 5 changes a day, never in a prompt, shown inert, cleared by Delete chat) on cards, pings, live headers and thread names; an hour after a visitor was last here their card asks **Delete / Keep** (no ping; Delete also closes an open request); Discord calls retry on 429 (and 5xx for non-POST). The chat panel is now a flex column, so only the chat scrolls whatever rows are added. Needs **`sql/22_visitor_names.sql` first, then a redeploy**. Code: `visitor_intro.py`, `app.py`, `desk.ts`, `live.ts`, `index.ts`. Tests: `tests/test_visitor_intro.py`, Deno (65 in all); the SQL was also run in PGlite.
 
-**Profiles (2026-11-30).** LinkedIn and JobStreet are public facts #45 and #46 (contact); asking about them, or the quick prompts, shows buttons that open them (`PROFILE_LINKS` in `app.py`: a changed link must be changed in both places). Links only: no API, no reading of the profiles.
+**Profiles (2026-11-30).** LinkedIn and JobStreet are public facts #45 and #46 (contact); asking about them, or the quick prompts, shows buttons that open them (`PROFILE_LINKS` in `site_content.py`: a changed link must be changed in both places). Links only: no API, no reading of the profiles.
+
+**Site review (2026-12-01, owner: "do all").** LinkedIn and JobStreet in the hero; cards in the same order on a phone, links inside the card, no "No public repository yet"; stats two per row and smaller bubbles on a phone; a larger robot with a name for screen readers; the mini-game shuffles and preselects nothing; `.streamlit/config.toml` (light theme, purple; "Chat with Gui" stays red); darker labels; less empty space at the bottom; plainer Skills labels; repositories named `*.md` aren't counted; `PROFILE_LINKS` is in `site_content.py`. Tests: `tests/test_site_page.py`. The pictures, CV and "My part" are still the biggest gap.
 
 **Editor (2026-11-30).** `tsconfig.json` and `supabase/editor-types.d.ts` are for VS Code only (Deno names); not deployed.
 

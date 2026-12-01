@@ -1,5 +1,6 @@
 # app.py
 import math
+import random
 import re
 import os
 import time
@@ -21,7 +22,7 @@ import live_chat  # noqa: E402
 import portfolio_media  # noqa: E402
 import visitor_id  # noqa: E402
 import visitor_intro  # noqa: E402
-from site_content import CORE_LANGUAGES, PROJECTS, QUICK_PROMPTS  # noqa: E402
+from site_content import CORE_LANGUAGES, PROFILE_LINKS, PROJECTS, QUICK_PROMPTS  # noqa: E402
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(
@@ -47,11 +48,6 @@ def load_public_email() -> str | None:
     return portfolio_media.public_email()
 
 
-# Public profile pages. The bot answers from the matching facts (topic contact); these buttons open them.
-PROFILE_LINKS = [
-    ("LinkedIn ↗", "https://www.linkedin.com/in/shijun0909"),
-    ("JobStreet ↗", "https://my.jobstreet.com/profiles/gui-shijun-gsckr8mz2v"),
-]
 PROFILE_WORDS = re.compile(r"linkedin|jobstreet|profile", re.IGNORECASE)
 
 
@@ -87,30 +83,30 @@ with tab_projects:
         label_visibility="collapsed",
     )
     filtered = [p for p in PROJECTS if domain in (None, "All") or p["domain"] == domain]
-    columns = st.columns(2, gap="medium")
-    for i, proj in enumerate(filtered):
-        with columns[i % 2]:
-            design.render_project_card(proj)
+    # A row at a time, so a phone (one column) shows them in this order too.
+    for start in range(0, len(filtered), 2):
+        for column, proj in zip(st.columns(2, gap="medium"), filtered[start:start + 2]):
+            with column:
+                design.render_project_card(proj)
 
 # --- SKILLS & STACK ---
 with tab_stack:
     col1, col2 = st.columns(2, gap="large")
     with col1:
-        st.markdown("### 💻 Development Stack")
-        design.render_stack_card("🎮", "Game Engines", ["Unity 2022.3 LTS", "Unity 6", "Unreal Engine 5"])
+        st.markdown("### 💻 Development stack")
+        design.render_stack_card("🎮", "Game engines", ["Unity 2022.3 LTS", "Unity 6", "Unreal Engine 5"])
         design.render_stack_card("📝", "Languages", CORE_LANGUAGES)
-        design.render_stack_card("📦", "Frameworks & SDKs", ["ARKit", "RealityKit", "AR Foundation", "Flutter", "Streamlit", "Supabase"])
+        design.render_stack_card("📦", "Frameworks and SDKs", ["ARKit", "RealityKit", "AR Foundation", "Flutter", "Streamlit", "Supabase"])
     with col2:
-        st.markdown("### ⚙️ Setup & Hardware")
-        design.render_stack_card("🖥️", "Primary Terminal", ["Custom VS Code IDE (Windows)"])
-        design.render_stack_card("📱", "Always-On Interface", ["Repurposed iPhone 8"])
-        design.render_stack_card("🔔", "Mobile Alerts", ["Galaxy S26 Ultra", "iPad Mini 7"])
-        design.render_stack_card("🕹️", "VR & Testing Rig", ["Meta Quest", "Logitech G29 Wheel"])
+        st.markdown("### ⚙️ Setup and devices")
+        design.render_stack_card("🖥️", "Computers and editor", ["Windows PC", "macOS", "VS Code"])
+        design.render_stack_card("📱", "Phones and tablet", ["iPhone 8", "iPad Mini 7", "Galaxy S26 Ultra"])
+        design.render_stack_card("🕹️", "VR and driving rig", ["Meta Quest", "Logitech G29 wheel"])
 
 # --- MINI-GAME ---
 with tab_game:
     st.subheader("Quick Stack Match")
-    st.caption("Match each requirement to the tool Gui used for it.")
+    st.caption("Match each requirement to the tool I used for it.")
 
     challenges = [
         ("Real-time iOS 3D USDZ rendering & AR plane tracking", "RealityKit & ARKit"),
@@ -118,16 +114,19 @@ with tab_game:
         ("A cloud database with row-level security behind a live site", "Supabase"),
         ("Steering wheel & pedal input in a driving build", "Logitech G29"),
     ]
-    options = [ans for _, ans in challenges]
-
     if "game_idx" not in st.session_state:
         st.session_state.game_idx = 0
+        st.session_state.game_order = random.sample(range(len(challenges)), len(challenges))
+        st.session_state.game_seed = random.random()
         st.session_state.game_round = 0
         st.session_state.score = 0
         st.session_state.streak = 0
         st.session_state.feedback = ""
 
-    prompt, correct_ans = challenges[st.session_state.game_idx]
+    prompt, correct_ans = challenges[st.session_state.game_order[st.session_state.game_idx]]
+    # Another order every round, but the same one while a round lasts.
+    options = [ans for _, ans in challenges]
+    random.Random(f"{st.session_state.game_seed}-{st.session_state.game_round}").shuffle(options)
     m1, m2, m3 = st.columns(3)
     m1.metric("Score", st.session_state.score)
     m2.metric("Streak", st.session_state.streak)
@@ -137,24 +136,23 @@ with tab_game:
     choice = st.radio(
         "Select the matching tool/tech:",
         options,
+        index=None,
         key=f"stack_choice_{st.session_state.game_round}",
     )
 
-    b1, b2 = st.columns([1, 1])
-    with b1:
-        if st.button("Submit Answer", type="primary"):
+    with st.container(horizontal=True, gap="small"):
+        if st.button("Submit answer", type="primary", disabled=choice is None):
             if choice == correct_ans:
                 st.session_state.score += 10
                 st.session_state.streak += 1
                 st.session_state.feedback = f"✅ Correct! `{correct_ans}` fits that requirement."
             else:
                 st.session_state.streak = 0
-                st.session_state.feedback = f"❌ Not quite — expected `{correct_ans}`."
+                st.session_state.feedback = f"❌ Not quite. The match is `{correct_ans}`."
             st.session_state.game_idx = (st.session_state.game_idx + 1) % len(challenges)
             st.session_state.game_round += 1
             st.rerun()
-    with b2:
-        if st.button("Reset Game"):
+        if st.button("Start again"):
             st.session_state.game_idx = 0
             st.session_state.game_round += 1
             st.session_state.score = 0
@@ -645,8 +643,5 @@ def _footnote(slot, usage) -> None:
                  "left. Gui can read the questions asked here, to improve the answers.")
 
 
-with st.popover("🤖"):
+with st.popover("Open the Digital Twin chat", icon=":material/smart_toy:"):
     _twin_panel()
-
-# 5. Extra Bottom Scroll Runway
-design.render_bottom_space()

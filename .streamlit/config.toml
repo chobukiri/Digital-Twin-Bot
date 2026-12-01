@@ -1,0 +1,4 @@
+# The site's colours (no secrets here; those are in secrets.toml, which is ignored by git).
+[theme]
+base = "light"
+primaryColor = "#6D4AFF"

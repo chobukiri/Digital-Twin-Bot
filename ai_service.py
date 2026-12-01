@@ -80,9 +80,11 @@ def fetch_public_repos() -> list[dict[str, Any]] | None:
 
 
 def fetch_public_repo_count() -> int | None:
-    """Number of public non-fork repos, or None if GitHub is unreachable."""
+    """Number of public non-fork project repos, or None if GitHub is unreachable."""
     repos = fetch_public_repos()
-    return len(repos) if repos is not None else None
+    if repos is None:
+        return None
+    return sum(not str(r.get("name") or "").lower().endswith(".md") for r in repos)  # "README.md" is a page, not a project
 
 
 OFF_REPLY = "Gui has switched the assistant off for now, so I can't answer."

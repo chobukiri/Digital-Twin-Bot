@@ -21,8 +21,8 @@ PROJECTS = [
         "domain": "AR & Spatial",
         "stack": "Swift, SwiftUI, ARKit, RealityKit, Blender USDZ / Unity",
         "summary": (
-            "Interactive car customization app with real-time part swaps, live budget "
-            "calculation, and technical glossaries, with a cross-platform Unity port explored."
+            "Interactive car customization app with real-time part swaps, live budget calculation "
+            "and technical glossaries. A cross-platform Unity port was explored as well."
         ),
         "repo": "https://github.com/chobukiri/AR-iOS-Automotive-Application",
     },
@@ -51,7 +51,7 @@ PROJECTS = [
         "name": "Digital Twin Bot",
         "media": "digital-twin-bot",
         "domain": "Mobile & Full-Stack",
-        "stack": "Python, Streamlit, Discord.py, Supabase, Git LFS",
+        "stack": "Python, Streamlit, Discord.py, Supabase",
         "summary": (
             "Portfolio assistant that answers visitors from approved notes, with a Discord console for "
             "managing facts, chats and job scopes, backed by Supabase."
@@ -80,6 +80,13 @@ PROJECTS = [
         ),
         "repo": None,
     },
+]
+
+# Public profile pages: the hero's buttons, and the buttons in the chat when a visitor asks. The bot answers
+# from the matching facts (topic contact), so a changed link must be changed in both places.
+PROFILE_LINKS = [
+    ("LinkedIn ↗", "https://www.linkedin.com/in/shijun0909"),
+    ("JobStreet ↗", "https://my.jobstreet.com/profiles/gui-shijun-gsckr8mz2v"),
 ]
 
 # Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
