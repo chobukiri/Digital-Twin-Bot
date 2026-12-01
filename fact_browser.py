@@ -94,7 +94,7 @@ def load(screen: Screen) -> Page:
     everything = len(rows) if screen.vis == "a" and screen.topic == "all" else None
     if screen.query:
         words = screen.query.split()
-        rows = [r for r in rows if all(w in plain(r["text"]).lower() for w in words)]
+        rows = [r for r in rows if all(w in plain(r["text"]).lower() or w == str(r["id"]) for w in words)]  # a word or its number
     rows = sorted(rows, key=lambda r: (r["topic"], r["id"]))
     pages = max(1, -(-len(rows) // PAGE_SIZE))
     page = min(screen.page, pages - 1)

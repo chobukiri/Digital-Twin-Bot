@@ -115,8 +115,8 @@ class SearchModal(discord.ui.Modal):
     def __init__(self, screen: fact_browser.Screen):
         super().__init__(title="Search the facts", custom_id=_form_id("search", screen))
         self.add_item(discord.ui.TextInput(
-            label="Words to look for", custom_id="q", max_length=fact_browser.MAX_QUERY, required=False,
-            default=screen.query or None, placeholder="e.g. pizza"))
+            label="Words or a fact number", custom_id="q", max_length=fact_browser.MAX_QUERY, required=False,
+            default=screen.query or None, placeholder="e.g. pizza or 18"))
 
 
 class CategoryModal(discord.ui.Modal):

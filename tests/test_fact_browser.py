@@ -263,3 +263,10 @@ def test_every_screen_fits_discords_limits(bot, db):
     press(bot, find(msg, "clear"), msg)
     press(bot, find(msg, "open"), msg, values=["5"])
     assert len(msg.content) <= 2000 and all(len(c.custom_id) <= 100 for c in msg.view.children)
+
+@pytest.mark.parametrize("query, ids", [("18", [18, 30]), ("#18", [18, 30]), ("1", [30]), ("30", [30]), ("7", []), ("18 unity", [18])])
+def test_search_by_number(db, query, ids):
+    add_fact(db, "Gui works with Unity.", id=18)
+    add_fact(db, "Gui finished 18 levels.", id=30)
+    page = fact_browser.load(Screen(query=fact_browser.clean_query(query)))
+    assert [f["id"] for f in page.rows] == ids
