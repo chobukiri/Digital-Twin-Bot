@@ -9,6 +9,7 @@ Put files in these folders, then commit and push. The site shows them by itself.
 | `projects/expenses-tracker/` | Expenses Tracker |
 | `projects/digital-twin-bot/` | Digital Twin Bot |
 | `projects/vr-racing/` | Unity VR Racing Simulation |
+| `projects/forest-promise/` | The Forest Promise (AR storybook) |
 | `cv/` | Your CV (one PDF) |
 
 In a project folder:

@@ -88,6 +88,17 @@ PROJECTS = [
         ),
         "repo": None,
     },
+    {
+        "name": "The Forest Promise (AR Storybook)",
+        "media": "forest-promise",
+        "domain": "AR & Spatial",
+        "stack": "Unity, AR",
+        "summary": (
+            "AR storybook made by a team of three. Scan a card and the story plays; an interaction "
+            "menu lets you play a mini-game or go to the next page."
+        ),
+        "repo": None,
+    },
 ]
 
 

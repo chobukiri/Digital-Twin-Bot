@@ -222,7 +222,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 **Owner actions still open** (checked 2026-11-29; every setup step for sql/08-17, the edge function, Twin Power, #twin-live and the presence intent is done):
 - ~~Add a public contact fact~~ done 2026-11-29 (#44, email, public). The question list now expects it answered.
 - Caps are lowered (done: 100 a day, 2,000 a month, 20 per visitor, idle 10 minutes). The owner's own console chat uses the same Gemini quota. Junk facts #42/#43 are deleted (done).
-- **Merge `twin-console` into `main`.** Visitors to the GitHub repository see `main` first, and it is 78+ commits behind. The host can stay on `twin-console`. Push after each session.
+- ~~Merge `twin-console` into `main`~~ done 2026-12-01 (`1f43263`). The host stays on `twin-console`; merge again after larger changes.
 - Make sure the old keys are deleted at the providers, not just replaced: the old GitHub token and the old Gemini key.
 - Optional: replace the Supabase **publishable** key (`SUPABASE_KEY`). Low risk by design, but it was in a screenshot.
 - **Pronouns.** Visitor answers don't assume pronouns for Gui (they repeat the name or use "they"). A one-line change in `twin_core._audience_line` if you want a specific one.
@@ -234,8 +234,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 1. **Live checks still open** (owner, a few minutes each): **A good fit?** with **Compare**, then **Send this to Gui**; `!jobs` and its menu; Chat with Gui with **Accept** (only Not now was tried); a **"yes"** follow-up through the live page; the **"Delete this card?"** question an hour after a test visitor leaves.
 2. **Owner content (the most useful thing now, interviewers see it first):** screenshots and "My part" per project (`assets/README.md`; FPS-Mutation first), each "My part" also saved as a public fact; the CV, shown to Claude **before** it is pushed (public repository: no phone number, address, IC number or referees).
-3. **Owner actions** above (old keys, merge to `main`, now 87 commits behind), and `python tools/post_discord_guide.py` to refresh the pinned guide (it now mentions job scopes and `!jobs`).
-4. **Milestone 3 goes on** (the small fixes are done): M3.4, M3.5, M3.6 in that order. All questions are answered ("Open questions: answered"). Before M3.4: the README and the Forest Promise details.
+3. **Owner actions** above (old keys; `main` is merged, 2026-12-01), and `python tools/post_discord_guide.py` to refresh the pinned guide (it now mentions job scopes and `!jobs`).
+4. **Milestone 3 goes on** (the small fixes are done): M3.4, M3.5, M3.6 in that order. All questions are answered ("Open questions: answered"). Before M3.4: the Forest Promise fact.
 5. **Then:** the cleanup (retire `!teach`, `twin_memory.py`, `twin_memory.json`), the owner dashboard, and perhaps a server for the bot ("Later").
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
@@ -314,15 +314,15 @@ Asked for by the owner: "any other functions that might be useful, like learning
 - **Owner steps: done** (sql/23, edge function, push, bot restarts). Live: the card, the ping, Interested and Delete… work; the test job is deleted. **Not tried live yet:** A good fit? (the database counts 0 comparisons on 2026-11-30), **Send this to Gui** after it, and the `!jobs` menu.
 
 ### Open questions: answered by the owner (2026-12-01)
-1. **README of Digital-Twin-Bot:** rewritten before M3.4; the owner reads it, then it is merged to `main` with the owner's OK.
-2. **The Forest Promise (Interactive AR, Unity):** a team project, to be added (card and public fact) with the owner's part stated clearly, like FPS-Mutation. Team of three; the owner did the design for the page; no pictures for now (owner, 2026-12-01). **Still needed:** what it is in one or two sentences, which page or screens, a link if there is one.
+1. **README of Digital-Twin-Bot:** rewritten and merged to `main` (done 2026-12-01).
+2. **The Forest Promise (Interactive AR, Unity):** a team project, to be added (card and public fact) with the owner's part stated clearly, like FPS-Mutation. Team of three; the owner did the design for the page; no pictures for now (owner, 2026-12-01). What it is (owner, 2026-12-01): an AR storybook made in Unity; the user scans a card and a story plays; an interaction menu lets them play a mini-game or go to the next page. The owner designed most of the pages, except the front page. No link and no pictures yet. The owner made the design, not the thinking and algorithm. Card, `assets/projects/forest-promise/my_part.txt` and README line added (2026-12-01). **Next:** the owner saves the public fact in #twin-console.
 3. **FPS-Mutation:** third-person shooter. The site and the facts were right; CLAUDE.md is corrected.
 4. **Modest wording:** only A good fit?; everything else stays as it is.
 5. **CV:** the file only. The bot doesn't read it.
 6. **Scroll bob:** left still; fix the scroll variables when the scroll-following character is built.
 
 ### Checked against the plan (2026-12-01)
-M3.1-M3.3 match it: 776 Python + 76 Deno tests, the one-file edge build is up to date, `run_question_list.py` all passed (20 questions, sql/23 access, a real comparison), no keys or `.env` in the repository, the live page shows the new version. Still open: no pictures, "My part" or CV in `assets/` yet; A good fit? is still at 0 real uses; `main` is 87 commits behind. The four small things found are **fixed (2026-12-01)**; 778 Python tests, the live question list all passed:
+M3.1-M3.3 match it: 776 Python + 76 Deno tests, the one-file edge build is up to date, `run_question_list.py` all passed (20 questions, sql/23 access, a real comparison), no keys or `.env` in the repository, the live page shows the new version. Still open: no pictures, "My part" or CV in `assets/` yet; A good fit? is still at 0 real uses; `main` is merged since. The four small things found are **fixed (2026-12-01)**; 778 Python tests, the live question list all passed:
 - **Streamlit's badge** (46 px high, only on the host): the chat button is at 54 px, its label at 64 px. The panel's height is `100vh - 134px` (chat 222 / 239 / 308 px at 1366x768, 390x844, 1600x1000).
 - **The "Ask my Digital Twin" label** never covers a stat card: beside the button, above it when it would cover one, hidden when both would (script in `design.py`). Measured with headless Edge while scrolling, also at 1280x720.
 - **"No AI reads it"** on Send a job: after a comparison (`job_compared`) it only says that no AI reads the contact details.
@@ -651,7 +651,7 @@ Decisions confirmed by the owner: **option A**, a local-only dashboard.
 
 ## Later (after Milestone 2)
 
-- **An always-on server for the Discord bot (asked 2026-11-30, not decided).** The site doesn't need it; only the PC bot does (Gui online, typed replies, forwarded questions, console). Measured on the PC: bot about 61 MB, so a 1 GB Linux VPS is plenty; the owner compared Hetzner and DigitalOcean (roughly RM20-25 a month; third-party prices, check them). Needs replacing: `start_bot.bat`, pythonw, the Windows sleep detection, and the "PC is on" wording of `/bot`; `.env` is copied over by hand, never through GitHub.
+- **An always-on server for the Discord bot (asked 2026-11-30 and 2026-12-01, not decided; the owner leans to a Raspberry Pi at home so the laptop can leave; not bought yet. Advice given: Pi 5 with 2 GB in a kit, wired to the router; 4 GB only if Docker or a database is planned).** Turn off / `start bot` / `/bot start` work unchanged on a Pi; only Quit needs the Pi (or a service that starts it again). The site doesn't need it; only the PC bot does (Gui online, typed replies, forwarded questions, console). Measured on the PC: bot about 61 MB, so a 1 GB Linux VPS is plenty; the owner compared Hetzner and DigitalOcean (roughly RM20-25 a month; third-party prices, check them). Needs replacing: `start_bot.bat`, pythonw, the Windows sleep detection, and the "PC is on" wording of `/bot`; `.env` is copied over by hand, never through GitHub.
 
 - Backup and export (`!export`)
 - Fact history (`!history <id>`)
