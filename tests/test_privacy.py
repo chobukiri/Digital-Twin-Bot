@@ -98,14 +98,12 @@ def test_b15_owner_chat_still_records_unknown_words(bot, db):
     assert [r["term"] for r in db.rows("unknown_terms")] == ["flibbertigibbet"]
 
 
-# --- P4: !teach is retired --------------------------------------------------------------------------
-def test_p4_teach_saves_nothing(bot, db, monkeypatch, tmp_path):
-    import twin_memory
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
-    run(bot.on_message(fake_message(OWNER_ID, bot.console, "!teach reply shorter | ok")))
-    assert "retired" in bot.console.texts[-1]
-    assert not (tmp_path / "twin_memory.json").exists()
-    assert db.rows("engineering_journal") == []
+# --- P4: the old commands are gone -----------------------------------------------------------------
+@pytest.mark.parametrize("text", ["!teach reply shorter | ok", "!journal a | b | c", "!vault Python | x | y", "!log a note"])
+def test_p4_the_old_commands_save_nothing(bot, db, llm, text):
+    run(bot.on_message(fake_message(OWNER_ID, bot.console, text)))
+    assert "don't know that command" in bot.console.texts[-1] and llm.calls == []
+    assert not any(op in ("insert", "update", "upsert") for _, _, op in db.log)
 
 
 # --- P1, P2: the public site never learns from visitors -------------------------------------------
@@ -120,9 +118,7 @@ def test_p1_site_chat_never_learns_from_visitors(db, llm, settings):
 
 
 def _site(monkeypatch, tmp_path):
-    import twin_memory
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30)
     at.run()
     assert not at.exception
@@ -154,10 +150,8 @@ def test_m25_the_public_key_cannot_read_or_add_analytics(db):
         supabase.table("analytics_log").insert({"event_type": "Visitor Chat", "topic_tag": "hi"}).execute()
 
 
-def test_m25_the_site_never_touches_analytics_and_has_no_vault_or_analytics_tab(monkeypatch, tmp_path, db, llm):
-    import twin_memory
+def test_m25_the_site_never_touches_analytics_and_has_no_vault_or_analytics_tab(db, llm):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     llm.on("Digital Twin", "Hello!")
     at = AppTest.from_file("../app.py", default_timeout=30)
     at.session_state["pending_twin_query"] = "What is FPS-Mutation?"

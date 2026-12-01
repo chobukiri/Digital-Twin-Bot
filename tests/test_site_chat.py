@@ -134,10 +134,8 @@ def test_site_chat_has_no_persona_or_hard_coded_portfolio():
         assert gone not in text, gone
 
 
-def test_site_page_answers_from_facts(site, llm, monkeypatch, tmp_path):
-    import twin_memory
+def test_site_page_answers_from_facts(site, llm):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     llm.on(ANSWER, {"reply": "Gui built FPS-Mutation with a five-person team.", "used_fact_ids": [15]})
     at = AppTest.from_file("../app.py", default_timeout=30)
     at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
@@ -149,7 +147,7 @@ def test_site_page_answers_from_facts(site, llm, monkeypatch, tmp_path):
     assert "five-person team" in messages[-1]["content"]
 
 
-def test_the_quick_prompts_have_a_title(db, monkeypatch):
+def test_the_quick_prompts_have_a_title(db):
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     assert not at.exception

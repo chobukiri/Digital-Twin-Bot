@@ -145,10 +145,8 @@ def test_other_visitors_never_see_gui_replies(world):
 
 
 # --- the page ----------------------------------------------------------------------------------------------
-def test_the_page_shows_gui_replies(world, monkeypatch, tmp_path):
-    import twin_memory
+def test_the_page_shows_gui_replies(world):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30)
     at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
     at.run()
@@ -162,10 +160,8 @@ def test_the_page_shows_gui_replies(world, monkeypatch, tmp_path):
     assert "**Gui is chatting with you now.**" in [c.value for c in at.caption]
 
 
-def test_the_page_does_not_poll_for_idle_visitors(world, monkeypatch, tmp_path):
-    import twin_memory
+def test_the_page_does_not_poll_for_idle_visitors(world, monkeypatch):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     calls = []
     monkeypatch.setattr(live_chat, "updates", lambda *a: calls.append(a))
     AppTest.from_file("../app.py", default_timeout=30).run()

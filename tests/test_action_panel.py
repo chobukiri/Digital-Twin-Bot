@@ -75,7 +75,7 @@ def test_more_and_back_switch_pages(bot):
     panel = _panel(bot)
     press(bot, "tw:cmd:more:0", panel)
     assert panel.content.startswith("🧰 **Action panel · more**")
-    assert button_id(panel, "tw:cmd:journal:") and button_id(panel, "tw:cmd:back:")
+    assert button_id(panel, "tw:cmd:report:") and button_id(panel, "tw:cmd:back:")
     press(bot, "tw:cmd:back:0", panel)
     assert panel.content == bot.console_menu.command_menu.MENU_TEXT and button_id(panel, "tw:cmd:interview:")
 

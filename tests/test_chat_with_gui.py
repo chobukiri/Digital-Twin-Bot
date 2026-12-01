@@ -168,10 +168,8 @@ def test_the_info_for_the_ping_has_the_latest_question(world):
 # --- the page ---------------------------------------------------------------------------------------------
 def _page(monkeypatch, tmp_path, session=None):
     """The site in a fresh browser tab. session: the id this browser keeps (a reload keeps it)."""
-    import twin_memory
     import visitor_id
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     if session:
         monkeypatch.setattr(visitor_id, "current", lambda: session)
     return AppTest.from_file("../app.py", default_timeout=30).run()

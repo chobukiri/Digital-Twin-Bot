@@ -24,9 +24,9 @@
 
 ## Data & Backend Architecture
 - **Supabase Tables:**
-  - `code_vault`: Code snippets, summaries, language tags, and GitHub commit/link updates.
-  - `analytics_log`: Command telemetry and visitor interaction events.
-  - `engineering_journal`: Development phases, core concepts, and key learnings.
+  - `facts`: what the assistant may say (public or owner only); `proposals`: cards waiting for the owner's decision.
+  - `chat_usage`, `chat_messages`, `visitors`, `visitor_questions`, `job_offers`: the website chat (see `sql/`).
+  - `code_vault`, `analytics_log`, `engineering_journal`: old tables, nothing writes or shows them any more (2026-12-01).
 - **Tracking Sheet:** *Digital Twin Development Log* (tracks phases, task descriptions, completion status, and overall progress).
 
 ## Current State & Immediate Priorities

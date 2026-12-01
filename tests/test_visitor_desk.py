@@ -111,9 +111,7 @@ def test_the_public_key_cannot_read_the_owners_status(world):
 
 
 def _page(monkeypatch, tmp_path):
-    import twin_memory
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     return AppTest.from_file("../app.py", default_timeout=30)
 
 

@@ -166,10 +166,6 @@ def invalidate_caches() -> None:
     _fact_word_cache.clear()
 
 
-# Backwards-compatible name used by earlier code.
-invalidate_alias_cache = invalidate_caches
-
-
 def _client_for(audience: str):
     return supabase_admin if audience == "owner" else supabase
 

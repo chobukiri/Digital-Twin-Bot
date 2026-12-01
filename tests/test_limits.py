@@ -233,10 +233,8 @@ def test_the_public_key_cannot_touch_the_counters(world):
     assert world.rows("chat_usage")[0]["extra"] == 0
 
 
-def test_the_site_page_uses_one_random_session(monkeypatch, tmp_path, world, llm):
-    import twin_memory
+def test_the_site_page_uses_one_random_session(world, llm):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30)
     at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
     at.run()
@@ -244,13 +242,11 @@ def test_the_site_page_uses_one_random_session(monkeypatch, tmp_path, world, llm
     assert len(sid) == 32 and world.rows("chat_usage")[0]["session_id"] == sid
 
 
-def test_the_count_is_looked_up_again_when_the_browser_id_arrives(monkeypatch, tmp_path, world, llm):
+def test_the_count_is_looked_up_again_when_the_browser_id_arrives(monkeypatch, world, llm):
     """Live bug (M2.5): after a reload the first run has only the per-session fallback id; the
     browser's kept id arrives on the next run. The box must then show that browser's real count."""
-    import twin_memory
     import visitor_id
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     ask(2, session="browser-kept-id-1")  # this browser asked twice before the reload
     ids = iter(["0" * 32, "browser-kept-id-1"])  # run 1: fallback; run 2: the browser has answered
     monkeypatch.setattr(visitor_id, "current", lambda: next(ids))

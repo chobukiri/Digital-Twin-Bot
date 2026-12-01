@@ -465,12 +465,11 @@ def test_one_reading_at_a_time(bot, db, github, monkeypatch):
     assert "already reading" in bot.console.texts[-1] and github.paths == []
 
 
-def test_with_a_name_it_is_still_the_vault_sync(bot, db, github, monkeypatch):
-    commits = [{"commit": {"message": "Hello"}, "html_url": "https://github.com/x"}]
-    monkeypatch.setattr(bot.console_commands, "fetch_latest_commit",
-                        lambda repo: SimpleNamespace(status_code=200, json=lambda: commits))
+def test_a_name_after_it_changes_nothing(bot, db, github, llm):
+    github.add("Car-App")
+    llm.on(GITHUB, {"facts": []})
     say(bot, "!github Car-App")
-    assert "GitHub Synced" in bot.console.texts[-1] and len(db.rows("code_vault")) == 1 and cards(bot) == []
+    assert "nothing new to learn" in bot.console.texts[-1] and db.rows("code_vault") == []
 
 
 def test_the_panel_button(bot, db, github, llm):

@@ -357,10 +357,8 @@ async def on_message(message):
     cmd, _, arg = content.partition(" ")
     arg = arg.strip()
 
-    if await console_commands.handle_twin_command(message, cmd, arg):
-        return
-
-    await console_commands.handle_legacy_command(message, cmd, arg)
+    if not await console_commands.handle_twin_command(message, cmd, arg):
+        await message.channel.send("I don't know that command, so nothing was done. `!commands` lists them.")
 
 
 state.handle_message = on_message  # the action panel runs typed commands through it

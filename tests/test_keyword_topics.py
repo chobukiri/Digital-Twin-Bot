@@ -6,7 +6,6 @@ and "Every topic" covers general words such as "questions".
 import pytest
 
 import facts_store
-import twin_core
 import vocab
 from fakes import supabase_fake
 from fakes.discord_fake import custom_ids

@@ -10,8 +10,6 @@ from database import get_setting
 
 
 DISCORD_BOT_TOKEN = get_setting("DISCORD_BOT_TOKEN")
-GITHUB_TOKEN = get_setting("GITHUB_TOKEN")
-GITHUB_USERNAME = get_setting("GITHUB_USERNAME") or "chobukiri"
 
 
 def parse_id(name: str) -> int | None:
@@ -53,9 +51,6 @@ REVIEW_CHANNEL_ID = parse_id("TWIN_REVIEW_CHANNEL_ID") or CONSOLE_CHANNEL_ID
 ALLOWED_CHANNELS = {c for c in (CONSOLE_CHANNEL_ID, REVIEW_CHANNEL_ID) if c is not None}
 REVIEW_POLL_SEC = 45
 review_task: asyncio.Task | None = None
-
-
-SOLO_SERVER_MEMBERS = 2  # (older check) the owner and this bot; see console_power.people_in
 
 
 # ---------------------------------------------------------------------------

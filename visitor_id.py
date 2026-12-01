@@ -16,7 +16,6 @@ import uuid
 
 import streamlit as st
 
-STORAGE_KEY = "gui_twin_visitor_id"
 _VALID = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 _JS = """

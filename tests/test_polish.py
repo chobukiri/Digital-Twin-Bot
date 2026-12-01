@@ -21,7 +21,6 @@ def test_public_no_info_points_to_github_and_stays_identical(db, llm):
 # --- P7: the site shows visitors no internals ----------------------------------------------------
 def test_p7_site_fallback_hides_api_errors_from_visitors(db, llm):
     # The site's chat goes through twin_core now (M2.1); see also test_site_chat.py.
-    import ai_service
     db.seed("facts", {"topic": "projects", "text": "Built FPS-Mutation with a 5-person team.",
                       "visibility": "public"})
     llm.on("Return JSON only", None)
@@ -30,10 +29,8 @@ def test_p7_site_fallback_hides_api_errors_from_visitors(db, llm):
     assert "FPS-Mutation" in reply
 
 
-def test_site_says_april_2027(monkeypatch, tmp_path):
-    import twin_memory
+def test_site_says_april_2027():
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     assert not at.exception
     page = " ".join(str(getattr(e, "value", "")) for e in at.markdown) + " ".join(
@@ -128,11 +125,9 @@ def _site_html(at) -> str:
     return " ".join(str(e.proto.body) for e in at.get("html"))
 
 
-def test_the_hero_has_draggable_tech_bubbles(monkeypatch, tmp_path):
+def test_the_hero_has_draggable_tech_bubbles():
     import design
-    import twin_memory
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     page = _site_html(at)
     assert page.count('class="tech-bubble"') == len(design.TECH_BUBBLES)
@@ -141,10 +136,8 @@ def test_the_hero_has_draggable_tech_bubbles(monkeypatch, tmp_path):
     assert "12+ weeks" in page and "Phase" not in page          # a stat an interviewer can read
 
 
-def test_projects_come_first_and_the_filter_works(monkeypatch, tmp_path):
-    import twin_memory
+def test_projects_come_first_and_the_filter_works():
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     assert at.tabs[0].label == "🚀 Projects"
     assert "Expenses Tracker Mobile App" in _site_html(at)
@@ -156,10 +149,8 @@ def test_projects_come_first_and_the_filter_works(monkeypatch, tmp_path):
 
 
 # --- profiles (2026-11-30): LinkedIn and JobStreet links, public, offered when asked ----------------
-def test_profile_questions_get_open_buttons_for_both_profiles(db, monkeypatch, tmp_path, llm):
-    import twin_memory
+def test_profile_questions_get_open_buttons_for_both_profiles(db, llm):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     db.seed("facts", {"id": 90, "topic": "contact", "visibility": "public",
                       "text": "Q: What is Gui's LinkedIn profile? | A: https://www.linkedin.com/in/shijun0909"})
     llm.on("Digital Twin", {"reply": "Gui's LinkedIn is linked below.", "used_fact_ids": [90]})
@@ -172,10 +163,8 @@ def test_profile_questions_get_open_buttons_for_both_profiles(db, monkeypatch, t
     assert "LinkedIn ↗" in labels and "JobStreet ↗" in labels
 
 
-def test_other_questions_do_not_show_the_profile_buttons(monkeypatch, tmp_path, llm):
-    import twin_memory
+def test_other_questions_do_not_show_the_profile_buttons(llm):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     at.session_state["pending_twin_query"] = "What is FPS-Mutation?"
     at.run()
@@ -183,10 +172,8 @@ def test_other_questions_do_not_show_the_profile_buttons(monkeypatch, tmp_path, 
     assert not [e for e in at.get("link_button") if e.proto.label in ("LinkedIn ↗", "JobStreet ↗")]
 
 
-def test_the_linkedin_and_jobstreet_quick_prompts_open_their_profile(monkeypatch, tmp_path):
-    import twin_memory
+def test_the_linkedin_and_jobstreet_quick_prompts_open_their_profile():
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     chips = [o.content for p in at.get("button_group") for o in p.proto.options] if at.get("button_group") else []
     assert "LinkedIn" in chips and "JobStreet" in chips

@@ -40,7 +40,7 @@ def menu_view() -> discord.ui.View:
 
 
 def more_view() -> discord.ui.View:
-    """Page 2: the site's log, journal, code vault and GitHub sync."""
+    """Page 2: the bot's own work (report, checks, learning from GitHub)."""
     view = discord.ui.View(timeout=None)
     _add_rows(view, command_menu.MORE_ROWS, 0)
     return view

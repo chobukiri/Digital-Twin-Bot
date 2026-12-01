@@ -17,7 +17,6 @@ import review_board
 import twin_core
 import visitor_questions
 
-import console_state as state
 import console_chat
 
 logger = logging.getLogger(__name__)

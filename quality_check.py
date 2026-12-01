@@ -23,7 +23,6 @@ import facts_store
 import freshness
 import github_learn
 import llm
-import proposals_store
 import site_content
 import twin_core
 import twin_write

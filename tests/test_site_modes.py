@@ -168,10 +168,8 @@ def test_takeover_still_works_in_off_mode(world):
 
 
 # --- what the visitor and the owner see ------------------------------------------------------------------------
-def test_the_page_shows_the_mode(world, monkeypatch, tmp_path):
-    import twin_memory
+def test_the_page_shows_the_mode(world):
     from streamlit.testing.v1 import AppTest
-    monkeypatch.setattr(twin_memory, "MEMORY_PATH", tmp_path / "twin_memory.json")
     set_mode(world, "low")
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     assert any("Low usage mode" in i.value for i in at.info)
