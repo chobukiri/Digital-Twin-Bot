@@ -48,7 +48,7 @@ PROJECTS = [
         "repo": "https://github.com/chobukiri/Expenses-Tracker-",
     },
     {
-        "name": "Digital Twin Bot & Telemetry Hub",
+        "name": "Digital Twin Bot",
         "media": "digital-twin-bot",
         "domain": "Mobile & Full-Stack",
         "stack": "Python, Streamlit, Discord.py, Supabase, Git LFS",
