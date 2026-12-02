@@ -473,13 +473,13 @@ TECH_BUBBLES = [
     ("C#", "#7A2F74", "#F5E6FF", 70),
     ("C++", "#00599C", "#E3F0FB", 72),
     ("Swift &amp;<br>ARKit", "#AD3F12", "#FFEDE4", 100),
-    ("RealityKit", "#4F46E5", "#ECEBFF", 100),
+    ("Xcode", "#0B5CAD", "#E4EFFC", 88),
     ("Flutter", "#015A99", "#E2F2FF", 94),
     ("Python", "#2F6A9A", "#E8F1FA", 84),
-    ("Supabase", "#12693F", "#E2F8EE", 94),
+    ("Canva", "#00727C", "#E0F6F7", 88),
     ("Blender", "#954700", "#FFF0DE", 88),
     ("Meta<br>Quest", "#1C2B5A", "#E8ECF8", 84),
-    ("Streamlit", "#AE2A39", "#FFE9EC", 92),
+    ("Adobe", "#B3121F", "#FFE8E8", 90),
 ]
 
 # The aquarium around the bubbles, all drawn here (no image files). Each fish faces right in its

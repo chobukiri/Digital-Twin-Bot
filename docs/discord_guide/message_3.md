@@ -15,3 +15,6 @@ The site switches itself to **low** when today's cap, the monthly budget or Gemi
 **!report** · the last 7 days: what visitors asked and what the site couldn't answer (the report comes by itself on Mondays)
 **!check** · are the facts still right, does the site's text agree, did answers help (by itself: facts monthly, answers weekly); cards come in #twin-review
 (or **Chat limits** / **Change a limit…** in the action panel)
+
+## 📊 Owner dashboard (PC only)
+Double-click **start_dashboard.bat** on the PC; it opens http://localhost:8765 in your browser. It only shows things: facts by topic and category, all facts with search, the review queue, and what visitors asked (7 / 30 / 90 days). Changes are still made here in Discord. Close its black window to stop it.
