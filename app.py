@@ -48,6 +48,7 @@ def load_public_email() -> str | None:
 
 
 PROFILE_WORDS = re.compile(r"linkedin|jobstreet|profile", re.IGNORECASE)
+CV_WORDS = re.compile(r"\b(?:r[eé]sum[eé]s?|cvs?|curriculum vitae)\b", re.IGNORECASE)
 
 
 def _queue_quick_prompt() -> None:
@@ -230,6 +231,7 @@ def _call_gui() -> None:
 def _clear_chat() -> None:
     st.session_state.twin_messages = st.session_state.twin_messages[:1]
     st.session_state.show_profiles = False
+    st.session_state.show_cvs = False
     # Nothing typed stays behind: an open job form closes, its text and contact details go too.
     st.session_state.update(show_job_offer=False, job_form=None, job_draft="", job_fields={}, job_compared=False)
 
@@ -438,6 +440,8 @@ def _twin_panel() -> None:
         st.session_state.last_chat_at = time.time()
         if PROFILE_WORDS.search(query):  # the visitor asked about profiles: offer the links below the chat
             st.session_state.show_profiles = True
+        if CV_WORDS.search(query):  # the visitor asked for the resume: offer the downloads below the chat
+            st.session_state.show_cvs = True
         if job_offers.about_hiring(query):  # the visitor talks about hiring: offer the form below the chat
             st.session_state.show_job_offer = True
     job_text = st.session_state.pop("pending_job_match", None) if not query else None
@@ -506,6 +510,8 @@ def _twin_panel() -> None:
             with st.container(horizontal=True, gap="small", key="twin_profiles"):
                 for label, url in PROFILE_LINKS:
                     st.link_button(label, url, icon=":material/open_in_new:")
+        if st.session_state.get("show_cvs") and not form_open:  # the visitor asked for the resume
+            design.render_chat_cvs(portfolio_media.cvs())
 
     # --- the message box -------------------------------------------------------------------------
     if not job_form:

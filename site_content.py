@@ -11,9 +11,11 @@ AVAILABLE_FROM = "Apr 2027"
 LENGTH = "12+ weeks"
 CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "SQL"]
 ABOUT = (
-    "Final-semester Digital Media Technology student in Malaysia. I build games in Unity and "
-    "Unreal Engine 5, AR apps for iOS, and mobile and web tools. Browse my projects below, or ask "
-    "my Digital Twin (bottom right) anything about my work, skills and availability."
+    "A final-year Digital Media Technology student at Xiamen University Malaysia, focusing on game "
+    "development and interactive media. I specialize in building immersive digital experiences with "
+    "Unity and Unreal Engine, and have developed interactive 3D environments and AR mobile applications. "
+    "Curious how something was built? My Digital Twin (bottom right) is happy to walk you through "
+    "any of my projects."
 )
 
 PROJECTS = [
@@ -99,6 +101,8 @@ CV_KINDS = [
     ("arvr", "For AR / VR teams", "AR / VR development", "ARKit, RealityKit, Vuforia and Meta Quest, and the immersive projects I have built."),
     ("general", "For any company", "General", "Education, projects and skills in a classic layout."),
 ]
+# Shown under the resume cards and under the chat's resume buttons.
+CV_SAFE_NOTE = "Safe to download: each resume is just a PDF file, nothing else."
 
 # Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
 QUICK_PROMPTS = {
@@ -109,4 +113,5 @@ QUICK_PROMPTS = {
     "LinkedIn": "What is Gui's LinkedIn profile?",
     "JobStreet": "What is Gui's JobStreet profile?",
     "My profiles": "Where can I find Gui's LinkedIn and JobStreet profiles?",
+    "Resume": "Can I download Gui's resume?",
 }

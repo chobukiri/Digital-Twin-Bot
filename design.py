@@ -310,7 +310,7 @@ def apply_styles():
         }
         .nav-space { height: 76px; }
         @media (max-width: 768px) { .nav-inner { padding: 0.8rem 1.25rem; } .nav-space { height: 68px; } }
-        .site-nav .brand { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; color: #18181B !important;
+        .site-nav .brand { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; color: #18181B !important;
                            text-decoration: none !important; }
         .site-nav .links { display: flex; gap: 2rem; }
         .site-nav .links a { color: #27272A !important; font-weight: 500; text-decoration: none !important; }
@@ -960,7 +960,7 @@ def render_hero(email: str | None = None):
           <div class="hero-center">
             <div class="status-pill"><span class="status-dot" aria-hidden="true"></span>{html.escape(site_content.STATUS_LINE)}</div>
             <h1 class="main-header">Gui Shi Jun</h1>
-            <p class="sub-header">Interactive Game Development · AR/VR · iOS &amp; Full-Stack</p>
+            <p class="sub-header">Interactive Game Development · AR/VR · Full-Stack · Video Editing &amp; After Effects</p>
             <p class="hero-desc">{html.escape(site_content.ABOUT)}</p>
             <div class="hero-links">
               {profiles}
@@ -1060,11 +1060,29 @@ def render_resume(cvs: dict[str, Path | None]) -> None:
                 continue
             with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute",
                               key=f"cvfoot_{kind}"):
-                st.download_button("Download", cv.read_bytes(), mime="application/pdf",
-                                   file_name=f"Gui-Shi-Jun-Resume-{title.replace(' ', '-')}.pdf",
-                                   type="primary", icon=":material/download:",
-                                   key=f"cv_download_{kind}", on_click="ignore")
+                _cv_button("Download", cv, title, f"cv_download_{kind}", "primary")
                 st.caption(f"PDF · {max(1, round(cv.stat().st_size / 1024))} KB")
+    if any(cvs.get(kind) for kind, *_ in site_content.CV_KINDS):
+        st.caption(f":material/verified_user: {site_content.CV_SAFE_NOTE}")
+
+
+def _cv_button(label: str, cv: Path, title: str, key: str, kind: str) -> None:
+    st.download_button(label, cv.read_bytes(), mime="application/pdf",
+                       file_name=f"Gui-Shi-Jun-Resume-{title.replace(' ', '-')}.pdf",
+                       type=kind, icon=":material/download:", key=key, on_click="ignore")
+
+
+def render_chat_cvs(cvs: dict[str, Path | None]) -> None:
+    """Under the chat when a visitor asks for the resume: a download button for each PDF there is,
+    the same files as the Resume section, and the note that it is just a PDF."""
+    found = [(kind, title, cvs[kind]) for kind, _label, title, _text in site_content.CV_KINDS if cvs.get(kind)]
+    if not found:
+        return
+    with st.container(gap="xsmall", key="twin_cvs"):
+        with st.container(horizontal=True, gap="small"):
+            for kind, title, cv in found:
+                _cv_button(title, cv, title, f"chat_cv_{kind}", "secondary")
+        st.caption(f":material/verified_user: {site_content.CV_SAFE_NOTE}")
 
 
 def render_in_progress() -> None:

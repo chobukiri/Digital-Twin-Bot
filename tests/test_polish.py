@@ -214,6 +214,35 @@ def test_the_linkedin_and_jobstreet_quick_prompts_open_their_profile():
     assert at.session_state["show_profiles"] is True
 
 
+# --- resumes in the chat (2026-12-02): asked for a resume or CV, the chat offers the three PDFs ----------
+def _chat_cv_buttons(at):
+    return [e.proto.label for e in at.get("download_button") if e.proto.id and "chat_cv_" in e.proto.id]
+
+
+def test_resume_questions_get_a_download_button_for_each_cv_and_the_safe_note(llm):
+    from streamlit.testing.v1 import AppTest
+    import site_content
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    chips = [o.content for p in at.get("button_group") for o in p.proto.options]
+    assert "Resume" in chips
+    at.session_state["pending_twin_query"] = site_content.QUICK_PROMPTS["Resume"]
+    at.run()
+    assert not at.exception
+    assert at.session_state["show_cvs"] is True
+    assert _chat_cv_buttons(at) == ["Game development", "AR / VR development", "General"]
+    notes = [c.value for c in at.caption if site_content.CV_SAFE_NOTE in c.value]
+    assert len(notes) == 2  # under the chat's buttons and under the Resume section's cards
+
+
+def test_other_questions_do_not_show_the_resume_buttons(llm):
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    at.session_state["pending_twin_query"] = "What is Escape From Mutation?"
+    at.run()
+    assert not at.session_state.get("show_cvs")
+    assert not _chat_cv_buttons(at)
+
+
 def test_the_top_bar_stays_while_the_page_scrolls():
     import re
     import design
