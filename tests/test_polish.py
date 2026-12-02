@@ -139,7 +139,8 @@ def test_the_hero_has_draggable_tech_bubbles():
 def test_projects_come_first_and_the_filter_works():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
-    assert at.tabs[0].label == "🚀 Projects"
+    page = _site_html(at)
+    assert page.index('id="projects"') < page.index('id="skills"') < page.index('id="play"')
     assert "Expenses Tracker Mobile App" in _site_html(at)
     at.session_state["project_filter"] = "Game Dev & VR"
     at.run()

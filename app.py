@@ -58,58 +58,52 @@ def _queue_quick_prompt() -> None:
         st.session_state.floating_quick_q = None
 
 
-# 2. Inject styles, hero (with the tech bubbles), stat row
+# 2. One open page, no tabs (owner, 2026-12-02): hero, numbers, projects, skills, mini-game, footer.
 design.apply_styles()
 design.render_hero(email=load_public_email(), cv=portfolio_media.cv())
 design.render_stat_row(repo_count=load_repo_count(), lang_count=len(CORE_LANGUAGES))
-st.write("")  # small spacer
 design.render_scroll_character_script()
 
-# 3. Main tabs. Projects first: it is what interviewers come for. (The Code Vault and Command
-# Analytics tabs were removed for M2.5: analytics_log is private (sql/18) and the vault had only test rows.)
-tab_projects, tab_stack, tab_game = st.tabs([
-    "🚀 Projects",
-    "🛠️ Skills & Stack",
-    "🎮 Mini-game",
-])
-
 # --- PROJECTS ---
-with tab_projects:
-    domain = st.segmented_control(
-        "Filter by specialization",
-        ["All", "AR & Spatial", "Game Dev & VR", "Mobile & Full-Stack"],
-        default="All",
-        key="project_filter",
-        label_visibility="collapsed",
-    )
-    filtered = [p for p in PROJECTS if domain in (None, "All") or p["domain"] == domain]
-    # A row at a time, so a phone (one column) shows them in this order too.
-    for start in range(0, len(filtered), 2):
-        for column, proj in zip(st.columns(2, gap="medium"), filtered[start:start + 2]):
-            with column:
-                design.render_project_card(proj)
+design.render_section("projects", "Projects", "Things I've built",
+                      "Games, AR apps and mobile and web tools. Filter by area, or open one on GitHub.")
+domain = st.segmented_control(
+    "Filter by specialization",
+    ["All", "AR & Spatial", "Game Dev & VR", "Mobile & Full-Stack"],
+    default="All",
+    key="project_filter",
+    label_visibility="collapsed",
+)
+filtered = [p for p in PROJECTS if domain in (None, "All") or p["domain"] == domain]
+# A row at a time, so a phone (one column) shows them in this order too.
+for start in range(0, len(filtered), 3):
+    for column, proj in zip(st.columns(3, gap="medium"), filtered[start:start + 3]):
+        with column:
+            design.render_project_card(proj)
 
-# --- SKILLS & STACK ---
-with tab_stack:
-    col1, col2 = st.columns(2, gap="large")
-    with col1:
-        st.markdown("### 💻 Development stack")
-        design.render_stack_card("🎮", "Game engines", ["Unity 2022.3 LTS", "Unity 6", "Unreal Engine 5"])
-        design.render_stack_card("📝", "Languages", CORE_LANGUAGES)
-        design.render_stack_card("📦", "Frameworks and SDKs", ["ARKit", "RealityKit", "AR Foundation", "Flutter", "Streamlit"])
-        design.render_stack_card("🗄️", "Databases", ["Supabase", "SQLite"])
-    with col2:
-        st.markdown("### 🧰 Applications and tools")  # what Gui works with, not Gui's hardware (owner, 2026-12-02)
-        design.render_stack_card("🛠️", "Development environments", ["Xcode", "Visual Studio", "Code::Blocks"])
-        design.render_stack_card("🎨", "3D modelling", ["Blender", "Maya"])
-        design.render_stack_card("🎬", "Design and media production", ["Canva", "Figma", "Adobe Premiere Pro",
-                                                                     "Adobe After Effects", "Adobe Animate", "Adobe Audition"])
-        design.render_stack_card("🔀", "Version control and hosting", ["Git", "GitHub", "Streamlit Community Cloud"])
+# --- SKILLS ---
+design.render_section("skills", "Skills", "Tools I work with",
+                      "The engines and languages I build with, and the applications around them.")
+col1, col2 = st.columns(2, gap="large")
+with col1:
+    design.render_stack_list("Development stack", [
+        ("Game engines", ["Unity 2022.3 LTS", "Unity 6", "Unreal Engine 5"]),
+        ("Languages", CORE_LANGUAGES),
+        ("Frameworks and SDKs", ["ARKit", "RealityKit", "AR Foundation", "Flutter", "Streamlit"]),
+        ("Databases", ["Supabase", "SQLite"]),
+    ])
+with col2:
+    design.render_stack_list("Applications and tools", [  # what Gui works with, not Gui's hardware (owner, 2026-12-02)
+        ("Development environments", ["Xcode", "Visual Studio", "Code::Blocks"]),
+        ("3D modelling", ["Blender", "Maya"]),
+        ("Design and media production", ["Canva", "Figma", "Adobe Premiere Pro", "Adobe After Effects",
+                                         "Adobe Animate", "Adobe Audition"]),
+        ("Version control and hosting", ["Git", "GitHub", "Streamlit Community Cloud"]),
+    ])
 
 # --- MINI-GAME ---
-with tab_game:
-    st.subheader("Quick Stack Match")
-    st.caption("Match each requirement to the tool I used for it.")
+design.render_section("play", "Mini-game", "Quick stack match", "Match each requirement to the tool I used for it.")
+with st.container(key="stack_game"):
 
     challenges = [
         ("Real-time iOS 3D USDZ rendering & AR plane tracking", "RealityKit & ARKit"),
@@ -165,6 +159,8 @@ with tab_game:
 
     if st.session_state.feedback:
         st.write(st.session_state.feedback)
+
+design.render_footer()
 
 # 4. Bottom-Right Floating Circle Bot: answers only from Gui's public facts (twin_core)
 #

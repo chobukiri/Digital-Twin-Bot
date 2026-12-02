@@ -420,6 +420,8 @@ Found on the way, not fixed: `--scroll-bob` and `--scroll-progress` always stay 
 
 **Site review (2026-12-01, owner: "do all").** LinkedIn and JobStreet in the hero; cards in the same order on a phone, links inside the card, no "No public repository yet"; stats two per row and smaller bubbles on a phone; a larger robot with a name for screen readers; the mini-game shuffles and preselects nothing; `.streamlit/config.toml` (light theme, purple; "Chat with Gui" stays red); darker labels; less empty space at the bottom; plainer Skills labels (2026-12-02: applications, no hardware); repositories named `*.md` aren't counted; `PROFILE_LINKS` is in `site_content.py`. Tests: `tests/test_site_page.py`. The pictures, CV and "My part" are still the biggest gap.
 
+**Redesign (2026-12-02, owner; inspired by the layout of a product site, not its look).** No board, no tabs: menu bar, centred hero, number strip, sections (Projects three to a row, Skills as lists, Mini-game), footer without the email address (it stays out of plain links). About 4.3 screens on a PC, 7.5 on a phone. CLAUDE.md "Layout Pattern" describes it.
+
 **Editor (2026-11-30).** `tsconfig.json` and `supabase/editor-types.d.ts` are for VS Code only (Deno names); not deployed.
 
 **Owner steps: all done** (sql/18-22, the app created, secrets set, edge function redeployed). The app's address is https://jun-portfolio.streamlit.app/ (renamed from juns-twin in Streamlit's dashboard; nothing in the code depends on it). If the site looks down: share.streamlit.io, Reboot app. Free apps sleep after a quiet period, so open it before an interview. What is still to check live is in "Next steps".

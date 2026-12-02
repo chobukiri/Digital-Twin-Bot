@@ -10,9 +10,9 @@ import site_content
 
 # ── Domain colour accents ──────────────────────────────────────────────────
 DOMAIN_COLORS = {
-    "AR & Spatial":        {"bg": "#EEF0FF", "accent": "#4F46E5", "icon": "🕶️"},
-    "Game Dev & VR":       {"bg": "#FFF0F7", "accent": "#B3266F", "icon": "🎮"},
-    "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#15803D", "icon": "📱"},
+    "AR & Spatial":        {"bg": "#EEF0FF", "accent": "#4F46E5"},
+    "Game Dev & VR":       {"bg": "#FFF0F7", "accent": "#B3266F"},
+    "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#15803D"},
 }
 
 def apply_styles():
@@ -21,9 +21,10 @@ def apply_styles():
         <style>
         /* ── 1. Fixed viewport gradient backdrop ─────────────────────────── */
         .stApp {
-            background: linear-gradient(135deg, #F6F5F1 0%, #EAE2F8 52%, #F6DFE9 100%);
-            background-attachment: fixed;
-            background-size: cover;
+            background:
+                radial-gradient(ellipse 70% 520px at 30% 0%, rgba(234, 226, 248, 0.95), rgba(234, 226, 248, 0) 100%),
+                radial-gradient(ellipse 60% 460px at 85% 0%, rgba(246, 223, 233, 0.9), rgba(246, 223, 233, 0) 100%),
+                #FBFAF8;
             color: #18181B;
         }
 
@@ -35,30 +36,22 @@ def apply_styles():
         /* Extra outer bottom space so the page can scroll past the board */
         [data-testid="stAppViewContainer"] > .main,
         [data-testid="stMain"] {
-            padding: 2.5rem 1.5rem 9rem 1.5rem;
+            padding: 0 1.5rem 7rem 1.5rem;
         }
 
-        /* ── 2. Floating white interactive board ─────────────────────────── */
+        /* ── 2. The whole width: no board, a wide column with air around it ── */
         .block-container {
-            max-width: 1280px;
-            background: #FFFFFF;
-            border-radius: 24px;
-            border: 1px solid rgba(24, 24, 27, 0.08);
-            box-shadow: 0 24px 64px rgba(45, 30, 70, 0.10);
-            padding: 3rem 3.25rem 2.5rem 3.25rem !important;
-            margin: 0 auto 1rem auto;
+            max-width: 1240px;
+            padding: 0 2rem 1rem 2rem !important;
+            margin: 0 auto;
         }
 
         @media (max-width: 768px) {
             [data-testid="stAppViewContainer"] > .main,
             [data-testid="stMain"] {
-                padding: 1rem 0.75rem 8rem 0.75rem;
+                padding: 0 0.75rem 7rem 0.75rem;
             }
-            .block-container {
-                border-radius: 18px;
-                padding: 1.75rem 1.25rem 1.75rem 1.25rem !important;
-                margin-bottom: 1rem;
-            }
+            .block-container { padding: 0 0.5rem 1rem 0.5rem !important; }
         }
 
         /* ── 3. Entrance animations ──────────────────────────────────────── */
@@ -88,12 +81,8 @@ def apply_styles():
             padding-bottom: 0.5rem;
         }
 
-        .hero-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-            gap: 2.5rem;
-            align-items: center;
-        }
+        .hero-center { display: flex; flex-direction: column; align-items: center; text-align: center;
+                       padding: 4.5rem 0 0 0; }
 
         .status-pill {
             display: inline-flex;
@@ -106,42 +95,39 @@ def apply_styles():
             padding: 0.4rem 1rem;
             font-size: 0.98rem;
             font-weight: 600;
-            margin-bottom: 1.2rem;
-            animation: pulseGlow 2.4s infinite;
+            margin-bottom: 1.6rem;
         }
+        .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #16A34A;
+                      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
 
         .main-header {
-            font-size: clamp(2.8rem, 5vw, 4.6rem);
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            line-height: 1.04;
+            font-size: clamp(3rem, 6.4vw, 5.6rem);
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            line-height: 1.0;
             color: #141416;
-            margin: 0 0 0.7rem 0;
+            margin: 0 0 1rem 0;
         }
 
         .sub-header {
-            font-size: 1.4rem;
-            font-weight: 650;
-            background: linear-gradient(90deg, #6D4AFF, #E056A0);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin: 0 0 1rem 0;
-            animation: shimmer 3s linear infinite;
-            background-size: 800px 100%;
+            font-size: clamp(1.2rem, 2vw, 1.5rem);
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: #4F35C7;
+            margin: 0 0 1.1rem 0;
         }
 
         .sub-header span { white-space: nowrap; }
 
         .hero-desc {
             font-size: 1.2rem;
-            line-height: 1.7;
-            color: #27272A;
-            max-width: 640px;
-            margin: 0 0 1.4rem 0;
+            line-height: 1.65;
+            color: #52525B;
+            max-width: 680px;
+            margin: 0 0 1.8rem 0;
         }
 
-        .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.8rem; }
+        .hero-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.7rem 0.8rem; }
         .hero-btn {
             display: inline-flex; align-items: center;
             padding: 0.6rem 1.25rem; border-radius: 12px;
@@ -193,7 +179,8 @@ def apply_styles():
         /* ── 5. Tech bubbles: a box of tools to drag around (design.render_hero) ── */
         .tech-playground {
             position: relative;
-            height: 380px;
+            width: 100%; max-width: 1040px; margin: 3rem auto 0 auto;
+            height: 340px;
             border-radius: 24px;
             overflow: hidden;
             background:
@@ -231,8 +218,8 @@ def apply_styles():
         .tech-playground.touched .playground-hint { opacity: 0; }
 
         @media (max-width: 900px) {
-            .hero-grid { grid-template-columns: 1fr; gap: 1.5rem; }
-            .tech-playground { height: 300px; }
+            .hero-center { padding-top: 2.5rem; }
+            .tech-playground { height: 300px; margin-top: 2rem; }
         }
         @media (max-width: 640px) { /* smaller, so the projects come sooner */
             .tech-playground { height: 210px; }
@@ -240,42 +227,47 @@ def apply_styles():
         }
 
         /* ── 6. Stat cards row ───────────────────────────────────────────── */
-        .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+        .stat-row {
+            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+            margin-top: 3.5rem; border-top: 1px solid rgba(24, 24, 27, 0.09); border-bottom: 1px solid rgba(24, 24, 27, 0.09);
+        }
+        .stat-card { padding: 1.5rem 1rem; text-align: center; }
+        .stat-card + .stat-card { border-left: 1px solid rgba(24, 24, 27, 0.09); }
+        .stat-number { font-size: 2.3rem; font-weight: 700; letter-spacing: -0.03em; color: #18181B; line-height: 1.1; }
+        .stat-label { font-size: 0.98rem; font-weight: 500; color: #52525B; margin-top: 4px; }
         @media (max-width: 768px) {
-            .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
-            .stat-row .stat-card { padding: 0.8rem 0.6rem; }
-            .stat-row .stat-number { font-size: 1.7rem; }
-        }
-        .stat-card {
-            background: linear-gradient(135deg, #F9F7FF 0%, #FFF0FA 100%);
-            border: 1px solid rgba(109,74,255,0.15);
-            border-radius: 16px;
-            padding: 1.15rem 1.25rem;
-            text-align: center;
-            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 2rem; }
+            .stat-card { padding: 1.1rem 0.5rem; }
+            .stat-card:nth-child(3) { border-left: none; }
+            .stat-card:nth-child(n+3) { border-top: 1px solid rgba(24, 24, 27, 0.09); }
+            .stat-number { font-size: 1.8rem; }
         }
 
-        .stat-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 10px 28px rgba(109,74,255,0.12);
-        }
+        /* ── Sections: a big plain heading, then the content ──────────────── */
+        .sec { padding: 5.5rem 0 1.2rem 0; scroll-margin-top: 70px; }
+        .sec-eyebrow { font-size: 0.95rem; font-weight: 700; color: #4F35C7; margin-bottom: 0.6rem; }
+        .sec-title { font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; letter-spacing: -0.035em;
+                     line-height: 1.08; color: #141416; margin: 0 0 0.8rem 0; }
+        .sec-text { font-size: 1.15rem; line-height: 1.6; color: #52525B; max-width: 640px; margin: 0; }
+        @media (max-width: 768px) { .sec { padding-top: 3.5rem; } }
 
-        .stat-number {
-            font-size: 2.3rem;
-            font-weight: 800;
-            background: linear-gradient(135deg, #6D4AFF, #E056A0);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            line-height: 1.1;
-        }
+        /* ── The bar at the top ───────────────────────────────────────────── */
+        .site-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem 0; }
+        .site-nav .brand { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; color: #18181B !important;
+                           text-decoration: none !important; }
+        .site-nav .links { display: flex; gap: 2rem; }
+        .site-nav .links a { color: #27272A !important; font-weight: 500; text-decoration: none !important; }
+        .site-nav .links a:hover { color: #4F35C7 !important; }
+        .site-nav .hero-btn { padding: 0.45rem 1rem; font-size: 0.98rem; }
+        @media (max-width: 640px) { .site-nav .links { display: none; } }
 
-        .stat-label {
-            font-size: 0.98rem;
-            font-weight: 600;
-            color: #3F3F46;
-            margin-top: 6px;
-        }
+        /* ── Footer ───────────────────────────────────────────────────────── */
+        .site-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
+                     margin-top: 5rem; padding: 1.6rem 0 0 0; border-top: 1px solid rgba(24, 24, 27, 0.09);
+                     color: #52525B; font-size: 0.98rem; }
+        .site-foot .links { display: flex; flex-wrap: wrap; gap: 1.4rem; }
+        .site-foot a { color: #27272A !important; text-decoration: none !important; font-weight: 500; }
+        .site-foot a:hover { color: #4F35C7 !important; }
 
         /* ── 7. High-contrast tabs ───────────────────────────────────────── */
         .stTabs [data-baseweb="tab-list"] {
@@ -315,12 +307,12 @@ def apply_styles():
         .proj-card {
             display: flex;
             border-radius: 18px;
-            border: 1.5px solid rgba(24,24,27,0.09);
+            border: 1px solid rgba(24,24,27,0.06);
             overflow: hidden;
-            background: #FCFBFA;
+            background: #F4F2F7;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
             margin-bottom: 0.6rem;
-            min-height: 286px;
+            min-height: 330px;
         }
 
         .proj-card:hover {
@@ -334,7 +326,7 @@ def apply_styles():
         }
 
         .proj-body {
-            padding: 1.2rem 1.4rem;
+            padding: 1.5rem 1.6rem;
             flex: 1;
             display: flex; flex-direction: column; align-items: flex-start;
         }
@@ -349,7 +341,8 @@ def apply_styles():
 
         .proj-title {
             font-size: 1.3rem;
-            font-weight: 800;
+            font-weight: 700;
+            letter-spacing: -0.02em;
             color: #141416;
             margin: 0.55rem 0 0.5rem 0;
             line-height: 1.25;
@@ -384,37 +377,16 @@ def apply_styles():
         .proj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .proj-chip {
             font-size: 0.86rem; font-weight: 600; color: #3F3F46;
-            background: #F1EEF8; border-radius: 8px; padding: 3px 9px;
+            background: #FFFFFF; border-radius: 8px; padding: 3px 9px;
         }
 
-        /* ── 11. Stack icon cards ────────────────────────────────────────── */
-        .stack-card {
-            background: #F9F7FF;
-            border: 1px solid rgba(109,74,255,0.12);
-            border-radius: 14px;
-            padding: 1rem 1.15rem;
-            margin-bottom: 0.7rem;
-            transition: transform 0.16s ease, box-shadow 0.16s ease;
-        }
-
-        .stack-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(109,74,255,0.08);
-        }
-
-        .stack-card-title {
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: #3730A3;
-            margin-bottom: 6px;
-        }
-
-        .stack-card-items {
-            font-size: 1.05rem;
-            color: #27272A;
-            line-height: 1.55;
-        }
-        .stack-card-items b { white-space: nowrap; }  /* "Adobe Animate" stays on one line */
+        .st-key-stack_game { max-width: 820px; }
+        /* ── 11. Skills: lists between hairlines ───────────────────────────── */
+        .stack-list h3 { font-size: 1.35rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.4rem 0 !important; }
+        .stack-row { padding: 1rem 0; border-top: 1px solid rgba(24, 24, 27, 0.09); }
+        .stack-row-title { font-size: 1.05rem; font-weight: 700; color: #18181B; margin-bottom: 4px; }
+        .stack-row-items { font-size: 1.05rem; color: #52525B; line-height: 1.55; }
+        .stack-row-items span { white-space: nowrap; }  /* "Adobe Animate" stays on one line */
 
         /* ── 13. Typography: sized for reading on a PC ───────────────────── */
         .stMarkdown p,
@@ -634,35 +606,34 @@ def render_hero(email: str | None = None, cv: Path | None = None):
     )
     st.html(
         f"""
-        <div class="hero-wrap">
-          <div class="hero-grid">
-            <div class="hero-text">
-              <div class="status-pill">🟢 {html.escape(site_content.STATUS_LINE)}</div>
-              <h1 class="main-header">Gui Shi Jun</h1>
-              <p class="sub-header"><span>Interactive Game Development</span> · <span>AR/VR Engineer</span> · <span>iOS &amp; Full-Stack</span></p>
-              <p class="hero-desc">
-                {html.escape(site_content.ABOUT)}
-              </p>
-              <div class="hero-links">
-                <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
-                {profiles}
-                {mail}
-                <span class="hero-hint">💬 Questions? The Digital Twin answers from my own notes.</span>
-              </div>
+        <nav class="site-nav" aria-label="Sections">
+          <a class="brand" href="#top">Gui Shi Jun</a>
+          <div class="links"><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#play">Mini-game</a></div>
+          <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
+        </nav>
+        <div class="hero-wrap" id="top">
+          <div class="hero-center">
+            <div class="status-pill"><span class="status-dot" aria-hidden="true"></span>{html.escape(site_content.STATUS_LINE)}</div>
+            <h1 class="main-header">Gui Shi Jun</h1>
+            <p class="sub-header">Interactive Game Development · AR/VR · iOS &amp; Full-Stack</p>
+            <p class="hero-desc">{html.escape(site_content.ABOUT)}</p>
+            <div class="hero-links">
+              {profiles}
+              {mail}
             </div>
-            <div class="tech-playground" aria-label="The tools I use, as bubbles you can drag around">
-              {bubbles}
-              <div class="playground-hint">Drag the bubbles ✋</div>
-            </div>
+          </div>
+          <div class="tech-playground" aria-label="The tools I use, as bubbles you can drag around">
+            {bubbles}
+            <div class="playground-hint">Drag the bubbles ✋</div>
           </div>
         </div>
         """ + (_email_box(email) if email else "") + _BUBBLES_JS + (_EMAIL_JS if email else ""),
         unsafe_allow_javascript=True,
     )
     if cv is not None:
-        st.download_button("Download my CV (PDF)", cv.read_bytes(), file_name="Gui-Shi-Jun-CV.pdf",
-                           mime="application/pdf", icon=":material/download:", key="cv_download", on_click="ignore")
-    st.divider()
+        with st.container(horizontal=True, horizontal_alignment="center"):
+            st.download_button("Download my CV (PDF)", cv.read_bytes(), file_name="Gui-Shi-Jun-CV.pdf",
+                               mime="application/pdf", icon=":material/download:", key="cv_download", on_click="ignore")
 
 
 def render_stat_row(repo_count: int, lang_count: int):
@@ -681,9 +652,9 @@ def render_project_card(proj: dict) -> None:
                      alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
     part = (f'<div class="proj-part"><b>My part:</b> {html.escape(media.my_part)}</div>' if media.my_part else "")
     domain = proj.get("domain", "")
-    colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF", "icon": "🔧"})
-    icon, accent, bg = colors["icon"], colors["accent"], colors["bg"]
-    tag_style = f"background:{bg};color:{accent};border:1px solid {accent}33;"
+    colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
+    accent, bg = colors["accent"], colors["bg"]
+    tag_style = f"background:{bg};color:{accent};border:1px solid {accent}33;"  # the colour names the area
     chips = "".join(f'<span class="proj-chip">{html.escape(t.strip())}</span>'
                     for t in proj["stack"].split(",") if t.strip())
     links = "".join(f'<a class="proj-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
@@ -693,9 +664,8 @@ def render_project_card(proj: dict) -> None:
     st.html(
         f"""
         <div class="proj-card">
-            <div class="proj-accent" style="background:{accent};"></div>
             <div class="proj-body">
-                <span class="proj-domain-tag" style="{tag_style}">{icon} {html.escape(domain)}</span>
+                <span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>
                 <div class="proj-title">{html.escape(proj['name'])}</div>
                 <div class="proj-summary">{html.escape(proj['summary'])}</div>
                 {part}
@@ -714,16 +684,28 @@ def render_project_card(proj: dict) -> None:
                 st.video(str(clip), alt=portfolio_media.caption(clip) or proj["name"])
 
 
-def render_stack_card(icon: str, title: str, items: list[str]) -> None:
-    items_html = " · ".join(f"<b>{i}</b>" for i in items)
-    st.html(
-        f"""
-        <div class="stack-card">
-            <div class="stack-card-title">{icon} {title}</div>
-            <div class="stack-card-items">{items_html}</div>
-        </div>
-        """
-    )
+def render_section(anchor: str, eyebrow: str, title: str, text: str = "") -> None:
+    """A section's start: a small label, a big plain heading and one line under it."""
+    lead = f'<p class="sec-text">{html.escape(text)}</p>' if text else ""
+    st.html(f'<section class="sec" id="{anchor}"><div class="sec-eyebrow">{html.escape(eyebrow)}</div>'
+            f'<h2 class="sec-title">{html.escape(title)}</h2>{lead}</section>')
+
+
+def render_stack_list(title: str, rows: list[tuple[str, list[str]]]) -> None:
+    items = "".join(
+        f'<div class="stack-row"><div class="stack-row-title">{html.escape(name)}</div>'
+        f'<div class="stack-row-items">{" · ".join(f"<span>{html.escape(i)}</span>" for i in tools)}</div></div>'
+        for name, tools in rows)
+    st.html(f'<div class="stack-list"><h3>{html.escape(title)}</h3>{items}</div>')
+
+
+def render_footer() -> None:
+    """No email address here: it is never in a plain link on the page (Email me shows it)."""
+    links = [("GitHub", "https://github.com/chobukiri"), *((label.rstrip(" ↗"), url) for label, url in site_content.PROFILE_LINKS)]
+    anchors = "".join(f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{html.escape(label)}</a>'
+                      for label, url in links)
+    st.html(f'<div class="site-foot" role="contentinfo"><span>Gui Shi Jun · {html.escape(site_content.STATUS_LINE)}</span>'
+            f'<div class="links">{anchors}</div></div>')
 
 
 def render_scroll_character_script():
