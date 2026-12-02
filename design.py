@@ -1266,7 +1266,9 @@ def render_scroll_character_script():
             .st-key-twin_call_row { gap: 0.5rem !important; }
             .st-key-twin_head { flex-wrap: nowrap !important; gap: 0.3rem !important; }
             .st-key-twin_head p { font-size: 0.82rem !important; white-space: nowrap; }
-            /* "Clear" as its icon only (the word stays for screen readers). */
+            /* "More messages", "Feedback" and "Clear" as their icons only (the words stay for screen readers). */
+            .st-key-request_more_btn button [data-testid="stMarkdownContainer"],
+            .st-key-feedback_btn button [data-testid="stMarkdownContainer"],
             .st-key-clear_floating_chat button [data-testid="stMarkdownContainer"] {
                 position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
             }

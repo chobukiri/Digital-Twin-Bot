@@ -14,6 +14,7 @@ import streamlit as st  # noqa: E402
 import database  # noqa: E402,F401  (loaded here, after TWIN_PUBLIC_SITE: no service key on the site)
 import design  # noqa: E402
 import ai_service  # noqa: E402
+import bot_feedback  # noqa: E402
 import job_match  # noqa: E402
 import job_offers  # noqa: E402
 import limits_store  # noqa: E402
@@ -233,7 +234,8 @@ def _clear_chat() -> None:
     st.session_state.show_profiles = False
     st.session_state.show_cvs = False
     # Nothing typed stays behind: an open job form closes, its text and contact details go too.
-    st.session_state.update(show_job_offer=False, job_form=None, job_draft="", job_fields={}, job_compared=False)
+    st.session_state.update(show_job_offer=False, job_form=None, job_draft="", job_fields={}, job_compared=False,
+                            feedback_fields={})
 
 
 def _toggle_intro() -> None:
@@ -268,7 +270,7 @@ def _intro_form() -> None:
 
 
 def _toggle_job(form: str | None) -> None:
-    """Open the "match" or "offer" form, or close it (None, or the same one again)."""
+    """Open the "match", "offer" or "feedback" form, or close it (None, or the same one again)."""
     st.session_state.job_form = None if form == st.session_state.get("job_form") else form
     st.session_state.intro_open = False
 
@@ -335,6 +337,38 @@ def _job_offer_form() -> None:
             st.caption("Only Gui sees this, and no AI reads it. Contact details are used only to reply to you.")
         with st.container(horizontal=True, gap="small"):
             st.form_submit_button("Send to Gui", type="primary", on_click=_send_offer)
+            st.form_submit_button("Cancel", on_click=_toggle_job, args=(None,))
+
+
+def _send_feedback() -> None:
+    text = st.session_state.get("feedback_text") or ""
+    contact = st.session_state.get("feedback_contact") or ""
+    kind = st.session_state.get("feedback_kind") or next(iter(bot_feedback.KINDS))
+    result = bot_feedback.send(st.session_state.visitor_id, bot_feedback.KINDS.get(kind, "problem"), text, contact)
+    if result == "sent":  # said in the chat itself
+        st.session_state.twin_messages.append({"role": "note", "content": f"🛠️ {bot_feedback.MESSAGES['sent']}"})
+        st.session_state.update(job_form=None, feedback_fields={})
+        st.session_state.last_chat_at = time.time()  # from now on, check for Gui's reply
+    else:  # keep what they typed
+        st.session_state.job_result = bot_feedback.MESSAGES[result]
+        st.session_state.feedback_fields = {"text": text, "contact": contact, "kind": kind}
+
+
+def _feedback_form() -> None:
+    name, _company = st.session_state.get("intro", ("", ""))
+    saved = st.session_state.get("feedback_fields") or {}
+    with st.form(key="feedback_form", border=False):
+        st.segmented_control("Problem or idea", list(bot_feedback.KINDS), key="feedback_kind",
+                             default=saved.get("kind") or next(iter(bot_feedback.KINDS)), label_visibility="collapsed")
+        st.text_area("Your feedback", value=saved.get("text", ""), key="feedback_text", height=120,
+                     max_chars=bot_feedback.MAX_TEXT, label_visibility="collapsed",
+                     placeholder="What went wrong, or what would make the bot better?")
+        st.text_input("How to reach you", value=saved.get("contact") or name, key="feedback_contact",
+                      placeholder="Your email, if you'd like a reply (optional)",
+                      max_chars=bot_feedback.MAX_CONTACT, label_visibility="collapsed")
+        st.caption("Only Gui sees this, and no AI reads it. Contact details are used only to reply to you.")
+        with st.container(horizontal=True, gap="small"):
+            st.form_submit_button("Send to Gui", type="primary", on_click=_send_feedback)
             st.form_submit_button("Cancel", on_click=_toggle_job, args=(None,))
 
 
@@ -484,6 +518,8 @@ def _twin_panel() -> None:
             st.button("More messages", key="request_more_btn", type="tertiary",
                       icon=":material/add_comment:", on_click=_request_more,
                       help="Ask Gui to allow you more messages today")
+        st.button("Feedback", key="feedback_btn", type="tertiary", icon=":material/feedback:",
+                  on_click=_toggle_job, args=("feedback",), help="Report a problem with the bot, or suggest an idea")
         if len(st.session_state.twin_messages) > 1:
             st.button("Clear", key="clear_floating_chat", type="tertiary",
                       icon=":material/delete_sweep:", on_click=_clear_chat, help="Clear this conversation")
@@ -495,6 +531,8 @@ def _twin_panel() -> None:
             _job_match_form()
         elif job_form == "offer":
             _job_offer_form()
+        elif job_form == "feedback":
+            _feedback_form()
         else:
             for msg in st.session_state.twin_messages[-30:]:
                 _show_message(msg)

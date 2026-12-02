@@ -51,6 +51,7 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
                        "taken_over": lambda: False, "last_owner_at": lambda: None, "thread_id": lambda: None,
                        "chat_state": lambda: "open", "ended_at": lambda: None, "page_seen_at": lambda: None,
                        "job_matches": lambda: 0, "job_matches_noted": lambda: 0, "job_offers": lambda: 0,
+                       "feedback": lambda: 0,
                        "call_state": lambda: None, "call_at": lambda: None, "call_count": lambda: 0},
         "chat_messages": {"posted": lambda: None, "created_at": now},
         "chat_usage_daily": {"used": lambda: 0, "extra": lambda: 0},
@@ -766,6 +767,27 @@ def _send_job_offer(db: FakeDB, params: dict[str, Any]) -> str:  # sql/23
     return "sent"
 
 
+def _send_feedback(db: FakeDB, params: dict[str, Any]) -> str:  # sql/26
+    desk = _Desk(db, params.get("p_session"))
+    if not (params.get("p_text") or "").strip():
+        return "empty"
+    g = desk.daily(True)
+    if g.get("feedback", 0) >= 20:
+        return "full"
+    u = desk.usage(True)
+    if u.get("feedback", 0) >= 3:
+        return "limit"
+    db._insert("bot_feedback", {
+        "session_id": desk.session, "day": desk.d, "kind": "idea" if params.get("p_kind") == "idea" else "problem",
+        "text": params["p_text"].strip()[:2000],
+        "contact": " ".join((params.get("p_contact") or "").split())[:200] or None,
+        "status": "new", "message_id": None})
+    u["feedback"], g["feedback"] = u.get("feedback", 0) + 1, g.get("feedback", 0) + 1
+    db._insert("chat_messages", {"session_id": desk.session, "day": desk.d, "role": "note",
+                                 "text": "🛠️ The visitor sent feedback about the bot: its card is in #twin-review."})
+    return "sent"
+
+
 def _request_more(db: FakeDB, params: dict[str, Any]) -> str:
     desk = _Desk(db, params.get("p_session"))
     u = desk.usage(True)
@@ -809,6 +831,7 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "use_job_match": (_use_job_match, {"anon", "service"}),  # sql/23
     "job_match_log": (_job_match_log, {"anon", "service"}),
     "send_job_offer": (_send_job_offer, {"anon", "service"}),
+    "send_feedback": (_send_feedback, {"anon", "service"}),  # sql/26
 }
 
 
