@@ -69,7 +69,7 @@ More than 800 tests, without network access. They include a leak test that plant
 ## My other projects
 
 - [AR iOS Automotive Application](https://github.com/chobukiri/AR-iOS-Automotive-Application): AR car customization (Swift, ARKit, RealityKit)
-- [Escape From Mutation](https://github.com/chobukiri/FPS-Mutation): third-person shooter by a team of five (Unreal Engine 5)
+- [Escape From Mutation](https://github.com/chobukiri/FPS-Mutation): single-player third-person shooter by a team of five (Unreal Engine 5)
 - [Expenses Tracker](https://github.com/chobukiri/Expenses-Tracker-): mobile app (Flutter, SQLite)
 - Unity VR Racing Simulation: driving with a Logitech G29 wheel (Unity, C#)
 - The Forest Promise: AR storybook by a team of three; I made the design of most pages, except the front page (Unity)
