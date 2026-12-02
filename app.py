@@ -1,6 +1,5 @@
 # app.py
 import math
-import random
 import re
 import os
 import time
@@ -75,11 +74,8 @@ domain = st.segmented_control(
     label_visibility="collapsed",
 )
 filtered = [p for p in PROJECTS if domain in (None, "All") or p["domain"] == domain]
-# A row at a time, so a phone (one column) shows them in this order too.
-for start in range(0, len(filtered), 3):
-    for column, proj in zip(st.columns(3, gap="medium"), filtered[start:start + 3]):
-        with column:
-            design.render_project_card(proj)
+for proj in filtered:  # one wide card each, text on the left and the tools on the right
+    design.render_project_card(proj)
 
 # --- SKILLS ---
 design.render_section("skills", "Skills", "Tools I work with",
@@ -102,65 +98,10 @@ with col2:
     ])
 
 # --- MINI-GAME ---
-design.render_section("play", "Mini-game", "Quick stack match", "Match each requirement to the tool I used for it.")
-with st.container(key="stack_game"):
+design.render_section("play", "Mini-game", "A small game, in progress",
+                      "A playable corner of this site is being built. Until then, browse the projects above.")
+design.render_in_progress()
 
-    challenges = [
-        ("Real-time iOS 3D USDZ rendering & AR plane tracking", "RealityKit & ARKit"),
-        ("Local relational mobile storage with SQLite in Dart", "sqflite"),
-        ("A cloud database with row-level security behind a live site", "Supabase"),
-        ("Steering wheel & pedal input in a driving build", "Logitech G29"),
-    ]
-    if "game_idx" not in st.session_state:
-        st.session_state.game_idx = 0
-        st.session_state.game_order = random.sample(range(len(challenges)), len(challenges))
-        st.session_state.game_seed = random.random()
-        st.session_state.game_round = 0
-        st.session_state.score = 0
-        st.session_state.streak = 0
-        st.session_state.feedback = ""
-
-    prompt, correct_ans = challenges[st.session_state.game_order[st.session_state.game_idx]]
-    # Another order every round, but the same one while a round lasts.
-    options = [ans for _, ans in challenges]
-    random.Random(f"{st.session_state.game_seed}-{st.session_state.game_round}").shuffle(options)
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Score", st.session_state.score)
-    m2.metric("Streak", st.session_state.streak)
-    m3.metric("Round", f"{st.session_state.game_idx + 1} / {len(challenges)}")
-
-    st.info(f"**Match this requirement:** {prompt}")
-    choice = st.radio(
-        "Select the matching tool/tech:",
-        options,
-        index=None,
-        key=f"stack_choice_{st.session_state.game_round}",
-    )
-
-    with st.container(horizontal=True, gap="small"):
-        if st.button("Submit answer", type="primary", disabled=choice is None):
-            if choice == correct_ans:
-                st.session_state.score += 10
-                st.session_state.streak += 1
-                st.session_state.feedback = f"✅ Correct! `{correct_ans}` fits that requirement."
-            else:
-                st.session_state.streak = 0
-                st.session_state.feedback = f"❌ Not quite. The match is `{correct_ans}`."
-            st.session_state.game_idx = (st.session_state.game_idx + 1) % len(challenges)
-            st.session_state.game_round += 1
-            st.rerun()
-        if st.button("Start again"):
-            st.session_state.game_idx = 0
-            st.session_state.game_round += 1
-            st.session_state.score = 0
-            st.session_state.streak = 0
-            st.session_state.feedback = ""
-            st.rerun()
-
-    if st.session_state.feedback:
-        st.write(st.session_state.feedback)
-
-design.render_footer()
 
 # 4. Bottom-Right Floating Circle Bot: answers only from Gui's public facts (twin_core)
 #
@@ -644,3 +585,6 @@ def _footnote(slot, usage) -> None:
 
 with st.popover("Open the Digital Twin chat", icon=":material/smart_toy:"):
     _twin_panel()
+
+# 5. The footer comes last, so nothing leaves a gap under its grey box.
+design.render_footer(email=bool(load_public_email()))

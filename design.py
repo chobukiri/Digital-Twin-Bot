@@ -1,4 +1,5 @@
 import html
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -36,22 +37,22 @@ def apply_styles():
         /* Extra outer bottom space so the page can scroll past the board */
         [data-testid="stAppViewContainer"] > .main,
         [data-testid="stMain"] {
-            padding: 0 1.5rem 7rem 1.5rem;
+            padding: 0 1.5rem 0 1.5rem;
         }
 
         /* ── 2. The whole width: no board, a wide column with air around it ── */
         .block-container {
             max-width: 1240px;
-            padding: 0 2rem 1rem 2rem !important;
+            padding: 0 2rem 0 2rem !important;
             margin: 0 auto;
         }
 
         @media (max-width: 768px) {
             [data-testid="stAppViewContainer"] > .main,
             [data-testid="stMain"] {
-                padding: 0 0.75rem 7rem 0.75rem;
+                padding: 0 0.75rem 0 0.75rem;
             }
-            .block-container { padding: 0 0.5rem 1rem 0.5rem !important; }
+            .block-container { padding: 0 0.5rem 0 0.5rem !important; }
         }
 
         /* ── 3. Entrance animations ──────────────────────────────────────── */
@@ -244,12 +245,12 @@ def apply_styles():
         }
 
         /* ── Sections: a big plain heading, then the content ──────────────── */
-        .sec { padding: 5.5rem 0 1.2rem 0; scroll-margin-top: 70px; }
+        .sec { padding: 8.5rem 0 1.6rem 0; scroll-margin-top: 70px; }
         .sec-eyebrow { font-size: 0.95rem; font-weight: 700; color: #4F35C7; margin-bottom: 0.6rem; }
         .sec-title { font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; letter-spacing: -0.035em;
                      line-height: 1.08; color: #141416; margin: 0 0 0.8rem 0; }
         .sec-text { font-size: 1.15rem; line-height: 1.6; color: #52525B; max-width: 640px; margin: 0; }
-        @media (max-width: 768px) { .sec { padding-top: 3.5rem; } }
+        @media (max-width: 768px) { .sec { padding-top: 5rem; } }
 
         /* ── The bar at the top ───────────────────────────────────────────── */
         .site-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem 0; }
@@ -261,13 +262,30 @@ def apply_styles():
         .site-nav .hero-btn { padding: 0.45rem 1rem; font-size: 0.98rem; }
         @media (max-width: 640px) { .site-nav .links { display: none; } }
 
-        /* ── Footer ───────────────────────────────────────────────────────── */
-        .site-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem;
-                     margin-top: 5rem; padding: 1.6rem 0 0 0; border-top: 1px solid rgba(24, 24, 27, 0.09);
-                     color: #52525B; font-size: 0.98rem; }
-        .site-foot .links { display: flex; flex-wrap: wrap; gap: 1.4rem; }
-        .site-foot a { color: #27272A !important; text-decoration: none !important; font-weight: 500; }
-        .site-foot a:hover { color: #4F35C7 !important; }
+        /* ── Footer: a grey box across the whole width ─────────────────────── */
+        [data-testid="stMain"] { overflow-x: hidden; }
+        .site-foot {
+            width: 100vw; margin: 9rem 0 0 calc(50% - 50vw); background: #EDEBEF; color: #3F3F46;
+            padding: 4.5rem max(2rem, calc(50vw - 590px)) 7.5rem max(2rem, calc(50vw - 590px)); box-sizing: border-box;
+        }
+        .foot-brand {
+            display: inline-block; padding: 0.45rem 0.9rem; border-radius: 10px; background: #DCD3FB;
+            color: #18181B; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.02em;
+        }
+        .foot-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; margin: 3rem 0 3.2rem 0; }
+        .foot-cols h4 { font-size: 1rem !important; font-weight: 700; color: #18181B; margin: 0 0 1rem 0 !important; padding: 0 !important; }
+        .foot-cols a, .foot-cols span, .foot-cols button {
+            display: block; margin: 0 0 0.7rem 0; padding: 0; border: none; background: none; font: inherit; font-size: 1rem;
+            color: #3F3F46 !important; text-decoration: none !important; text-align: left; cursor: pointer;
+        }
+        .foot-cols span { cursor: default; }
+        .foot-cols a:hover, .foot-cols button:hover { color: #4F35C7 !important; }
+        .foot-note { font-size: 0.95rem; line-height: 1.6; color: #52525B; max-width: 900px; margin: 0 0 1rem 0; }
+        .foot-copy { font-size: 0.95rem; color: #3F3F46; margin: 0; }
+        @media (max-width: 768px) {
+            .site-foot { margin-top: 6rem; padding: 3rem 1.25rem 7.5rem 1.25rem; }
+            .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
 
         /* ── 7. High-contrast tabs ───────────────────────────────────────── */
         .stTabs [data-baseweb="tab-list"] {
@@ -305,68 +323,52 @@ def apply_styles():
 
         /* ── 9. Project cards ────────────────────────────────────────────── */
         .proj-card {
-            display: flex;
-            border-radius: 18px;
-            border: 1px solid rgba(24,24,27,0.06);
-            overflow: hidden;
-            background: #F4F2F7;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            margin-bottom: 0.6rem;
-            min-height: 330px;
+            display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1rem 3rem;
+            border-radius: 20px; border: 1px solid rgba(24, 24, 27, 0.06); background: #F4F2F7;
+            padding: 2rem 2.2rem; margin-bottom: 1.1rem;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
         }
-
-        .proj-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 16px 40px rgba(38,28,56,0.10);
-        }
-
-        .proj-accent {
-            width: 6px;
-            flex-shrink: 0;
-        }
-
-        .proj-body {
-            padding: 1.5rem 1.6rem;
-            flex: 1;
-            display: flex; flex-direction: column; align-items: flex-start;
-        }
-        .proj-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: auto; padding-top: 1rem; }
+        .proj-card:hover { border-color: rgba(109, 74, 255, 0.22); box-shadow: 0 14px 36px rgba(38, 28, 56, 0.07); }
+        .proj-main, .proj-side { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+        .proj-side { justify-content: center; gap: 1.1rem; }
+        .proj-links { display: flex; flex-wrap: wrap; gap: 0.6rem; }
         .proj-link {
-            padding: 0.4rem 0.9rem; border-radius: 10px; font-size: 0.98rem; font-weight: 700;
+            padding: 0.45rem 0.95rem; border-radius: 10px; font-size: 1rem; font-weight: 700;
             color: #4F35C7 !important; background: #FFFFFF; border: 1.5px solid rgba(109, 74, 255, 0.35);
             text-decoration: none !important; transition: border-color 0.15s ease;
         }
         .proj-link:hover { border-color: #6D4AFF; }
         .proj-link:focus-visible, .hero-btn:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 2px; }
-
-        .proj-title {
-            font-size: 1.3rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            color: #141416;
-            margin: 0.55rem 0 0.5rem 0;
-            line-height: 1.25;
+        .proj-side-label { font-size: 0.85rem; font-weight: 700; color: #71717A; text-transform: uppercase; letter-spacing: 0.06em; }
+        @media (max-width: 860px) {
+            .proj-card { grid-template-columns: 1fr; padding: 1.5rem 1.4rem; }
+            .proj-side { justify-content: flex-start; }
         }
-
+        .proj-title {
+            font-size: 1.55rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: #141416;
+            margin: 0.7rem 0 0.6rem 0;
+            line-height: 1.2;
+        }
         .proj-domain-tag {
             display: inline-block;
-            font-size: 0.85rem;
+            font-size: 0.88rem;
             font-weight: 700;
             padding: 2px 10px;
             border-radius: 999px;
         }
-
         .proj-summary {
-            font-size: 1.05rem;
-            color: #27272A;
-            line-height: 1.6;
-            margin-bottom: 0.8rem;
+            font-size: 1.1rem;
+            color: #3F3F46;
+            line-height: 1.65;
+            margin-bottom: 0.4rem;
         }
-
         .proj-part {
             font-size: 1.02rem; color: #27272A; line-height: 1.55;
             border-left: 3px solid rgba(109, 74, 255, 0.35);
-            padding-left: 0.8rem; margin-bottom: 0.8rem;
+            padding-left: 0.8rem; margin: 0.6rem 0 0 0;
             white-space: pre-line; overflow-wrap: anywhere;
         }
         /* A card's pictures: the same frame for every shape, nothing cut off. */
@@ -376,16 +378,25 @@ def apply_styles():
         }
         .proj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
         .proj-chip {
-            font-size: 0.86rem; font-weight: 600; color: #3F3F46;
+            font-size: 0.95rem; font-weight: 600; color: #3F3F46;
             background: #FFFFFF; border-radius: 8px; padding: 3px 9px;
         }
 
-        .st-key-stack_game { max-width: 820px; }
+        .in-progress {
+            display: flex; align-items: center; gap: 1.4rem; max-width: 820px; margin-top: 0.4rem;
+            padding: 1.8rem 2rem; border: 1.5px dashed rgba(109, 74, 255, 0.35); border-radius: 20px; background: #F7F5FC;
+        }
+        .in-progress .badge {
+            flex: 0 0 auto; padding: 0.3rem 0.8rem; border-radius: 999px; background: #FFFFFF;
+            border: 1px solid rgba(109, 74, 255, 0.3); color: #4F35C7; font-weight: 700; font-size: 0.95rem;
+        }
+        .in-progress p { margin: 0; font-size: 1.1rem; color: #3F3F46; line-height: 1.6; }
+        @media (max-width: 640px) { .in-progress { flex-direction: column; align-items: flex-start; padding: 1.4rem; } }
         /* ── 11. Skills: lists between hairlines ───────────────────────────── */
-        .stack-list h3 { font-size: 1.35rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.4rem 0 !important; }
-        .stack-row { padding: 1rem 0; border-top: 1px solid rgba(24, 24, 27, 0.09); }
-        .stack-row-title { font-size: 1.05rem; font-weight: 700; color: #18181B; margin-bottom: 4px; }
-        .stack-row-items { font-size: 1.05rem; color: #52525B; line-height: 1.55; }
+        .stack-list h3 { font-size: 1.7rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.4rem 0 !important; }
+        .stack-row { padding: 1.25rem 0; border-top: 1px solid rgba(24, 24, 27, 0.09); }
+        .stack-row-title { font-size: 1.25rem; font-weight: 700; color: #18181B; margin-bottom: 6px; }
+        .stack-row-items { font-size: 1.2rem; color: #52525B; line-height: 1.6; }
         .stack-row-items span { white-space: nowrap; }  /* "Adobe Animate" stays on one line */
 
         /* ── 13. Typography: sized for reading on a PC ───────────────────── */
@@ -638,7 +649,7 @@ def render_hero(email: str | None = None, cv: Path | None = None):
 
 def render_stat_row(repo_count: int, lang_count: int):
     stats = [(str(repo_count), "GitHub repos"), (str(lang_count), "Core languages"),
-             (site_content.AVAILABLE_FROM, "Available from"), (site_content.LENGTH, "Internship length")]
+             (site_content.AVAILABLE_FROM, "Internship available from"), (site_content.LENGTH, "Internship length")]
     st.html('<div class="stat-row">' + "".join(
         f'<div class="stat-card"><div class="stat-number">{html.escape(num)}</div>'
         f'<div class="stat-label">{html.escape(label)}</div></div>' for num, label in stats) + "</div>")
@@ -664,11 +675,14 @@ def render_project_card(proj: dict) -> None:
     st.html(
         f"""
         <div class="proj-card">
-            <div class="proj-body">
+            <div class="proj-main">
                 <span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>
                 <div class="proj-title">{html.escape(proj['name'])}</div>
                 <div class="proj-summary">{html.escape(proj['summary'])}</div>
                 {part}
+            </div>
+            <div class="proj-side">
+                <div class="proj-side-label">Built with</div>
                 <div class="proj-chips">{chips}</div>
                 {links}
             </div>
@@ -699,13 +713,53 @@ def render_stack_list(title: str, rows: list[tuple[str, list[str]]]) -> None:
     st.html(f'<div class="stack-list"><h3>{html.escape(title)}</h3>{items}</div>')
 
 
-def render_footer() -> None:
-    """No email address here: it is never in a plain link on the page (Email me shows it)."""
-    links = [("GitHub", "https://github.com/chobukiri"), *((label.rstrip(" ↗"), url) for label, url in site_content.PROFILE_LINKS)]
-    anchors = "".join(f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{html.escape(label)}</a>'
-                      for label, url in links)
-    st.html(f'<div class="site-foot" role="contentinfo"><span>Gui Shi Jun · {html.escape(site_content.STATUS_LINE)}</span>'
-            f'<div class="links">{anchors}</div></div>')
+def render_in_progress() -> None:
+    st.html('<div class="in-progress"><span class="badge">In progress</span>'
+            '<p>The game isn\'t ready yet. When it is, it will be playable right here.</p></div>')
+
+
+def render_footer(email: bool = False) -> None:
+    """A grey box across the whole width. No email address in it: it is never in a plain link on the page;
+    "Email me" opens the same box as the button at the top."""
+    def link(label: str, url: str, new_tab: bool = True) -> str:
+        extra = ' target="_blank" rel="noopener"' if new_tab else ""
+        return f'<a href="{html.escape(url, quote=True)}"{extra}>{html.escape(label)}</a>'
+    profiles = [link("GitHub", "https://github.com/chobukiri")] + [link(label.rstrip(" ↗"), url) for label, url in site_content.PROFILE_LINKS]
+    contact = ['<button type="button" data-foot-email>Email me</button>'] if email else []
+    contact.append('<button type="button" data-foot-chat>Ask my Digital Twin</button>')
+    columns = [
+        ("On this page", [link("Projects", "#projects", False), link("Skills", "#skills", False), link("Mini-game", "#play", False)]),
+        ("Profiles", profiles),
+        ("Contact", contact),
+        ("Availability", [f"<span>{html.escape(x)}</span>" for x in ("Internship from April 2027", "12 weeks or longer", "Based in Malaysia")]),
+    ]
+    # Only with an address: without the public contact fact nothing on the page mentions email.
+    email_js = ("document.querySelectorAll('[data-foot-email]:not([data-ready])').forEach(function (b) {"
+                " b.setAttribute('data-ready', '1');"
+                " b.addEventListener('click', function () { const o = document.querySelector('[data-email-open]'); if (o) o.click(); }); });"
+                if email else "")
+    cols = "".join(f"<div><h4>{html.escape(title)}</h4>{''.join(items)}</div>" for title, items in columns)
+    st.html(
+        f"""
+        <div class="site-foot" role="contentinfo">
+          <div class="foot-brand">Gui Shi Jun</div>
+          <div class="foot-cols">{cols}</div>
+          <p class="foot-note">The Digital Twin answers only from notes Gui has approved as public. Gui can read the chats,
+          to improve the answers. Questions it can't answer are passed on to Gui.</p>
+          <p class="foot-copy">© {datetime.now().year} Gui Shi Jun. Built with Streamlit, Supabase and Gemini.</p>
+        </div>
+        <script>
+        (function () {{
+          {email_js}
+          document.querySelectorAll('[data-foot-chat]:not([data-ready])').forEach(function (b) {{
+            b.setAttribute('data-ready', '1');
+            b.addEventListener('click', function () {{ const o = document.querySelector('[data-testid="stPopoverButton"]'); if (o) o.click(); }});
+          }});
+        }})();
+        </script>
+        """,
+        unsafe_allow_javascript=True,
+    )
 
 
 def render_scroll_character_script():

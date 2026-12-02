@@ -55,39 +55,20 @@ def test_readme_is_not_a_project(monkeypatch, names, count):
     assert ai_service.fetch_public_repo_count() == count
 
 
-def _answer_key():
-    source = (ROOT / "app.py").read_text(encoding="utf-8")
-    block = source[source.index("challenges = ["):source.index("if \"game_idx\"")]
-    return dict(re.findall(r'\("([^"]+)", "([^"]+)"\)', block))
+def test_the_mini_game_says_it_is_in_progress(page):
+    text = html(page)
+    assert "In progress" in text and 'id="play"' in text and not page.radio and not page.metric
 
 
-def test_the_mini_game_gives_nothing_away(page):
-    key = _answer_key()
-    submit = next(b for b in page.button if b.label == "Submit answer")
-    assert page.radio[0].value is None and submit.disabled
-    seen = set()
-    for _ in range(4):
-        asked = next(i.value for i in page.info).split("** ")[1]
-        seen.add(asked)
-        assert sorted(page.radio[0].options) == sorted(key.values())
-        page.radio[0].set_value(key[asked]).run()
-        next(b for b in page.button if b.label == "Submit answer").click().run()
-        assert not page.exception and page.radio[0].value is None
-    assert seen == set(key) and page.session_state["score"] == 40
-
-
-def test_the_mini_game_order_changes_and_a_wrong_answer_resets_the_streak(page):
-    orders = set()
-    for _ in range(12):
-        orders.add(tuple(page.radio[0].options))
-        next(b for b in page.button if b.label == "Start again").click().run()
-    assert len(orders) > 1
-    asked = next(i.value for i in page.info).split("** ")[1]
-    wrong = next(o for o in page.radio[0].options if o != _answer_key()[asked])
-    page.radio[0].set_value(wrong).run()
-    assert list(page.radio[0].options) and page.radio[0].value == wrong  # the order stays while a round lasts
-    next(b for b in page.button if b.label == "Submit answer").click().run()
-    assert page.session_state["streak"] == 0 and "Not quite" in page.session_state["feedback"]
+def test_the_footer_has_no_email_address_but_can_open_the_email_box(db):
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+    from helpers import add_fact
+    add_fact(db, "Q: How can I contact Gui | A: My email is gui.test@example.com", "contact")
+    st.cache_data.clear()
+    foot = html(AppTest.from_file("../app.py", default_timeout=30).run()).split('class="site-foot"', 1)[1]
+    assert "data-foot-email" in foot and "mailto:" not in foot and "@" not in foot.split("<script>")[0]
+    assert all(url in foot for _, url in site_content.PROFILE_LINKS)
 
 
 def _luminance(colour):

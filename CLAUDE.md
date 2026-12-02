@@ -9,7 +9,7 @@
 
 ## Visual & UX Direction
 - **Color Palette:** Warm cream / off-white (`#F6F5F1`) transitioning into a muted, low-saturation lavender-to-pink gradient (`#EAE2F8` → `#F6DFE9`).
-- **Layout Pattern (owner, 2026-12-02):** one open page that uses the whole width (column up to 1,240 px), no white board and no tabs. A soft lavender-pink wash behind the top only, over `#FBFAF8`. A menu bar (name, Projects · Skills · Mini-game, GitHub), a centred hero with a large plain name, the bubble panel, a strip of four numbers, then sections with a small purple label and a big plain heading (projects three to a row, skills as lists between hairlines, the mini-game), and a footer. Calm styling: no gradient text, glow or emojis in headings; dark charcoal type `#18181B` / `#52525B`; accent `#6D4AFF` / `#4F35C7`.
+- **Layout Pattern (owner, 2026-12-02):** one open page that uses the whole width (column up to 1,240 px), no white board and no tabs. A soft lavender-pink wash behind the top only, over `#FBFAF8`. A menu bar (name, Projects · Skills · Mini-game, GitHub), a centred hero with a large plain name, the bubble panel, a strip of four numbers, then sections with a small purple label and a big plain heading (projects as one wide card each, skills as lists between hairlines, the mini-game marked "In progress"), and a grey full-width footer with columns. Calm styling: no gradient text, glow or emojis in headings; dark charcoal type `#18181B` / `#52525B`; accent `#6D4AFF` / `#4F35C7`.
 - **Bot & Motion Goals:**
   - Floating circular bot trigger in the bottom-right corner that stays visible while scrolling.
   - Scroll-reactive CSS variables (`--scroll-progress`, `--scroll-bob`) to support a future scroll-following interactive character/companion.
