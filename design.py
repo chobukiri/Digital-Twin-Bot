@@ -177,20 +177,47 @@ def apply_styles():
         .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(24, 24, 27, 0.18); }
         .hero-hint { flex: 1 1 100%; font-size: 1.02rem; color: #52525B; }
 
-        /* ── 5. Tech bubbles: a box of tools to drag around (design.render_hero) ── */
+        /* ── 5. The aquarium: tech bubbles to drag around, three fish (design.render_hero) ── */
         .tech-playground {
             position: relative;
-            width: 100%; max-width: 1040px; margin: 3rem auto 0 auto;
-            height: 340px;
+            width: 100%; margin: 3rem auto 0 auto;
+            height: 440px;
             border-radius: 24px;
             overflow: hidden;
             background:
-                radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.9), transparent 45%),
-                linear-gradient(135deg, #F4EFFF 0%, #FCEAF3 100%);
+                radial-gradient(ellipse 60% 40% at 30% 0%, rgba(255, 255, 255, 0.75), transparent 70%),
+                linear-gradient(180deg, #F3EEFE 0%, #EDE3FA 45%, #F7E3EE 100%);
             border: 1px solid rgba(109, 74, 255, 0.16);
             box-shadow: inset 0 2px 18px rgba(109, 74, 255, 0.07);
             touch-action: none;
             user-select: none;
+        }
+        .tech-playground::before { /* soft light rays from the top */
+            content: ""; position: absolute; inset: -10% -20% 25% -20%; pointer-events: none;
+            background: repeating-linear-gradient(105deg, transparent 0 70px, rgba(255, 255, 255, 0.34) 70px 120px, transparent 120px 210px);
+            -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+            mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+            animation: aq-rays 18s ease-in-out infinite alternate;
+        }
+        @keyframes aq-rays { from { transform: translateX(-30px); opacity: 0.75; } to { transform: translateX(30px); opacity: 1; } }
+        .aq-sand { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44px; pointer-events: none; }
+        .aq-plant {
+            position: absolute; bottom: 14px; left: var(--x); height: var(--h); width: auto; pointer-events: none;
+            transform-origin: 50% 100%; animation: aq-sway var(--t) ease-in-out infinite alternate;
+        }
+        @keyframes aq-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+        .aq-fish {
+            position: absolute; left: 0; top: 0; width: var(--w); pointer-events: none;
+            will-change: transform; opacity: 0; transition: opacity 0.6s ease;
+        }
+        .aq-fish svg { display: block; width: 100%; height: auto; transition: transform 0.6s ease; }
+        .aq-fish .tail { transform-box: fill-box; transform-origin: 100% 50%; animation: aq-tail 1.3s ease-in-out infinite alternate; }
+        @keyframes aq-tail { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+        .tech-playground.live .aq-fish { opacity: 1; }
+        .tech-playground.paused::before, .tech-playground.paused .aq-plant,
+        .tech-playground.paused .aq-fish .tail { animation-play-state: paused; }
+        @media (prefers-reduced-motion: reduce) {
+            .tech-playground::before, .aq-plant, .aq-fish .tail { animation: none; }
         }
         .tech-bubble {
             position: absolute;
@@ -213,18 +240,22 @@ def apply_styles():
         .tech-bubble.dragging { cursor: grabbing; z-index: 2; box-shadow: 0 16px 34px rgba(45, 30, 70, 0.24); }
         .playground-hint {
             position: absolute; left: 14px; bottom: 10px;
-            font-size: 0.85rem; font-weight: 600; color: #7C6FA6;
-            pointer-events: none; transition: opacity 0.4s ease;
+            font-size: 0.85rem; font-weight: 600; color: #5E5288;
+            pointer-events: none; transition: opacity 0.4s ease; z-index: 3;
         }
         .tech-playground.touched .playground-hint { opacity: 0; }
 
         @media (max-width: 900px) {
             .hero-center { padding-top: 2.5rem; }
-            .tech-playground { height: 300px; margin-top: 2rem; }
+            .tech-playground { height: 360px; margin-top: 2rem; }
         }
         @media (max-width: 640px) { /* smaller, so the projects come sooner */
-            .tech-playground { height: 210px; }
+            .tech-playground { height: 290px; }
             .tech-bubble { width: calc(var(--d) * 0.7); height: calc(var(--d) * 0.7); font-size: 0.72rem; }
+            .aq-sand { height: 32px; }
+            .aq-plant { bottom: 10px; height: calc(var(--h) * 0.65); }
+            .aq-plant[data-phone="hide"], .aq-fish[data-phone="hide"] { display: none; }
+            .aq-fish { width: calc(var(--w) * 0.7); }
         }
 
         /* ── 6. Stat cards row ───────────────────────────────────────────── */
@@ -443,11 +474,75 @@ TECH_BUBBLES = [
     ("Streamlit", "#AE2A39", "#FFE9EC", 92),
 ]
 
+# The aquarium around the bubbles, all drawn here (no image files). Each fish faces right in its
+# drawing; the script turns it round. Fish are only for looks: no pointer events, hidden from
+# screen readers. (name, width in px, hidden on a phone, svg)
+AQUARIUM_FISH = [
+    ("peach", 84, False, """<svg viewBox="0 0 120 70" aria-hidden="true">
+      <path class="tail" d="M36 35 L8 15 Q15 35 8 55 Z" fill="#E9998A"/>
+      <path d="M52 15 Q68 1 86 16 Z" fill="#E9998A"/>
+      <path d="M62 55 Q70 67 80 55 Z" fill="#E9998A"/>
+      <ellipse cx="68" cy="35" rx="40" ry="23" fill="#F5BDAF"/>
+      <path d="M82 21 Q75 35 82 49" fill="none" stroke="#E9998A" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="94" cy="30" r="5" fill="#FFFFFF"/><circle cx="95.5" cy="30" r="2.6" fill="#3F3550"/>
+    </svg>"""),
+    ("lilac", 98, False, """<svg viewBox="0 0 120 70" aria-hidden="true">
+      <path class="tail" d="M26 35 L4 19 L12 35 L4 51 Z" fill="#9F89E2"/>
+      <path d="M48 23 L70 12 L82 23 Z" fill="#9F89E2"/>
+      <ellipse cx="66" cy="36" rx="44" ry="15" fill="#C6B7F1"/>
+      <path d="M50 23 Q45 36 50 49 M64 21.5 Q59 36 64 50.5" fill="none" stroke="#E6DEFB" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="96" cy="32" r="4.2" fill="#FFFFFF"/><circle cx="97.3" cy="32" r="2.2" fill="#3F3550"/>
+    </svg>"""),
+    ("mint", 70, True, """<svg viewBox="0 0 120 90" aria-hidden="true">
+      <path class="tail" d="M30 45 L6 30 L11 45 L6 60 Z" fill="#68B5A5"/>
+      <path d="M56 18 Q60 0 80 6 Q72 14 74 20 Z" fill="#68B5A5"/>
+      <path d="M56 72 Q60 90 80 84 Q72 76 74 70 Z" fill="#68B5A5"/>
+      <path d="M26 45 Q62 6 106 45 Q62 84 26 45 Z" fill="#A6DACD"/>
+      <path d="M58 22 Q52 45 58 68 M74 22 Q68 45 74 68" fill="none" stroke="#E4F5F0" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="92" cy="40" r="4.4" fill="#FFFFFF"/><circle cx="93.4" cy="40" r="2.3" fill="#3F3550"/>
+    </svg>"""),
+]
+
+# left position, height in px, sway seconds, hidden on a phone, colour
+_PLANTS = [("3%", 150, 7.0, False, "#A9CDB0"), ("9%", 100, 9.0, True, "#C2B3EC"),
+           ("64%", 80, 8.0, True, "#A9CDB0"), ("88%", 170, 6.5, False, "#93BF9C"),
+           ("94%", 110, 8.5, True, "#C2B3EC")]
+
+
+PHONE_HIDE = ' data-phone="hide"'
+
+
+def _plant(left: str, height: int, secs: float, phone_hide: bool, colour: str) -> str:
+    hide = PHONE_HIDE if phone_hide else ""
+    return (f'<svg class="aq-plant" style="--x:{left};--h:{height}px;--t:{secs}s;" viewBox="0 0 40 120"{hide} aria-hidden="true">'
+            f'<path d="M20 120 Q8 90 18 62 Q28 34 16 4" fill="none" stroke="{colour}" stroke-width="5" stroke-linecap="round"/>'
+            f'<path d="M20 120 Q30 96 26 74 Q22 54 32 34" fill="none" stroke="{colour}" stroke-width="4" stroke-linecap="round" opacity="0.8"/>'
+            f'<path d="M18 88 Q6 80 4 68 M24 60 Q36 54 37 42 M17 40 Q8 32 9 20" fill="none" stroke="{colour}" stroke-width="3" stroke-linecap="round"/>'
+            "</svg>")
+
+
+_SAND = ('<svg class="aq-sand" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true">'
+         '<path d="M0 18 Q120 6 250 14 T520 12 T780 16 T1000 10 V44 H0 Z" fill="#F1E2CF"/>'
+         '<path d="M0 30 Q160 22 330 28 T680 26 T1000 24 V44 H0 Z" fill="#EAD8C1"/>'
+         '<ellipse cx="180" cy="31" rx="7" ry="3" fill="#DCC6AB"/><ellipse cx="610" cy="34" rx="9" ry="3.5" fill="#DCC6AB"/>'
+         '<ellipse cx="860" cy="29" rx="5" ry="2.5" fill="#DCC6AB"/></svg>')
+
+
+def _aquarium_scenery() -> tuple[str, str]:
+    """(plants and sand, fish): drawn behind the bubbles in this order."""
+    back = "".join(_plant(*p) for p in _PLANTS) + _SAND
+    fish = "".join(f'<div class="aq-fish" style="--w:{w}px;"{PHONE_HIDE if hide else ""} aria-hidden="true">{svg}</div>'
+                   for _, w, hide, svg in AQUARIUM_FISH)
+    return back, fish
+
+
 _BUBBLES_JS = """
 <script>
 (function () {
-  // The tech bubbles in the hero: they drift, bump into each other and the walls, and can be
-  // dragged and thrown. Still (but draggable) for visitors who ask for reduced motion.
+  // The aquarium in the hero. The tech bubbles drift, bump into each other and the walls, and can
+  // be dragged and thrown. Three fish swim slowly, turn before the glass and push bubbles out of
+  // their way; they can't be touched. Everything is still (bubbles still draggable) for visitors
+  // who ask for reduced motion, and nothing moves while the box is off screen.
   function init(root) {
     if (root.dataset.ready) return;
     if (root.clientHeight < 40 || root.clientWidth < 40) {  // styles not applied yet: try again
@@ -462,37 +557,114 @@ _BUBBLES_JS = """
     const rows = Math.ceil(els.length / cols);
     const scale = window.matchMedia("(max-width: 640px)").matches ? 0.7 : 1;  // as in the styles
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const sand = root.querySelector(".aq-sand");
+    const floorOf = () => H - (sand ? sand.getBoundingClientRect().height * 0.45 : 0);  // bubbles rest on the sand
+    let F = floorOf();
     const bs = els.map((el, i) => {
       const r = (parseFloat(el.style.getPropertyValue("--d")) || el.offsetWidth) / 2 * scale;
       const a = Math.random() * Math.PI * 2, s = reduce ? 0 : 16 + Math.random() * 14;
       return { el, r, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: null,
                x: clamp(((i % cols) + 0.5) * W / cols, r, W - r),
-               y: clamp((Math.floor(i / cols) + 0.5) * H / rows, r, H - r) };
+               y: clamp((Math.floor(i / cols) + 0.5) * F / rows, r, F - r) };
     });
     const place = (b) => { b.el.style.transform = "translate(" + (b.x - b.r) + "px," + (b.y - b.r) + "px)"; };
+
+    // The fish: a heading that turns slowly towards a target heading, mostly level.
+    const fish = Array.from(root.querySelectorAll(".aq-fish")).filter((el) => el.offsetWidth > 0).map((el, i, all) => {
+      const w = el.offsetWidth, h = el.offsetHeight || w * 0.6;
+      const left = i % 2 === 1, a = left ? Math.PI : 0;
+      return { el, svg: el.querySelector("svg"), w, h, r: Math.min(w, h * 1.4) * 0.42,
+               x: (i + 0.5) * W / all.length, y: F * (0.3 + 0.4 * ((i * 0.37) % 1)),
+               a, ta: a, speed: 22 + i * 5, next: 2 + Math.random() * 4, look: "" };
+    });
+    const turnTo = (f, t) => {  // the nearer way round, or downward/upward away from the nearest edge
+      let d = Math.atan2(Math.sin(t - f.a), Math.cos(t - f.a));
+      if (Math.abs(d) > 2.8) d = (f.y < F / 2 ? 1 : -1) * (Math.cos(f.a) > 0 ? 1 : -1) * Math.abs(d);
+      return d;
+    };
+    const placeFish = (f) => {
+      f.el.style.transform = "translate(" + (f.x - f.w / 2) + "px," + (f.y - f.h / 2) + "px)";
+      const facing = Math.cos(f.a) >= 0 ? 1 : -1;
+      const tilt = Math.round(clamp(Math.sin(f.a) * 40, -18, 18)) * facing;
+      const look = "rotate(" + tilt + "deg) scaleX(" + facing + ")";
+      if (look !== f.look) { f.look = look; f.svg.style.transform = look; }
+    };
+    const away = (f, o) => {  // a mostly level heading away from the other fish
+      const t = Math.atan2(f.y - o.y, f.x - o.x);
+      f.ta = Math.atan2(clamp(Math.sin(t), -0.5, 0.5), Math.cos(t) || 0.01);
+      f.next = 3 + Math.random() * 3;
+    };
+    function swim(f, dt) {
+      const m = Math.max(60, f.w * 1.1);  // turn before the glass
+      f.next -= dt;
+      if (f.x < m) { if (Math.cos(f.ta) < 0.8) f.ta = (Math.random() - 0.5) * 0.5; }
+      else if (f.x > W - m) { if (Math.cos(f.ta) > -0.8) f.ta = Math.PI + (Math.random() - 0.5) * 0.5; }
+      else if (f.next <= 0) {  // a new gentle heading now and then, mostly level
+        f.next = 4 + Math.random() * 5;
+        const ahead = Math.cos(f.a) >= 0 ? 0 : Math.PI;
+        f.ta = (Math.random() < 0.2 ? Math.PI - ahead : ahead) + (Math.random() - 0.5) * 0.7;
+      }
+      const top = f.h * 0.9, bottom = F - f.h * 1.1;
+      if (f.y < top && Math.sin(f.ta) < 0.15) f.ta = (Math.cos(f.ta) >= 0 ? 0.35 : Math.PI - 0.35);
+      if (f.y > bottom && Math.sin(f.ta) > -0.15) f.ta = (Math.cos(f.ta) >= 0 ? -0.35 : Math.PI + 0.35);
+      const nearGlass = f.x < m || f.x > W - m;
+      const d = turnTo(f, f.ta), turn = (nearGlass ? 1.4 : 0.7) * dt;
+      f.a += clamp(d, -turn, turn);
+      f.x = clamp(f.x + Math.cos(f.a) * f.speed * dt, f.w / 2, Math.max(f.w / 2, W - f.w / 2));
+      f.y = clamp(f.y + Math.sin(f.a) * f.speed * dt, f.h / 2, Math.max(f.h / 2, F - f.h / 2));
+      for (const b of bs) {  // a fish nudges bubbles out of its way; a held bubble pushes the fish
+        const dx = b.x - f.x, dy = b.y - f.y, dist = Math.hypot(dx, dy) || 0.01, min = b.r + f.r;
+        if (dist >= min) continue;
+        const nx = dx / dist, ny = dy / dist, overlap = min - dist;
+        if (b.drag) { f.x -= nx * overlap; f.y -= ny * overlap; continue; }
+        b.x += nx * overlap; b.y += ny * overlap;
+        const push = 30 + f.speed;
+        b.vx += (nx * push - b.vx) * 0.25; b.vy += (ny * push - b.vy) * 0.25;
+      }
+    }
+
     let visible = true, last = performance.now();
     if ("IntersectionObserver" in window) {
-      new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(root);
+      new IntersectionObserver((e) => {
+        visible = e[0].isIntersecting;
+        root.classList.toggle("paused", !visible);  // the plants, rays and tails rest too
+      }).observe(root);
     }
     function step(now) {
       if (!root.isConnected) return;  // Streamlit replaced the hero: this loop ends
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (visible) {
-        W = root.clientWidth; H = root.clientHeight;
+        W = root.clientWidth; H = root.clientHeight; F = floorOf();
         for (const b of bs) {
           if (b.drag) continue;
           b.x += b.vx * dt; b.y += b.vy * dt;
           if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.85; }
           if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.85; }
           if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.85; }
-          if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * 0.85; }
+          if (b.y > F - b.r) { b.y = F - b.r; b.vy = -Math.abs(b.vy) * 0.85; }
           const sp = Math.hypot(b.vx, b.vy), cruise = reduce ? 0 : 24;
           if (sp > cruise) {  // a thrown bubble slows back down to a gentle drift
             const k = Math.max(cruise / sp, 1 - 1.6 * dt);
             b.vx *= k; b.vy *= k;
           } else if (!reduce && sp < cruise * 0.6) {
             b.vx += (Math.random() - 0.5) * 30 * dt; b.vy += (Math.random() - 0.5) * 30 * dt;
+          }
+        }
+        if (!reduce) {
+          fish.forEach((f) => swim(f, dt));
+          for (let i = 0; i < fish.length; i++) {  // two fish never swim through each other
+            for (let j = i + 1; j < fish.length; j++) {
+              const a = fish[i], b = fish[j];
+              const dx = b.x - a.x, dy = (b.y - a.y) * 1.6, d = Math.hypot(dx, dy) || 0.01;
+              const min = (a.w + b.w) * 0.5;
+              if (d >= min) continue;
+              const k = (min - d) / d * 0.5 * Math.min(1, 3 * dt);
+              a.x -= dx * k; a.y -= dy / 1.6 * k * 2; b.x += dx * k; b.y += dy / 1.6 * k * 2;
+              const ry = b.y - a.y;  // a fish heading into the other turns away from it
+              if (Math.cos(a.a) * dx + Math.sin(a.a) * ry > 0) away(a, b);
+              if (Math.cos(b.a) * -dx + Math.sin(b.a) * -ry > 0) away(b, a);
+            }
           }
         }
         for (let i = 0; i < bs.length; i++) {
@@ -512,9 +684,10 @@ _BUBBLES_JS = """
           }
         }
         for (const b of bs) {
-          b.x = clamp(b.x, b.r, Math.max(b.r, W - b.r)); b.y = clamp(b.y, b.r, Math.max(b.r, H - b.r));
+          b.x = clamp(b.x, b.r, Math.max(b.r, W - b.r)); b.y = clamp(b.y, b.r, Math.max(b.r, F - b.r));
           place(b);
         }
+        fish.forEach(placeFish);
       }
       requestAnimationFrame(step);
     }
@@ -533,7 +706,7 @@ _BUBBLES_JS = """
         const box = root.getBoundingClientRect(), now = performance.now();
         const dt = Math.max(8, now - b.drag.t) / 1000;
         const nx = clamp(e.clientX - box.left - b.drag.ox, b.r, W - b.r);
-        const ny = clamp(e.clientY - box.top - b.drag.oy, b.r, H - b.r);
+        const ny = clamp(e.clientY - box.top - b.drag.oy, b.r, F - b.r);
         b.vx = (nx - b.x) / dt; b.vy = (ny - b.y) / dt;  // so a release throws it
         b.x = nx; b.y = ny; b.drag.t = now;
       });
@@ -547,6 +720,7 @@ _BUBBLES_JS = """
       b.el.addEventListener("pointercancel", end);
     }
     bs.forEach(place);
+    fish.forEach(placeFish);
     root.classList.add("live");
     requestAnimationFrame(step);
   }
@@ -617,6 +791,7 @@ def render_hero(email: str | None = None):
         f'<span class="tech-bubble" style="--d:{d}px;color:{fg};background:{bg};border-color:{fg}2E;">{label}</span>'
         for label, fg, bg, d in TECH_BUBBLES
     )
+    scenery, fish = _aquarium_scenery()
     st.html(
         f"""
         <nav class="site-nav" aria-label="Sections">
@@ -635,8 +810,8 @@ def render_hero(email: str | None = None):
               {mail}
             </div>
           </div>
-          <div class="tech-playground" aria-label="The tools I use, as bubbles you can drag around">
-            {bubbles}
+          <div class="tech-playground" aria-label="An aquarium of the tools I use, as bubbles you can drag around">
+            {scenery}{fish}{bubbles}
             <div class="playground-hint">Drag the bubbles ✋</div>
           </div>
         </div>

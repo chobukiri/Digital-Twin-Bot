@@ -136,6 +136,24 @@ def test_the_hero_has_draggable_tech_bubbles():
     assert "12+ weeks" in page and "Phase" not in page          # a stat an interviewer can read
 
 
+def test_the_hero_is_an_aquarium_with_three_untouchable_fish():
+    import re
+    import design
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    page = _site_html(at)
+    assert page.count('class="aq-fish"') == len(design.AQUARIUM_FISH) == 3
+    assert page.count('class="aq-plant"') >= 3 and 'class="aq-sand"' in page
+    # all drawn in code: no images or loaded files inside the aquarium
+    box = page[page.index('class="tech-playground"'):page.index("playground-hint")]
+    assert "<img" not in box and not re.search(r"url\(|href=|src=", box)
+    css = open(design.__file__, encoding="utf-8").read()  # the styles live in design.py
+    assert re.search(r"\.aq-fish \{[^}]*pointer-events: none", css)  # visitors can't click or drag the fish
+    assert "prefers-reduced-motion: reduce" in css and "paused" in css
+    # the bubbles are unchanged: still all there and draggable
+    assert page.count('class="tech-bubble"') == len(design.TECH_BUBBLES) and "pointerdown" in page
+
+
 def test_projects_come_first_and_the_filter_works():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
