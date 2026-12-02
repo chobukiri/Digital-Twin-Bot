@@ -197,6 +197,11 @@ def test_fish_food_bowl_sits_outside_the_tank_and_stays_calm():
     # eaten at the mouth: held there (no more sinking), gone after EAT_SECS; any fish, not only the chaser
     assert "EAT_SECS = 1.2" in js and "if (p.eater) {" in js and "p.x = m[0]; p.y = m[1];" in js
     assert js.index("if (p.eater) {") < js.index("if (!p.settled) {")  # before the sinking code
+    # food on the sand (owner, 2026-12-03): still seen and chased, the fish dips down and its tilted nose
+    # reaches it; leftovers nobody comes for still fade after 8 s
+    assert "!p.alive || p.settled" not in js and "p.alive || p.by || p.eater) continue" in js
+    assert "const seen = p.settled ||" in js and "f.food.settled ? F - f.h * 0.2" in js
+    assert "k * Math.sin(r)" in js and "(p.by ? 16 : 8)" in js
     css = open(design.__file__, encoding="utf-8").read()
     assert re.search(r"\.aq-pellet, \.aq-pinch i \{[^}]*pointer-events: none", css)
     assert "wobble" not in css  # the owner took the wobble out (2026-12-03)

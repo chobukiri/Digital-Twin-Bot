@@ -709,9 +709,10 @@ _BUBBLES_JS = """
       const m = Math.max(60, f.w * 1.1);  // turn before the glass
       f.next -= dt;
       const p = f.food;
-      if (p && (!p.alive || p.settled || p.eater || (f.chase += dt) > 7)) { if (p.by === f) p.by = null; f.food = null; }
+      if (p && (!p.alive || p.eater || (f.chase += dt) > (p.settled ? 14 : 7))) { if (p.by === f) p.by = null; f.food = null; }
       if (f.food) {  // swim to the pellet, a little faster; feed() sees the mouth touch it
-        f.ta = Math.atan2(p.y - f.y, p.x - f.x);
+        const mo = p.settled ? mouth(f) : [f.x, f.y];  // on the sand: bring the nose down to it
+        f.ta = Math.atan2(p.y - mo[1], p.x - mo[0]);
         f.next = 2 + Math.random() * 2;
       } else if (f.x < m) { if (Math.cos(f.ta) < 0.8) f.ta = (Math.random() - 0.5) * 0.5; }
       else if (f.x > W - m) { if (Math.cos(f.ta) > -0.8) f.ta = Math.PI + (Math.random() - 0.5) * 0.5; }
@@ -728,7 +729,8 @@ _BUBBLES_JS = """
       f.a += clamp(d, -turn, turn);
       const speed = f.speed * (f.food ? 1.7 : 1);
       f.x = clamp(f.x + Math.cos(f.a) * speed * dt, f.w / 2, Math.max(f.w / 2, W - f.w / 2));
-      f.y = clamp(f.y + Math.sin(f.a) * speed * dt, f.h / 2, Math.max(f.h / 2, F - f.h / 2));
+      const low = f.food && f.food.settled ? F - f.h * 0.2 : F - f.h / 2;  // dips to the sand for food there
+      f.y = clamp(f.y + Math.sin(f.a) * speed * dt, f.h / 2, Math.max(f.h / 2, low));
       for (const b of bs) {  // a fish nudges bubbles out of its way; a held bubble pushes the fish
         const dx = b.x - f.x, dy = b.y - f.y, dist = Math.hypot(dx, dy) || 0.01, min = b.r + f.r;
         if (dist >= min) continue;
@@ -744,7 +746,10 @@ _BUBBLES_JS = """
     // pellet swims over and eats it. Nothing is saved or sent anywhere.
     const phone = window.matchMedia("(max-width: 640px)").matches;
     const MAX_PELLETS = __MAX_PELLETS__, SIGHT = phone ? 120 : 180, SINK = 22, EAT_SECS = 1.2;
-    const mouth = (f) => [f.x + (Math.cos(f.a) >= 0 ? 1 : -1) * f.w * 0.42, f.y];
+    const mouth = (f) => {  // the nose, tilted like the drawing (up to 18 degrees)
+      const r = clamp(Math.sin(f.a) * 40, -18, 18) * Math.PI / 180, k = f.w * 0.42;
+      return [f.x + (Math.cos(f.a) >= 0 ? 1 : -1) * k * Math.cos(r), f.y + k * Math.sin(r)];
+    };
     const food = [];
     const shelf = root.nextElementSibling && root.nextElementSibling.classList.contains("aq-shelf") ? root.nextElementSibling : null;
     const bowl = shelf ? shelf.querySelector(".aq-bowl") : null;
@@ -861,21 +866,22 @@ _BUBBLES_JS = """
             p.x = b.x + dx / d * (b.r + 3); p.y = b.y + dy / d * (b.r + 3);
             p.vx += (dx / d) * 40; p.vy *= 0.3;
           }
-          if (p.y >= F - 4) { p.y = F - 4; p.settled = p.age; }  // on the sand: nobody chases it
-        } else if (p.age - p.settled > 8) {
+          if (p.y >= F - 4) { p.y = F - 4; p.settled = p.age; }  // on the sand: a fish may still come down for it
+        } else if (p.age - p.settled > (p.by ? 16 : 8)) {  // leftovers nobody reaches fade
           remove(p);
           continue;
         }
         placePellet(p);
       }
-      for (const f of fish) {  // a free fish notices the nearest free pellet in front of it
+      for (const f of fish) {  // a free fish notices the nearest free pellet in front of it, or on the sand
         if (f.food || reduce) continue;
         const facing = Math.cos(f.a) >= 0 ? 1 : -1;
-        let best = null, bd = SIGHT;
+        let best = null, bd = Infinity;
         for (const p of food) {
-          if (!p.alive || p.settled || p.by || p.eater) continue;
+          if (!p.alive || p.by || p.eater) continue;
           const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy);
-          if (d < bd && dx * facing > -f.w * 0.3) { best = p; bd = d; }
+          const seen = p.settled || (d < SIGHT && dx * facing > -f.w * 0.3);  // food on the sand: seen from anywhere
+          if (seen && d < bd) { best = p; bd = d; }
         }
         if (best) { best.by = f; f.food = best; f.chase = 0; }
       }
