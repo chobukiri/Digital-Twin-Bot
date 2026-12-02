@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live.** Tests: 1122 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
+Status (2026-12-02): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live. Also done: the cleanup, the owner dashboard, the site redesign (2026-12-02). Next: the hero aquarium (see "Next: the aquarium").** Tests: 1122 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -232,13 +232,13 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-11-30)
+## Next steps (as of 2026-12-02)
 
 1. **Live checks still open** (owner, a few minutes each): **A good fit?** with **Compare**, then **Send this to Gui**; `!jobs` and its menu; Chat with Gui with **Accept** (only Not now was tried); a **"yes"** follow-up through the live page; the **"Delete this card?"** question an hour after a test visitor leaves.
 2. **Owner content (the most useful thing now, interviewers see it first):** screenshots and "My part" per project (`assets/README.md`; FPS-Mutation first), each "My part" also saved as a public fact; **video links** (owner, 2026-12-01: will send them later; Google Drive "Anyone with the link", Viewer, or YouTube unlisted: one `video.txt` per project gives the **Watch the video** button, or one folder link for all; Claude checks each opens without signing in and shows the change before pushing. The bot gets no access to the Drive); the CV, shown to Claude **before** it is pushed (public repository: no phone number, address, IC number or referees).
 3. **Owner actions** above (old keys; `main` is merged, 2026-12-01), and `python tools/post_discord_guide.py --post` to refresh the pinned guide (updated in place; last done 2026-12-02).
 4. **Milestone 3 goes on** (the small fixes are done): M3.4, M3.5, M3.6 in that order. All questions are answered ("Open questions: answered"). All built and live (2026-12-01). Still open: the owner content above.
-5. **Then:** ~~the cleanup~~, ~~the owner dashboard~~ (done 2026-12-01), and perhaps a server for the bot ("Later").
+5. **Then:** ~~the cleanup~~, ~~the owner dashboard~~ (done 2026-12-01), ~~the redesign~~ (2026-12-02); **next the hero aquarium** (decided, see "Next: the aquarium"); later the Pi 400 ("Later").
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
 
@@ -421,6 +421,14 @@ Found on the way, not fixed: `--scroll-bob` and `--scroll-progress` always stay 
 **Site review (2026-12-01, owner: "do all").** LinkedIn and JobStreet in the hero; cards in the same order on a phone, links inside the card, no "No public repository yet"; stats two per row and smaller bubbles on a phone; a larger robot with a name for screen readers; the mini-game shuffles and preselects nothing; `.streamlit/config.toml` (light theme, purple; "Chat with Gui" stays red); darker labels; less empty space at the bottom; plainer Skills labels (2026-12-02: applications, no hardware); repositories named `*.md` aren't counted; `PROFILE_LINKS` is in `site_content.py`. Tests: `tests/test_site_page.py`. The pictures, CV and "My part" are still the biggest gap.
 
 **Redesign (2026-12-02, owner; inspired by the layout of a product site, not its look).** No board, no tabs: menu bar, centred hero, number strip, sections (Projects three to a row, Skills as lists, Mini-game), footer without the email address (it stays out of plain links). Second round (owner): projects as one wide card each (text left, "Built with" right), wider gaps, bigger skills text, the quiz replaced by an "In progress" box, a grey full-width footer with columns. Third round (owner, from a reference): about 250 px from a section's end to the next heading; a Resume section between Skills and Mini-game (the newest PDF in assets/cv gives a download button, else "Coming soon"; the CV button left the hero). About 6.4 screens on a PC. CLAUDE.md "Layout Pattern" describes it.
+
+**Next: the aquarium (decided by the owner 2026-12-02, not built yet; build in a new chat).** The hero's bubble box becomes an aquarium. Decided:
+- **Bigger** than today's box (now max 1040 x 340 px; e.g. the column's full width, about 1180 px, and around 440 px high on a PC; smaller on a phone).
+- **Water in the site's palette** (lavender to pink, soft light rays from the top, a sandy floor, a few swaying plants), all drawn in code: no image files, no new packages.
+- **3 fish**, drawn by Claude (original, simple shapes), only for looks: they swim slowly with gentle turns, avoid the glass and turn at the walls. **Visitors can't click or drag the fish** (pointer-events off).
+- **The bubbles stay as they are** (names, colours, floating in place, drag and throw). A fish that swims into a bubble pushes it away; bubbles bump each other as today.
+- Pause when off screen (already done for the bubbles); fish still for reduced motion; fewer or smaller on a phone. Keep it calm: it must not pull attention from the projects.
+- Where: `design.py` (`TECH_BUBBLES`, `_BUBBLES_JS`, `.tech-playground` styles). Check with headless Edge at PC and phone sizes, show the owner screenshots, push only when asked.
 
 **Editor (2026-11-30).** `tsconfig.json` and `supabase/editor-types.d.ts` are for VS Code only (Deno names); not deployed.
 
