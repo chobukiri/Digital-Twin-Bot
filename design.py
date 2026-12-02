@@ -286,7 +286,22 @@ def apply_styles():
         @media (max-width: 768px) { .sec { padding-top: 6rem; } }
 
         /* ── The bar at the top ───────────────────────────────────────────── */
-        .site-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem 0; }
+        /* It stays at the top while the page scrolls: clear at the top, frosted once the page moves (_NAV_JS). */
+        .site-nav {
+            position: fixed; top: 0; left: 0; right: var(--nav-scrollbar, 0px); z-index: 100;
+            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .site-nav.scrolled {
+            background-color: rgba(251, 250, 248, 0.84);
+            -webkit-backdrop-filter: saturate(1.3) blur(14px); backdrop-filter: saturate(1.3) blur(14px);
+            box-shadow: 0 1px 0 rgba(24, 24, 27, 0.08);
+        }
+        .nav-inner { /* lined up with the page column: 1,176 px wide, and the same side margins below that */
+            box-sizing: content-box; max-width: 1176px; margin: 0 auto; padding: 1rem 3.5rem;
+            display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        }
+        .nav-space { height: 76px; }
+        @media (max-width: 768px) { .nav-inner { padding: 0.8rem 1.25rem; } .nav-space { height: 68px; } }
         .site-nav .brand { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; color: #18181B !important;
                            text-decoration: none !important; }
         .site-nav .links { display: flex; gap: 2rem; }
@@ -760,6 +775,41 @@ _BUBBLES_JS = """
 """
 
 
+_NAV_JS = """
+<script>
+(function () {
+  // The top bar: frosted once the page has moved, clear again at the very top. Streamlit scrolls an
+  // inner element, not the window, so every scroll is heard (capture) and its own position read.
+  if (window.__navBound) return;
+  window.__navBound = true;
+  const fit = function (el) {  // leave the scrollbar's width free, so the bar lines up with the page column
+    const bar = Math.max(0, el.offsetWidth - el.clientWidth);
+    document.documentElement.style.setProperty("--nav-scrollbar", bar + "px");
+  };
+  const page = function () {  // the element that scrolls the page
+    let el = document.querySelector(".nav-space");
+    while (el && el !== document.body) {
+      const o = getComputedStyle(el).overflowY;
+      if ((o === "auto" || o === "scroll") && el.scrollHeight > el.clientHeight) return el;
+      el = el.parentElement;
+    }
+    return document.scrollingElement;
+  };
+  setTimeout(function () { const el = page(); if (el) fit(el); }, 600);
+  window.addEventListener("resize", function () { const el = page(); if (el) fit(el); });
+  document.addEventListener("scroll", function (e) {
+    const nav = document.querySelector(".site-nav");
+    if (!nav) return;
+    const el = e.target === document ? document.scrollingElement : e.target;
+    if (!el || el.clientHeight < window.innerHeight * 0.6) return;  // the chat panel and other small boxes
+    fit(el);
+    nav.classList.toggle("scrolled", (el.scrollTop || 0) > 8);
+  }, { capture: true, passive: true });
+})();
+</script>
+"""
+
+
 def _email_box(email: str) -> str:
     """A share-style box: the address, Copy, and a link to write in Gmail."""
     safe, link = html.escape(email, quote=True), quote(email, safe="@")
@@ -824,11 +874,12 @@ def render_hero(email: str | None = None):
     scenery, fish = _aquarium_scenery()
     st.html(
         f"""
-        <nav class="site-nav" aria-label="Sections">
+        <nav class="site-nav" aria-label="Sections"><div class="nav-inner">
           <a class="brand" href="#top">Gui Shi Jun</a>
           <div class="links"><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#resume">Resume</a><a href="#play">Mini-game</a></div>
           <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
-        </nav>
+        </div></nav>
+        <div class="nav-space" aria-hidden="true"></div>
         <div class="hero-wrap" id="top">
           <div class="hero-center">
             <div class="status-pill"><span class="status-dot" aria-hidden="true"></span>{html.escape(site_content.STATUS_LINE)}</div>
@@ -846,7 +897,7 @@ def render_hero(email: str | None = None):
           </div>
         </div>
         """ + (_email_box(email) if email else "") + _BUBBLES_JS.replace("__AQUARIUM_ART__", _aquarium_art())
-          + (_EMAIL_JS if email else ""),
+          + _NAV_JS + (_EMAIL_JS if email else ""),
         unsafe_allow_javascript=True,
     )
 

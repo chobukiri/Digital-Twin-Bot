@@ -212,3 +212,12 @@ def test_the_linkedin_and_jobstreet_quick_prompts_open_their_profile():
     at.session_state["pending_twin_query"] = "What is Gui's JobStreet profile?"
     at.run()
     assert at.session_state["show_profiles"] is True
+
+
+def test_the_top_bar_stays_while_the_page_scrolls():
+    import re
+    import design
+    css = open(design.__file__, encoding="utf-8").read()
+    assert re.search(r"\.site-nav \{[^}]*position: fixed; top: 0; left: 0; right: var", css)
+    assert ".site-nav.scrolled" in css and 'class="nav-space"' in css  # frosted once scrolled; the hero keeps its place
+    assert design._NAV_JS in css and "capture: true" in design._NAV_JS  # Streamlit scrolls an inner element
