@@ -308,6 +308,18 @@ def apply_styles():
         .site-nav .links a { color: #27272A !important; font-weight: 500; text-decoration: none !important; }
         .site-nav .links a:hover { color: #4F35C7 !important; }
         .site-nav .hero-btn { padding: 0.45rem 1rem; font-size: 0.98rem; }
+        .nav-actions { display: flex; align-items: center; gap: 0.6rem; }
+        /* "Link copied": a small note at the bottom of the screen for a few seconds (_SHARE_JS) */
+        .share-toast {
+            position: fixed; left: 50%; bottom: 32px; z-index: 1000; pointer-events: none;
+            transform: translate(-50%, 16px); opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease;
+            background: #18181B; color: #FFFFFF; border-radius: 12px; padding: 0.7rem 1.15rem;
+            font-size: 0.98rem; font-weight: 600; box-shadow: 0 12px 30px rgba(24, 24, 27, 0.22);
+            max-width: calc(100vw - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .share-toast.show { opacity: 1; transform: translate(-50%, 0); }
+        .share-toast:empty { display: none; }
+        @media (prefers-reduced-motion: reduce) { .share-toast { transition: none; } }
         @media (max-width: 640px) { .site-nav .links { display: none; } }
 
         /* ── Footer: a grey box across the whole width ─────────────────────── */
@@ -775,6 +787,43 @@ _BUBBLES_JS = """
 """
 
 
+_SHARE_JS = """
+<script>
+(function () {
+  // "Share": copies the site's address and says so in a small note at the bottom for a few seconds.
+  if (window.__shareBound) return;
+  window.__shareBound = true;
+  let timer = 0;
+  const say = function (text) {
+    const toast = document.querySelector(".share-toast");
+    if (!toast) return;
+    toast.textContent = text;
+    toast.classList.add("show");
+    clearTimeout(timer);
+    timer = setTimeout(function () { toast.classList.remove("show"); }, 2600);
+  };
+  const copyOld = function (text) {  // older browsers, or the clipboard not allowed
+    const box = document.createElement("textarea");
+    box.value = text; box.setAttribute("readonly", ""); box.style.position = "fixed"; box.style.opacity = "0";
+    document.body.appendChild(box); box.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    box.remove();
+    return ok;
+  };
+  document.addEventListener("click", async function (e) {
+    const btn = e.target.closest ? e.target.closest("[data-share]") : null;
+    if (!btn) return;
+    const url = btn.getAttribute("data-share");
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (err) { ok = copyOld(url); }
+    say(ok ? "✓ Link copied: " + url.replace(/^https:[/][/]|[/]$/g, "") : "Couldn't copy. The link is " + url);
+  });
+})();
+</script>
+"""
+
+
 _NAV_JS = """
 <script>
 (function () {
@@ -877,9 +926,14 @@ def render_hero(email: str | None = None):
         <nav class="site-nav" aria-label="Sections"><div class="nav-inner">
           <a class="brand" href="#top">Gui Shi Jun</a>
           <div class="links"><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#resume">Resume</a><a href="#play">Mini-game</a></div>
-          <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
+          <div class="nav-actions">
+            <button type="button" class="hero-btn second" data-share="{html.escape(site_content.SITE_URL, quote=True)}"
+                    aria-label="Copy the link to this website">Share 🔗</button>
+            <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
+          </div>
         </div></nav>
         <div class="nav-space" aria-hidden="true"></div>
+        <div class="share-toast" role="status" aria-live="polite"></div>
         <div class="hero-wrap" id="top">
           <div class="hero-center">
             <div class="status-pill"><span class="status-dot" aria-hidden="true"></span>{html.escape(site_content.STATUS_LINE)}</div>
@@ -897,7 +951,7 @@ def render_hero(email: str | None = None):
           </div>
         </div>
         """ + (_email_box(email) if email else "") + _BUBBLES_JS.replace("__AQUARIUM_ART__", _aquarium_art())
-          + _NAV_JS + (_EMAIL_JS if email else ""),
+          + _NAV_JS + _SHARE_JS + (_EMAIL_JS if email else ""),
         unsafe_allow_javascript=True,
     )
 

@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status (2026-12-02): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live. Also done: the cleanup, the owner dashboard, the site redesign (2026-12-02), the hero aquarium, three resume cards and a top bar that stays while scrolling (2026-12-02; see "The aquarium").** Tests: 1125 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
+Status (2026-12-02): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live. Also done: the cleanup, the owner dashboard, the site redesign (2026-12-02), the hero aquarium, three resume cards and a top bar that stays while scrolling (2026-12-02; see "The aquarium").** Tests: 1126 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal

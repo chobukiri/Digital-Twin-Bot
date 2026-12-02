@@ -4,6 +4,8 @@ Kept apart from the page code, so the monthly check (freshness.py) can compare i
 """
 from __future__ import annotations
 
+# The site's own address: what the Share button copies (never the address bar, which may be localhost).
+SITE_URL = "https://jun-portfolio.streamlit.app/"
 STATUS_LINE = "Open to internships · from April 2027 · 12 weeks or longer"
 AVAILABLE_FROM = "Apr 2027"
 LENGTH = "12+ weeks"
