@@ -233,6 +233,7 @@ def _clear_chat() -> None:
     st.session_state.twin_messages = st.session_state.twin_messages[:1]
     st.session_state.show_profiles = False
     st.session_state.show_cvs = False
+    st.session_state.best_cv = None  # the resume suggested for a compared job
     # Nothing typed stays behind: an open job form closes, its text and contact details go too.
     st.session_state.update(show_job_offer=False, job_form=None, job_draft="", job_fields={}, job_compared=False,
                             feedback_fields={})
@@ -549,7 +550,7 @@ def _twin_panel() -> None:
                 for label, url in PROFILE_LINKS:
                     st.link_button(label, url, icon=":material/open_in_new:")
         if st.session_state.get("show_cvs") and not form_open:  # the visitor asked for the resume
-            design.render_chat_cvs(portfolio_media.cvs())
+            design.render_chat_cvs(portfolio_media.cvs(), best=st.session_state.get("best_cv"))
 
     # --- the message box -------------------------------------------------------------------------
     if not job_form:
@@ -573,10 +574,15 @@ def _twin_panel() -> None:
         usage = st.session_state.get("chat_usage_info")
     if job_text:
         reply = job_match.run(st.session_state.visitor_id, job_text)
-        st.session_state.twin_messages.append({"role": "match", "content": reply.text})
+        text = reply.text
+        if reply.ok and reply.resume and portfolio_media.cvs().get(reply.resume):  # the AI's pick, checked in code
+            st.session_state.update(best_cv=reply.resume, show_cvs=True)
+            text += (f"\n\n📄 **The resume that suits this role best: {job_match.resume_title(reply.resume)}.** "
+                     "It's the first download button below the chat; the others are there too.")
+        st.session_state.twin_messages.append({"role": "match", "content": text})
         st.session_state.show_job_offer = True  # "Send this to Gui", with the same text
         with typing.container():
-            _show_message({"role": "match", "content": reply.text})
+            _show_message({"role": "match", "content": text})
         _refresh_usage()
         usage = st.session_state.get("chat_usage_info")
     _footnote(footnote, usage)

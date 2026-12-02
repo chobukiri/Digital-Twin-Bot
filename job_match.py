@@ -20,6 +20,7 @@ from typing import Any
 import facts_store
 import limits_store
 import llm
+import site_content
 import twin_core
 import untrusted
 from database import supabase
@@ -38,6 +39,15 @@ SUPPORTED, PARTLY, NO_INFO = "supported", "partly", "no_info"
 STATUSES = (SUPPORTED, PARTLY, NO_INFO)
 
 PROMPT_MARK = "You compare a job description with facts about Gui Shi Jun"
+# The resume the same call suggests (owner, 2026-12-03: the AI picks, code checks; General when unsure).
+RESUMES = {
+    "game": "game development: game studios, gameplay programming, game design, Unity or Unreal games, multiplayer",
+    "arvr": "AR / VR development: augmented, virtual or mixed reality, XR, immersive or spatial apps, 3D simulation, "
+            "mobile AR (ARKit, Vuforia), Meta Quest",
+    "general": "anything else: general software or web work, IT, media and video editing, design, admin, finance, "
+               "events, or a mix where neither of the other two clearly fits",
+}
+DEFAULT_RESUME = "general"
 TOO_SHORT = "Could you paste a little more of the job description, please? A few sentences are enough."
 OFFER_HINT = "You're very welcome to send the job scope to Gui instead."
 NOT_NOW = f"I'm sorry, I couldn't compare it just now. {OFFER_HINT}"
@@ -69,6 +79,7 @@ class MatchReply:
     status: str   # ok | too_short | unavailable | a STATUS_TEXT key
     text: str     # markdown for the visitor
     requirements: list[Requirement] = field(default_factory=list)
+    resume: str | None = None  # a key of RESUMES, only when there were requirements
 
     @property
     def ok(self) -> bool:
@@ -100,8 +111,11 @@ def _system(facts: list[dict[str, Any]]) -> str:
         "Be strict: a fact must be about that very thing. Unity does not support Unreal, Python does not support "
         "Java, and liking something is not experience. A different city or country is 'no_info', not 'partly'. A degree still being studied is 'partly' when the job asks for a finished one. Don't list duties, perks or company descriptions. If the "
         "text is not a job description, return an empty list.\n\n"
+        "Also pick which of Gui's three resumes suits this job best, from the kind of job alone:\n"
+        + "".join(f'- "{key}": {about}\n' for key, about in RESUMES.items()) +
+        f'When unsure, pick "{DEFAULT_RESUME}".\n\n'
         'Return JSON only: {"requirements": [{"requirement": "<few words>", "status": '
-        '"supported|partly|no_info", "fact_ids": [12, 7]}]}  (ids are plain numbers)\n\n'
+        '"supported|partly|no_info", "fact_ids": [12, 7]}], "resume": "game|arvr|general"}  (ids are plain numbers)\n\n'
         f"Facts:\n{lines}"
     )
 
@@ -138,6 +152,17 @@ def _check(parsed: Any, facts: list[dict[str, Any]]) -> list[Requirement] | None
         if len(out) >= MAX_REQUIREMENTS:
             break
     return out
+
+
+def pick_resume(parsed: Any) -> str:
+    """The model's resume, checked: one of the three keys, anything else is General."""
+    value = parsed.get("resume") if isinstance(parsed, dict) else None
+    value = value.strip().lower() if isinstance(value, str) else ""
+    return value if value in RESUMES else DEFAULT_RESUME
+
+
+def resume_title(key: str) -> str:
+    return next((title for k, _label, title, _text in site_content.CV_KINDS if k == key), "General")
 
 
 def _names(reqs: list[Requirement], limit: int = 3) -> str:
@@ -186,13 +211,14 @@ def compare(text: str) -> MatchReply:
         if "429" in (result.error or ""):
             limits_store.report_model_problem("quota")
         return MatchReply("unavailable", NOT_NOW)
-    reqs = _check(llm.parse_json(result.text), facts)
+    parsed = llm.parse_json(result.text)
+    reqs = _check(parsed, facts)
     if reqs is None:
         logger.warning("Job match reply was not the expected JSON.")
         return MatchReply("unavailable", NOT_NOW)
     if not reqs:
         return MatchReply("ok", NOTHING_FOUND)
-    return MatchReply("ok", render(reqs), reqs)
+    return MatchReply("ok", render(reqs), reqs, pick_resume(parsed))
 
 
 def _count(session_id: str, text: str) -> str:

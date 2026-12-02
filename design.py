@@ -1264,16 +1264,22 @@ def _cv_button(label: str, cv: Path, title: str, key: str, kind: str) -> None:
                        type=kind, icon=":material/download:", key=key, on_click="ignore")
 
 
-def render_chat_cvs(cvs: dict[str, Path | None]) -> None:
+def render_chat_cvs(cvs: dict[str, Path | None], best: str | None = None) -> None:
     """Under the chat when a visitor asks for the resume: a download button for each PDF there is,
-    the same files as the Resume section, and the note that it is just a PDF."""
+    the same files as the Resume section, and the note that it is just a PDF. After A good fit?, the
+    resume suggested for that job comes first, marked; the others stay (owner, 2026-12-03)."""
     found = [(kind, title, cvs[kind]) for kind, _label, title, _text in site_content.CV_KINDS if cvs.get(kind)]
     if not found:
         return
+    if best not in {kind for kind, _title, _cv in found}:
+        best = None
+    found.sort(key=lambda item: item[0] != best)  # the suggested one first, the rest in their usual order
     with st.container(gap="xsmall", key="twin_cvs"):
+        if best:
+            st.caption(":material/star: **Best fit for this job:** the first button")
         with st.container(horizontal=True, gap="small"):
             for kind, title, cv in found:
-                _cv_button(title, cv, title, f"chat_cv_{kind}", "secondary")
+                _cv_button(title, cv, title, f"chat_cv_{kind}", "primary" if kind == best else "secondary")
         st.caption(f":material/verified_user: {site_content.CV_SAFE_NOTE}")
 
 

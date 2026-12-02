@@ -528,3 +528,62 @@ def test_contact_details_never_reach_the_model(world, monkeypatch, llm):
     at.session_state["pending_twin_query"] = "What skills does Gui have?"
     at.run()
     assert llm.calls and "ZEBRA" not in llm.prompt_text()
+
+
+# --- the resume that suits the job (owner, 2026-12-03: the AI picks in the same call, code checks) --------
+@pytest.mark.parametrize("raw, key", [("arvr", "arvr"), (" GAME ", "game"), ("general", "general"),
+                                      ("Senior engineer resume", "general"), (None, "general"), (7, "general")])
+def test_the_resume_pick_is_checked(raw, key):
+    assert job_match.pick_resume({"resume": raw}) == key and job_match.pick_resume("nonsense") == "general"
+
+
+def test_the_same_call_picks_the_resume_and_costs_nothing_more(world, llm):
+    llm.rules.clear()
+    llm.on(JOB_MATCH, {"requirements": [req("Unity")], "resume": "game"})
+    reply = job_match.run(V, JD)
+    assert reply.resume == "game" and len(llm.calls_for(JOB_MATCH)) == 1
+    assert '"resume": "game|arvr|general"' in llm.calls_for(JOB_MATCH)[0]["system"]
+    assert usage(world)["used"] == job_match.COST  # no extra messages for the resume
+    assert job_match.resume_title("arvr") == "AR / VR development"
+
+
+def test_no_requirements_means_no_resume(world, llm):
+    llm.rules.clear()
+    llm.on(JOB_MATCH, {"requirements": [], "resume": "arvr"})
+    assert job_match.run(V, JD).resume is None
+
+
+def _cv_buttons(at):
+    return [(e.proto.label, e.proto.type) for e in at.get("download_button") if e.proto.id and "chat_cv_" in e.proto.id]
+
+
+def test_the_page_puts_the_suggested_resume_first_and_marks_it(world, monkeypatch, llm):
+    llm.rules.clear()
+    llm.on(JOB_MATCH, {"requirements": [req("Unity")], "resume": "arvr"})
+    at = _page(monkeypatch)
+    _press(at, "A good fit?")
+    at.text_area(key="job_text").input(JD)
+    _press(at, "Compare")
+    at.run()
+    assert "suits this role best: AR / VR development" in at.session_state["twin_messages"][-1]["content"]
+    assert _cv_buttons(at) == [("AR / VR development", "primary"), ("Game development", "secondary"),
+                               ("General", "secondary")]
+    assert any("Best fit for this job" in c.value for c in at.caption)
+    _press(at, "Clear")  # a new conversation: back to the usual order when the resume is asked for
+    at.text_input(key="twin_input").input("Can I have your resume?")
+    _press(at, "Send")
+    at.run()
+    assert _cv_buttons(at) == [("Game development", "secondary"), ("AR / VR development", "secondary"),
+                               ("General", "secondary")]
+    assert not any("Best fit for this job" in c.value for c in at.caption)
+
+
+def test_a_failed_match_suggests_no_resume(world, monkeypatch, llm):
+    llm.rules.clear()
+    llm.on(JOB_MATCH, "not json")
+    at = _page(monkeypatch)
+    _press(at, "A good fit?")
+    at.text_area(key="job_text").input(JD)
+    _press(at, "Compare")
+    at.run()
+    assert "suits this role best" not in at.session_state["twin_messages"][-1]["content"] and not _cv_buttons(at)
