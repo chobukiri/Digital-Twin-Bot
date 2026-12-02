@@ -129,10 +129,11 @@ def apply_styles():
         .sub-header span { white-space: nowrap; }
 
         .hero-desc {
-            font-size: 1.2rem;
+            font-size: 1.1rem;
             line-height: 1.65;
             color: #52525B;
-            max-width: 680px;
+            max-width: 1100px;  /* three lines on a laptop (owner, 2026-12-02) */
+            text-wrap: balance;  /* lines of even length */
             margin: 0 0 1.8rem 0;
         }
 
