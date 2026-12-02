@@ -5,7 +5,7 @@
     assets/projects/<name>/*.mp4|webm                short clips
     assets/projects/<name>/my_part.txt               "My part", plain text
     assets/projects/<name>/video.txt                 one https link to a longer video
-    assets/cv/*.pdf                                  the CV (a download button)
+    assets/cv/*.pdf                                  the CVs (site_content.CV_KINDS: game, software, general)
 
 Anything missing shows nothing. Files that are too large are skipped, so a forgotten original can't
 slow the page down. How to name and size them: assets/README.md.
@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import facts_store
+import site_content
 
 logger = logging.getLogger(__name__)
 
@@ -75,11 +76,20 @@ def for_project(name: str) -> Media:
     return media
 
 
-def cv() -> Path | None:
-    """The newest PDF in assets/cv, or None."""
+def cvs() -> dict[str, Path | None]:
+    """Each kind of resume (site_content.CV_KINDS) -> its PDF in assets/cv, or None.
+
+    A PDF belongs to the first kind whose key is in its file name; any other PDF is "general". With
+    two for one kind, the last by name wins (so -v2 beats -v1)."""
     folder = ASSETS / "cv"
     found = [p for p in folder.glob("*.pdf") if 0 < p.stat().st_size <= MAX_CV_BYTES] if folder.is_dir() else []
-    return max(found, key=lambda p: p.name.lower()) if found else None
+    keys = [k for k, *_ in site_content.CV_KINDS]
+    result: dict[str, Path | None] = dict.fromkeys(keys)
+    for pdf in sorted(found, key=lambda p: p.name.lower()):
+        name = pdf.stem.lower()
+        kind = next((k for k in keys if k in name), "general")
+        result[kind] = pdf
+    return result
 
 
 def public_email() -> str | None:

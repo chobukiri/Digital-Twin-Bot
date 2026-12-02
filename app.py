@@ -98,7 +98,7 @@ with col2:
     ])
 
 # --- RESUME ---
-design.render_resume(portfolio_media.cv())
+design.render_resume(portfolio_media.cvs())
 
 # --- MINI-GAME ---
 design.render_section("play", "Mini-game", "A small game, in progress",

@@ -1,4 +1,5 @@
 import html
+import json
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
@@ -200,6 +201,7 @@ def apply_styles():
             animation: aq-rays 18s ease-in-out infinite alternate;
         }
         @keyframes aq-rays { from { transform: translateX(-30px); opacity: 0.75; } to { transform: translateX(30px); opacity: 1; } }
+        .aq-back { position: absolute; inset: 0; pointer-events: none; }
         .aq-sand { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 44px; pointer-events: none; }
         .aq-plant {
             position: absolute; bottom: 14px; left: var(--x); height: var(--h); width: auto; pointer-events: none;
@@ -413,8 +415,14 @@ def apply_styles():
             background: #FFFFFF; border-radius: 8px; padding: 3px 9px;
         }
 
-        .st-key-cv_box { max-width: 820px; }
-        .st-key-cv_box button { font-size: 1.05rem; padding: 0.6rem 1.3rem; }
+        [class*="st-key-cv_"] { border-radius: 20px !important; background: #FFFFFF; padding: 0.6rem 0.4rem; }
+        [class*="st-key-cv_"] button { font-size: 1.05rem; padding: 0.6rem 1.3rem; }
+        .cv-card h3 { font-size: 1.45rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.4rem 0 !important; padding: 0 !important; color: #18181B; }
+        .cv-card p { margin: 0; font-size: 1.05rem; color: #52525B; line-height: 1.55; }
+        .cv-soon {
+            display: inline-block; padding: 0.3rem 0.8rem; border-radius: 999px; background: #F7F5FC;
+            border: 1px solid rgba(109, 74, 255, 0.3); color: #4F35C7; font-weight: 700; font-size: 0.95rem;
+        }
         .in-progress {
             display: flex; align-items: center; gap: 1.4rem; max-width: 820px; margin-top: 0.4rem;
             padding: 1.8rem 2rem; border: 1.5px dashed rgba(109, 74, 255, 0.35); border-radius: 20px; background: #F7F5FC;
@@ -529,11 +537,21 @@ _SAND = ('<svg class="aq-sand" viewBox="0 0 1000 44" preserveAspectRatio="none" 
 
 
 def _aquarium_scenery() -> tuple[str, str]:
-    """(plants and sand, fish): drawn behind the bubbles in this order."""
-    back = "".join(_plant(*p) for p in _PLANTS) + _SAND
-    fish = "".join(f'<div class="aq-fish" style="--w:{w}px;"{PHONE_HIDE if hide else ""} aria-hidden="true">{svg}</div>'
-                   for _, w, hide, svg in AQUARIUM_FISH)
+    """(an empty layer for the plants and sand, the empty fish): behind the bubbles in this order.
+
+    st.html cleans the page and removes every <svg>, so the drawings travel inside the script
+    (_aquarium_art) and the script puts them in these places."""
+    back = '<div class="aq-back" aria-hidden="true"></div>'
+    fish = "".join(f'<div class="aq-fish" style="--w:{w}px;"{PHONE_HIDE if hide else ""} aria-hidden="true"></div>'
+                   for _, w, hide, _ in AQUARIUM_FISH)
     return back, fish
+
+
+def _aquarium_art() -> str:
+    """The drawings as a JavaScript object with no "<" in it: the page cleaner (DOMPurify) deletes a whole
+    <script> whose text looks like a tag, and "</" would end the script early. JavaScript reads \\u003c as "<"."""
+    art = {"back": "".join(_plant(*p) for p in _PLANTS) + _SAND, "fish": [svg for *_, svg in AQUARIUM_FISH]}
+    return json.dumps(art).replace("<", "\\u003c")
 
 
 _BUBBLES_JS = """
@@ -550,6 +568,12 @@ _BUBBLES_JS = """
       return;
     }
     root.dataset.ready = "1";
+    const ART = __AQUARIUM_ART__;  // drawn here: the page cleaner removes SVG from the HTML (and no "less-than + letter" may appear in this script)
+    try {
+      const back = root.querySelector(".aq-back");
+      if (back) back.innerHTML = ART.back;
+      root.querySelectorAll(".aq-fish").forEach((el, i) => { if (ART.fish[i]) el.innerHTML = ART.fish[i]; });
+    } catch (e) { /* no art: the bubbles still work */ }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const els = Array.from(root.querySelectorAll(".tech-bubble"));
     let W = root.clientWidth, H = root.clientHeight;
@@ -570,7 +594,7 @@ _BUBBLES_JS = """
     const place = (b) => { b.el.style.transform = "translate(" + (b.x - b.r) + "px," + (b.y - b.r) + "px)"; };
 
     // The fish: a heading that turns slowly towards a target heading, mostly level.
-    const fish = Array.from(root.querySelectorAll(".aq-fish")).filter((el) => el.offsetWidth > 0).map((el, i, all) => {
+    const fish = Array.from(root.querySelectorAll(".aq-fish")).filter((el) => el.offsetWidth > 0 && el.querySelector("svg")).map((el, i, all) => {
       const w = el.offsetWidth, h = el.offsetHeight || w * 0.6;
       const left = i % 2 === 1, a = left ? Math.PI : 0;
       return { el, svg: el.querySelector("svg"), w, h, r: Math.min(w, h * 1.4) * 0.42,
@@ -815,7 +839,8 @@ def render_hero(email: str | None = None):
             <div class="playground-hint">Drag the bubbles ✋</div>
           </div>
         </div>
-        """ + (_email_box(email) if email else "") + _BUBBLES_JS + (_EMAIL_JS if email else ""),
+        """ + (_email_box(email) if email else "") + _BUBBLES_JS.replace("__AQUARIUM_ART__", _aquarium_art())
+          + (_EMAIL_JS if email else ""),
         unsafe_allow_javascript=True,
     )
 
@@ -886,19 +911,23 @@ def render_stack_list(title: str, rows: list[tuple[str, list[str]]]) -> None:
     st.html(f'<div class="stack-list"><h3>{html.escape(title)}</h3>{items}</div>')
 
 
-def render_resume(cv: Path | None) -> None:
-    """The resume section: a download button for the newest PDF in assets/cv, or a note until there is one."""
+def render_resume(cvs: dict[str, Path | None]) -> None:
+    """The resume section: one card per kind of resume (site_content.CV_KINDS), side by side, each with
+    a download button for its PDF in assets/cv, or "Coming soon" until there is one."""
     render_section("resume", "Resume", "My resume",
-                   "Education, projects and skills on one page, to keep or share with your team.")
-    with st.container(key="cv_box"):
-        if cv is None:
-            st.html('<div class="in-progress"><span class="badge">Coming soon</span>'
-                    '<p>My resume will be here to download soon. Until then, you can find me on LinkedIn.</p></div>')
-            return
-        with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
-            st.download_button("Download my resume (PDF)", cv.read_bytes(), file_name="Gui-Shi-Jun-Resume.pdf",
-                               mime="application/pdf", type="primary", icon=":material/download:",
-                               key="cv_download", on_click="ignore")
+                   "Three versions. Pick the one closest to the role.")
+    for column, (kind, title, text) in zip(st.columns(len(site_content.CV_KINDS), gap="medium"),
+                                           site_content.CV_KINDS):
+        cv = cvs.get(kind)
+        with column, st.container(border=True, height="stretch", key=f"cv_{kind}"):
+            st.html(f'<div class="cv-card"><h3>{html.escape(title)}</h3><p>{html.escape(text)}</p></div>')
+            if cv is None:
+                st.html('<span class="cv-soon">Coming soon</span>')
+                continue
+            st.download_button("Download (PDF)", cv.read_bytes(), mime="application/pdf",
+                               file_name=f"Gui-Shi-Jun-Resume-{title.replace(' ', '-')}.pdf",
+                               type="primary", icon=":material/download:", width="stretch",
+                               key=f"cv_download_{kind}", on_click="ignore")
             st.caption(f"PDF · {max(1, round(cv.stat().st_size / 1024))} KB")
 
 

@@ -137,13 +137,26 @@ def test_the_hero_has_draggable_tech_bubbles():
 
 
 def test_the_hero_is_an_aquarium_with_three_untouchable_fish():
+    import json
     import re
     import design
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     page = _site_html(at)
     assert page.count('class="aq-fish"') == len(design.AQUARIUM_FISH) == 3
-    assert page.count('class="aq-plant"') >= 3 and 'class="aq-sand"' in page
+    # st.html's cleaner removes every <svg> (the tank was empty on the live site): the drawings must
+    # travel inside the script, and the HTML outside the scripts must hold none
+    outside_scripts = re.sub(r"(?s)<script>.*?</script>", "", page)
+    assert "<svg" not in outside_scripts
+    art = design._aquarium_art()
+    drawn = json.loads(art)
+    assert len(drawn["fish"]) == 3 and all(f.startswith("<svg") for f in drawn["fish"])
+    assert drawn["back"].count("<svg") == len(design._PLANTS) + 1  # plants and sand
+    assert "<" not in art and art in page
+    # DOMPurify deletes an element with no child elements whose text has "<" then a letter, "/" or "!":
+    # such a script would never run. Every script on the page must pass that rule.
+    for body in re.findall(r"(?s)<script>(.*?)</script>", page):
+        assert not re.search(r"<[/\w!]", body), re.search(r".{40}<[/\w!].{40}", body, re.S)
     # all drawn in code: no images or loaded files inside the aquarium
     box = page[page.index('class="tech-playground"'):page.index("playground-hint")]
     assert "<img" not in box and not re.search(r"url\(|href=|src=", box)

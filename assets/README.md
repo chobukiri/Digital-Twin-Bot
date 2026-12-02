@@ -10,7 +10,7 @@ Put files in these folders, then commit and push. The site shows them by itself.
 | `projects/digital-twin-bot/` | Digital Twin Bot |
 | `projects/vr-racing/` | Unity VR Racing Simulation |
 | `projects/forest-promise/` | The Forest Promise (AR storybook) |
-| `cv/` | Your CV (one PDF) |
+| `cv/` | Your CVs: up to three PDFs (see below) |
 
 In a project folder:
 
@@ -20,6 +20,11 @@ In a project folder:
 - **`my_part.txt`:** what YOU did, in your own words, up to 600 characters. It shows as "My part" on the card.
   Also tell it to the bot in #twin-console and save it as public, so the bot says the same.
 - **`video.txt`:** one link (https://...) to a longer video, for example on YouTube.
+
+**CVs:** the Resume section has three cards side by side. The file name picks the card:
+`...game...pdf` -> Game development, `...software...pdf` -> Software development, any other PDF -> General
+(for example `gui-shi-jun-game.pdf`, `gui-shi-jun-software.pdf`, `gui-shi-jun-general.pdf`). Up to 5 MB each.
+A card without its PDF says "Coming soon". The card titles and lines are `CV_KINDS` in `site_content.py`.
 
 **Before adding the CV:** this repository is public. Take out your phone number, home address, IC number and anything
 about referees.

@@ -89,6 +89,15 @@ PROFILE_LINKS = [
     ("JobStreet ↗", "https://my.jobstreet.com/profiles/gui-shijun-gsckr8mz2v"),
 ]
 
+# The Resume section: one card per kind, side by side. A PDF in assets/cv belongs to the first kind whose
+# key is in its file name (game-dev-resume.pdf -> game); any other PDF counts as "general".
+# (key, card title, one line under it)
+CV_KINDS = [
+    ("game", "Game development", "Unity, Unreal Engine 5, AR/VR and the games I have built."),
+    ("software", "Software development", "iOS, mobile, web and back-end projects, and the languages I use."),
+    ("general", "General", "For any role: education, projects and skills on one page."),
+]
+
 # Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
 QUICK_PROMPTS = {
     "GitHub projects": "What projects has Gui built?",

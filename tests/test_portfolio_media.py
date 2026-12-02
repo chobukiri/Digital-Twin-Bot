@@ -31,7 +31,7 @@ def _html(at):
 
 def test_empty_folders_show_nothing(assets, db):
     assert portfolio_media.for_project("fps-mutation") == portfolio_media.Media()
-    assert portfolio_media.for_project("missing") == portfolio_media.Media() and portfolio_media.cv() is None
+    assert portfolio_media.for_project("missing") == portfolio_media.Media() and set(portfolio_media.cvs().values()) == {None}
     page = _html(_page())
     assert "<b>My part:</b>" not in page and "mailto:" not in page
 
@@ -93,11 +93,25 @@ def test_no_email_when_the_database_is_down(assets, db):
 
 def test_the_cv_button_needs_a_pdf(assets, db, monkeypatch):
     (assets / "cv" / "cv.docx").write_bytes(b"x")
-    assert portfolio_media.cv() is None and not _page().get("download_button")
+    assert set(portfolio_media.cvs().values()) == {None} and not _page().get("download_button")
+    assert _html(_page()).count("Coming soon") >= 3  # three cards, each waiting for its PDF
     (assets / "cv" / "cv.pdf").write_bytes(b"%PDF-1.4")
-    assert portfolio_media.cv().name == "cv.pdf" and len(_page().get("download_button")) == 1
+    assert portfolio_media.cvs()["general"].name == "cv.pdf" and len(_page().get("download_button")) == 1
     monkeypatch.setattr(portfolio_media, "MAX_CV_BYTES", 3)
-    assert portfolio_media.cv() is None
+    assert portfolio_media.cvs()["general"] is None
+
+
+def test_three_resumes_each_on_its_own_card(assets, db):
+    for name in ("Gui-Game-Dev-Canva.pdf", "gui-software-harvard.pdf", "gui-companies.pdf", "gui-game-v2.pdf"):
+        (assets / "cv" / name).write_bytes(b"%PDF-1.4 " + name.encode())
+    found = portfolio_media.cvs()
+    assert {k: p.name for k, p in found.items()} == {
+        "game": "gui-game-v2.pdf", "software": "gui-software-harvard.pdf", "general": "gui-companies.pdf"}
+    at = _page()
+    buttons = at.get("download_button")
+    assert len(buttons) == 3
+    page = _html(at)
+    assert page.index("Game development") < page.index("Software development") < page.index(">General<")
 
 
 def test_every_project_has_a_folder():

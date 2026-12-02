@@ -71,7 +71,8 @@ def test_the_resume_section(tmp_path, monkeypatch, db):
     (tmp_path / "cv" / "resume.pdf").write_bytes(b"%PDF-1.4 " + b"x" * 3000)
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     buttons = at.get("download_button")
-    assert len(buttons) == 1 and buttons[0].proto.label == "Download my resume (PDF)" and "Coming soon" not in html(at)
+    # one PDF without a kind in its name fills the General card; the other two still wait
+    assert len(buttons) == 1 and buttons[0].proto.label == "Download (PDF)" and html(at).count("Coming soon") == 2
     text = html(at)
     assert text.index('id="skills"') < text.index('id="resume"') < text.index('id="play"') and 'href="#resume"' in text
 
