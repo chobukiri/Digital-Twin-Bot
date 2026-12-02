@@ -111,3 +111,16 @@ QUESTIONS: list[Question] = [
 NO_INFO_PHRASES = ("don't have", "do not have", "no information", "not sure", "isn't mentioned",
                    "not mentioned", "doesn't mention", "does not mention", "can't share", "cannot share",
                    "not able to", "unable to", "i can only")
+
+# Questions about the CVs' facts (cv_facts.py). Live: they pass only once the owner saved those cards.
+CV_QUESTIONS: list[Question] = [
+    Question("work", "Where did Gui work?", "answer", ("Gadang Works",), ("Gadang Works",)),
+    Question("tfr", "What is Tropical Flame Rush?", "answer", ("Photon PUN",), (), ("multiplayer", "Photon")),
+    Question("speaks", "What languages does Gui speak?", "answer", ("Bahasa Malaysia",), ("English", "Chinese")),
+    Question("vr-cv", "Has Gui used VR?", "answer", ("Meta Quest",), (), ("Meta Quest", "VR")),
+    Question("uni", "Which university does Gui study at?", "answer", ("Xiamen University Malaysia",),
+             ("Xiamen University",)),
+    Question("tutor", "Has Gui taught anyone?", "answer", ("tutor",), (), ("tutor", "taught", "Python")),
+    Question("efm-part", "What did Gui do in Escape From Mutation?", "answer", ("keycard",), (),
+             ("gun", "boss", "keycard"), reply_not=("C++",)),
+]

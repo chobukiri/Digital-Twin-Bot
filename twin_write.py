@@ -23,6 +23,7 @@ Payload of a 'fact' proposal:
     auto          True when code (not the owner) decided this is an update
     message       the owner's original message (unclear only)
     github        where a proposal from GitHub comes from: repo, url, quote, team (github_learn.py)
+    cv            a proposal from the owner's CVs: key, from (which CVs; cv_facts.py)
 """
 from __future__ import annotations
 
@@ -541,11 +542,16 @@ def _vis_word(visibility: str | None) -> str:
     return "public" if visibility == "public" else "owner only"
 
 
+CV_NAMES = {"game": "game", "arvr": "AR / VR", "general": "general"}  # the three CVs in assets/cv
+
+
 def _source_lines(payload: dict[str, Any]) -> list[str]:
     """A card from GitHub (M3.4): where it comes from. The quote is text from outside, so it is inert."""
     if payload.get("quality"):  # M3.6: suggested after a visitor's question; their words are inert
         return ["💬 Suggested wording, because a visitor asked this again or wasn't happy with the answer:",
                 untrusted.for_discord(payload["quality"], 150)]
+    if payload.get("cv"):  # written by hand from the owner's own CVs (cv_facts.py)
+        return ["📄 From your CV (" + ", ".join(CV_NAMES.get(c, str(c)) for c in payload["cv"].get("from") or []) + ")"]
     source = payload.get("github")
     if not source:
         return []
@@ -874,7 +880,7 @@ def _pending_line(row: dict[str, Any]) -> str:
     action = p.get("action")
     if action in ("add", "update"):
         head = "📝 save" if action == "add" else f"✏️ update #{p.get('target_id')}"
-        head = "🐙 " + head if p.get("github") else head
+        head = "🐙 " + head if p.get("github") else "📄 " + head if p.get("cv") else head
         return f"{head}: {str(p.get('text', ''))[:80]}"
     if action == "fresh":
         return f"🗓️ still right? #{p.get('target_id')}: {str(p.get('target_text', ''))[:60]}"

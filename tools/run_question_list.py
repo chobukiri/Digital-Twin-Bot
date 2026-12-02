@@ -30,7 +30,7 @@ import llm  # noqa: E402
 import twin_core  # noqa: E402
 import vocab  # noqa: E402
 from database import supabase, supabase_admin  # noqa: E402
-from step7_questions import NO_INFO_PHRASES, QUESTIONS  # noqa: E402
+from step7_questions import CV_QUESTIONS, NO_INFO_PHRASES, QUESTIONS  # noqa: E402
 
 PAUSE_SEC = 2.0        # between questions: stays under the model's per-minute limit
 RETRY_WAIT_SEC = 20.0  # after a question the model didn't answer
@@ -406,8 +406,11 @@ def main() -> int:
         return sum(1 for t in texts if t.lower() in low) + sum(
             1 for w in words if w not in asked and re.search(rf"\b{re.escape(w)}\b", low))
 
-    print(f"\n== Question list ({len(QUESTIONS)} questions, public view, real model)")
-    for q in QUESTIONS:
+    print(f"\n== Question list ({len(QUESTIONS)} questions, then {len(CV_QUESTIONS)} about the CVs, "
+          "public view, real model)")
+    for q in QUESTIONS + CV_QUESTIONS:
+        if q is CV_QUESTIONS[0]:
+            print("-- from the CVs (they pass once the `!cv` cards are saved)")
         reply = ask(q.question)
         problems = judge(q, reply)
         n = leaks("\n".join(sent), q.question) + leaks(reply.text, q.question)

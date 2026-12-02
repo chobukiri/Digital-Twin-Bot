@@ -86,6 +86,7 @@ COMMANDS: tuple[Command, ...] = (
     Command("report", "!report", "Last 7 days", "what visitors asked and what the site couldn't answer (the report itself comes on Mondays)"),
     Command("check", "!check", "Check my facts", "are the facts still right, does the site say the same, did answers help (also by itself)"),
     Command("learn", "!github", "Learn from GitHub", "read your public repositories now and propose facts (also once a day)"),
+    Command("cv", "!cv", "Facts from my CV", "propose facts from your three CVs, 5 cards at a time"),
 )
 BY_KEY = {c.key: c for c in COMMANDS}
 
@@ -100,7 +101,7 @@ ROWS: tuple[tuple[str, ...], ...] = (
 )
 # Page 2: the bot's own work.
 MORE_ROWS: tuple[tuple[str, ...], ...] = (
-    ("report", "check", "learn"),
+    ("report", "check", "learn", "cv"),
     (BACK, CLOSE),
 )
 PANEL_BUTTONS = {CLOSE: "Close", MORE: "More ›", BACK: "‹ Back"}
@@ -148,7 +149,7 @@ def commands_text() -> str:
         ("Categories and words", ("categories", "setcat", "movecat", "renamecat", "alias")),
         ("Chat", ("ask", "askpublic", "newchat", "unknown")),
         ("Website chat", ("limits", "setlimit", "jobs")),
-        ("Site and system", ("status", "report", "check", "learn")),
+        ("Site and system", ("status", "report", "check", "learn", "cv")),
     )
     lines = ["📖 **Commands** · type one, or type `action` for the action panel (a button for each)."]
     lines.append("\n**Interview**\n`!interview <topic>` · ask me questions and review the answers "

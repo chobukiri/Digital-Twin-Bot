@@ -13,6 +13,7 @@ The site switches itself to **low** when today's cap, the monthly budget or Gemi
 **!limits idle 10** · quiet minutes that end a live chat or a takeover
 **!limits background 20** · model calls a day for the bot's own work
 **!github** · read your public repositories now (also once a day): new facts come as cards in #twin-review
+**!cv** · facts from your three CVs, 5 cards at a time in #twin-review; decide them, then type `!cv` again for the next 5
 **!report** · the last 7 days: what visitors asked and what the site couldn't answer (the report comes by itself on Mondays)
 **!check** · are the facts still right, does the site's text agree, did answers help (by itself: facts monthly, answers weekly); cards come in #twin-review
 (or **Chat limits** / **Change a limit…** in the action panel)

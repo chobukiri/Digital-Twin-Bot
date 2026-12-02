@@ -45,7 +45,7 @@ TOPIC_KEYWORDS: dict[str, tuple[str, ...]] = {
     "experience": (
         "experience", "experiences", "worked", "work", "working", "job", "jobs",
         "internship", "internships", "team", "teamwork", "role", "responsibility",
-        "workflow", "workflows",
+        "workflow", "workflows", "tutor", "tutoring", "taught", "teach", "teaching",
     ),
     "education": (
         "education", "study", "studies", "studying", "student", "school",
@@ -58,7 +58,7 @@ TOPIC_KEYWORDS: dict[str, tuple[str, ...]] = {
         "framework", "frameworks", "engine", "engines", "sdk", "sdks", "c#",
         "c++", "python", "swift", "swiftui", "dart", "sql", "blender", "maya",
         "arkit", "realitykit", "ar foundation", "streamlit", "supabase",
-        "good at", "expertise", "proficient", "usdz",
+        "good at", "expertise", "proficient", "usdz", "speak", "speaks", "spoken",
     ),
     "availability": (
         "available", "availability", "internship", "intern", "interns",

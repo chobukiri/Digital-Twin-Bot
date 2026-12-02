@@ -16,6 +16,7 @@ import console_state as state
 import console_power
 import console_chat
 import console_checks
+import console_cv
 import console_github
 import console_interview
 import console_jobs
@@ -44,6 +45,10 @@ async def handle_twin_command(message: discord.Message, cmd: str, arg: str) -> b
 
     if cmd == "!github":  # learn from GitHub (M3.4)
         await console_github.command(message.channel)
+        return True
+
+    if cmd == "!cv":  # facts from the owner's CVs, 5 cards at a time
+        await console_cv.command(message.channel)
         return True
 
     if cmd == "!report":  # the last 7 days (M3.5)
