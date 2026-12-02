@@ -241,3 +241,14 @@ def test_links_to_a_section_glide_there():
     assert "a[href^=\"#\"]" in js and "scrollIntoView" in js and '"smooth"' in js  # top bar and footer links
     assert "prefers-reduced-motion: reduce" in js  # an instant jump for visitors who ask for less motion
     assert "e.ctrlKey" in js  # Ctrl+click still opens a new tab
+
+
+def test_the_subtitle_colours_slide_through_and_loop_without_a_jump():
+    import re
+    import design
+    css = open(design.__file__, encoding="utf-8").read()
+    rule = re.search(r"\.sub-header \{.*?\n        \}", css, re.S).group(0)
+    assert "#6D4AFF 0%" in rule and "#6D4AFF 100%" in rule  # starts and ends purple: a seamless loop
+    assert "background-clip: text" in rule and "animation: sub-colours" in rule and "color: #4F35C7" in rule
+    assert "@keyframes sub-colours { from { background-position: 0% 0; } to { background-position: -200% 0; } }" in css
+    assert "prefers-reduced-motion: reduce) { .sub-header { animation: none; } }" in css

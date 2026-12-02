@@ -111,13 +111,20 @@ def apply_styles():
             margin: 0 0 1rem 0;
         }
 
-        .sub-header {
+        .sub-header { /* purple to pink and back, sliding through the words (the owner's favourite, back 2026-12-02) */
             font-size: clamp(1.2rem, 2vw, 1.5rem);
-            font-weight: 600;
+            font-weight: 650;
             letter-spacing: -0.01em;
-            color: #4F35C7;
+            color: #4F35C7; /* if the browser can't clip a background to text */
+            background: linear-gradient(90deg, #6D4AFF 0%, #D6448E 50%, #6D4AFF 100%);
+            background-size: 200% 100%;
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: sub-colours 6s linear infinite;
             margin: 0 0 1.1rem 0;
         }
+        @keyframes sub-colours { from { background-position: 0% 0; } to { background-position: -200% 0; } } /* one whole loop: no jump */
+        @media (prefers-reduced-motion: reduce) { .sub-header { animation: none; } }
 
         .sub-header span { white-space: nowrap; }
 
