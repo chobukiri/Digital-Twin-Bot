@@ -3,6 +3,7 @@
 **/bot site mode:normal** · the AI answers visitors
 **/bot site mode:low** · no AI: visitors get your notes as written, and their messages reach you in #twin-live
 **/bot site mode:off** · no answers: visitors see the assistant is off and can still leave you a message
+On the site, the chat's dot shows it: 🟢 normal · 🟡 low · 🔴 off · 🟣 you've taken over (your PC bot being off doesn't change it).
 The site switches itself to **low** when today's cap, the monthly budget or Gemini's quota runs out, and back again later. It never overrides a mode you chose.
 
 **!limits** · the limits, this month's use and the mode
