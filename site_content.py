@@ -91,11 +91,11 @@ PROFILE_LINKS = [
 
 # The Resume section: one card per kind, side by side. A PDF in assets/cv belongs to the first kind whose
 # key is in its file name (game-dev-resume.pdf -> game); any other PDF counts as "general".
-# (key, card title, one line under it)
+# (key, small label above, card title, one line under it)
 CV_KINDS = [
-    ("game", "Game development", "Unity, Unreal Engine 5, AR/VR and the games I have built."),
-    ("software", "Software development", "iOS, mobile, web and back-end projects, and the languages I use."),
-    ("general", "General", "For any role: education, projects and skills on one page."),
+    ("game", "For game studios", "Game development", "Unity, Unreal Engine 5, AR/VR and the games I have built."),
+    ("software", "For software teams", "Software development", "iOS, mobile, web and back-end projects, and the languages I use."),
+    ("general", "For any company", "General", "Education, projects and skills in a classic layout."),
 ]
 
 # Chip label -> the question it asks. Phrased as full questions so they reach the right facts.

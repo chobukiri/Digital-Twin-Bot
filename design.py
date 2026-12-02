@@ -415,14 +415,20 @@ def apply_styles():
             background: #FFFFFF; border-radius: 8px; padding: 3px 9px;
         }
 
-        [class*="st-key-cv_"] { border-radius: 20px !important; background: #FFFFFF; padding: 0.6rem 0.4rem; }
-        [class*="st-key-cv_"] button { font-size: 1.05rem; padding: 0.6rem 1.3rem; }
-        .cv-card h3 { font-size: 1.45rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.4rem 0 !important; padding: 0 !important; color: #18181B; }
-        .cv-card p { margin: 0; font-size: 1.05rem; color: #52525B; line-height: 1.55; }
-        .cv-soon {
-            display: inline-block; padding: 0.3rem 0.8rem; border-radius: 999px; background: #F7F5FC;
-            border: 1px solid rgba(109, 74, 255, 0.3); color: #4F35C7; font-weight: 700; font-size: 0.95rem;
+        /* Resume cards: the project cards' look, the bottom rows level with each other */
+        [class*="st-key-cvcard_"] {
+            border-radius: 20px; border: 1px solid rgba(24, 24, 27, 0.06); background: #F4F2F7;
+            padding: 1.9rem 2rem 1.6rem 2rem; gap: 0 !important;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
         }
+        [class*="st-key-cvcard_"]:hover { border-color: rgba(109, 74, 255, 0.22); box-shadow: 0 14px 36px rgba(38, 28, 56, 0.07); }
+        .cv-label { font-size: 0.85rem; font-weight: 700; color: #71717A; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
+        .cv-card h3 { font-size: 1.5rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.5rem 0 !important; padding: 0 !important; color: #18181B; }
+        .cv-card p { margin: 0 0 1.4rem 0; font-size: 1.05rem; color: #52525B; line-height: 1.55; min-height: 3.1em; }
+        .cv-foot, [class*="st-key-cvfoot_"] { border-top: 1px solid rgba(24, 24, 27, 0.09); padding-top: 1.1rem; min-height: 3.6rem; }
+        [class*="st-key-cvfoot_"] button { font-size: 1.02rem; padding: 0.5rem 1.2rem; }
+        .cv-soon { display: flex; align-items: center; gap: 0.55rem; font-size: 1rem; font-weight: 600; color: #71717A; }
+        .cv-dot { width: 8px; height: 8px; border-radius: 50%; background: #C4B5FD; }
         .in-progress {
             display: flex; align-items: center; gap: 1.4rem; max-width: 820px; margin-top: 0.4rem;
             padding: 1.8rem 2rem; border: 1.5px dashed rgba(109, 74, 255, 0.35); border-radius: 20px; background: #F7F5FC;
@@ -916,19 +922,22 @@ def render_resume(cvs: dict[str, Path | None]) -> None:
     a download button for its PDF in assets/cv, or "Coming soon" until there is one."""
     render_section("resume", "Resume", "My resume",
                    "Three versions. Pick the one closest to the role.")
-    for column, (kind, title, text) in zip(st.columns(len(site_content.CV_KINDS), gap="medium"),
-                                           site_content.CV_KINDS):
+    for column, (kind, label, title, text) in zip(st.columns(len(site_content.CV_KINDS), gap="medium"),
+                                                  site_content.CV_KINDS):
         cv = cvs.get(kind)
-        with column, st.container(border=True, height="stretch", key=f"cv_{kind}"):
-            st.html(f'<div class="cv-card"><h3>{html.escape(title)}</h3><p>{html.escape(text)}</p></div>')
-            if cv is None:
-                st.html('<span class="cv-soon">Coming soon</span>')
+        with column, st.container(height="stretch", key=f"cvcard_{kind}"):
+            st.html(f'<div class="cv-card"><div class="cv-label">{html.escape(label)}</div>'
+                    f'<h3>{html.escape(title)}</h3><p>{html.escape(text)}</p></div>')
+            if cv is None:  # a quiet note, not something that looks like a button
+                st.html('<div class="cv-foot cv-soon"><span class="cv-dot" aria-hidden="true"></span>Coming soon</div>')
                 continue
-            st.download_button("Download (PDF)", cv.read_bytes(), mime="application/pdf",
-                               file_name=f"Gui-Shi-Jun-Resume-{title.replace(' ', '-')}.pdf",
-                               type="primary", icon=":material/download:", width="stretch",
-                               key=f"cv_download_{kind}", on_click="ignore")
-            st.caption(f"PDF · {max(1, round(cv.stat().st_size / 1024))} KB")
+            with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute",
+                              key=f"cvfoot_{kind}"):
+                st.download_button("Download", cv.read_bytes(), mime="application/pdf",
+                                   file_name=f"Gui-Shi-Jun-Resume-{title.replace(' ', '-')}.pdf",
+                                   type="primary", icon=":material/download:",
+                                   key=f"cv_download_{kind}", on_click="ignore")
+                st.caption(f"PDF · {max(1, round(cv.stat().st_size / 1024))} KB")
 
 
 def render_in_progress() -> None:
