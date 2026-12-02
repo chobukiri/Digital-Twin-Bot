@@ -7,7 +7,7 @@ from __future__ import annotations
 STATUS_LINE = "Open to internships · from April 2027 · 12 weeks or longer"
 AVAILABLE_FROM = "Apr 2027"
 LENGTH = "12+ weeks"
-CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "Dart", "SQL"]
+CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "SQL"]
 ABOUT = (
     "Final-semester Digital Media Technology student in Malaysia. I build games in Unity and "
     "Unreal Engine 5, AR apps for iOS, and mobile and web tools. Browse my projects below, or ask "

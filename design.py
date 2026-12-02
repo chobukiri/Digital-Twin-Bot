@@ -414,6 +414,7 @@ def apply_styles():
             color: #27272A;
             line-height: 1.55;
         }
+        .stack-card-items b { white-space: nowrap; }  /* "Adobe Animate" stays on one line */
 
         /* ── 13. Typography: sized for reading on a PC ───────────────────── */
         .stMarkdown p,
@@ -449,7 +450,7 @@ TECH_BUBBLES = [
     ("C++", "#00599C", "#E3F0FB", 72),
     ("Swift &amp;<br>ARKit", "#AD3F12", "#FFEDE4", 100),
     ("RealityKit", "#4F46E5", "#ECEBFF", 100),
-    ("Flutter /<br>Dart", "#015A99", "#E2F2FF", 94),
+    ("Flutter", "#015A99", "#E2F2FF", 94),
     ("Python", "#2F6A9A", "#E8F1FA", 84),
     ("Supabase", "#12693F", "#E2F8EE", 94),
     ("Blender", "#954700", "#FFF0DE", 88),

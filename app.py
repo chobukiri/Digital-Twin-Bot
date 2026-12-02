@@ -97,11 +97,13 @@ with tab_stack:
         design.render_stack_card("🎮", "Game engines", ["Unity 2022.3 LTS", "Unity 6", "Unreal Engine 5"])
         design.render_stack_card("📝", "Languages", CORE_LANGUAGES)
         design.render_stack_card("📦", "Frameworks and SDKs", ["ARKit", "RealityKit", "AR Foundation", "Flutter", "Streamlit"])
+        design.render_stack_card("🗄️", "Databases", ["Supabase", "SQLite"])
     with col2:
         st.markdown("### 🧰 Applications and tools")  # what Gui works with, not Gui's hardware (owner, 2026-12-02)
-        design.render_stack_card("🛠️", "Development environments", ["Xcode", "Visual Studio"])
+        design.render_stack_card("🛠️", "Development environments", ["Xcode", "Visual Studio", "Code::Blocks"])
         design.render_stack_card("🎨", "3D modelling", ["Blender", "Maya"])
-        design.render_stack_card("🗄️", "Databases", ["Supabase", "SQLite"])
+        design.render_stack_card("🎬", "Design and media production", ["Canva", "Figma", "Adobe Premiere Pro",
+                                                                     "Adobe After Effects", "Adobe Animate", "Adobe Audition"])
         design.render_stack_card("🔀", "Version control and hosting", ["Git", "GitHub", "Streamlit Community Cloud"])
 
 # --- MINI-GAME ---
