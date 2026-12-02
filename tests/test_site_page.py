@@ -60,6 +60,22 @@ def test_the_mini_game_says_it_is_in_progress(page):
     assert "In progress" in text and 'id="play"' in text and not page.radio and not page.metric
 
 
+def test_the_resume_section(tmp_path, monkeypatch, db):
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setattr(portfolio_media, "ASSETS", tmp_path)
+    st.cache_data.clear()
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    assert 'id="resume"' in html(at) and "Coming soon" in html(at) and not at.get("download_button")
+    (tmp_path / "cv").mkdir()
+    (tmp_path / "cv" / "resume.pdf").write_bytes(b"%PDF-1.4 " + b"x" * 3000)
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    buttons = at.get("download_button")
+    assert len(buttons) == 1 and buttons[0].proto.label == "Download my resume (PDF)" and "Coming soon" not in html(at)
+    text = html(at)
+    assert text.index('id="skills"') < text.index('id="resume"') < text.index('id="play"') and 'href="#resume"' in text
+
+
 def test_the_footer_has_no_email_address_but_can_open_the_email_box(db):
     import streamlit as st
     from streamlit.testing.v1 import AppTest

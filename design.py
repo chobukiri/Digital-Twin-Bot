@@ -245,12 +245,12 @@ def apply_styles():
         }
 
         /* ── Sections: a big plain heading, then the content ──────────────── */
-        .sec { padding: 8.5rem 0 1.6rem 0; scroll-margin-top: 70px; }
+        .sec { padding: 11.5rem 0 1.6rem 0; scroll-margin-top: 70px; }
         .sec-eyebrow { font-size: 0.95rem; font-weight: 700; color: #4F35C7; margin-bottom: 0.6rem; }
         .sec-title { font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; letter-spacing: -0.035em;
                      line-height: 1.08; color: #141416; margin: 0 0 0.8rem 0; }
         .sec-text { font-size: 1.15rem; line-height: 1.6; color: #52525B; max-width: 640px; margin: 0; }
-        @media (max-width: 768px) { .sec { padding-top: 5rem; } }
+        @media (max-width: 768px) { .sec { padding-top: 6rem; } }
 
         /* ── The bar at the top ───────────────────────────────────────────── */
         .site-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.2rem 0; }
@@ -382,6 +382,8 @@ def apply_styles():
             background: #FFFFFF; border-radius: 8px; padding: 3px 9px;
         }
 
+        .st-key-cv_box { max-width: 820px; }
+        .st-key-cv_box button { font-size: 1.05rem; padding: 0.6rem 1.3rem; }
         .in-progress {
             display: flex; align-items: center; gap: 1.4rem; max-width: 820px; margin-top: 0.4rem;
             padding: 1.8rem 2rem; border: 1.5px dashed rgba(109, 74, 255, 0.35); border-radius: 20px; background: #F7F5FC;
@@ -607,7 +609,7 @@ _EMAIL_JS = """
 """
 
 
-def render_hero(email: str | None = None, cv: Path | None = None):
+def render_hero(email: str | None = None):
     mail = '<button type="button" class="hero-btn second" data-email-open>Email me ✉</button>' if email else ""
     profiles = "".join(f'<a class="hero-btn second" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{label}</a>'
                        for label, url in site_content.PROFILE_LINKS)
@@ -619,7 +621,7 @@ def render_hero(email: str | None = None, cv: Path | None = None):
         f"""
         <nav class="site-nav" aria-label="Sections">
           <a class="brand" href="#top">Gui Shi Jun</a>
-          <div class="links"><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#play">Mini-game</a></div>
+          <div class="links"><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#resume">Resume</a><a href="#play">Mini-game</a></div>
           <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
         </nav>
         <div class="hero-wrap" id="top">
@@ -641,10 +643,6 @@ def render_hero(email: str | None = None, cv: Path | None = None):
         """ + (_email_box(email) if email else "") + _BUBBLES_JS + (_EMAIL_JS if email else ""),
         unsafe_allow_javascript=True,
     )
-    if cv is not None:
-        with st.container(horizontal=True, horizontal_alignment="center"):
-            st.download_button("Download my CV (PDF)", cv.read_bytes(), file_name="Gui-Shi-Jun-CV.pdf",
-                               mime="application/pdf", icon=":material/download:", key="cv_download", on_click="ignore")
 
 
 def render_stat_row(repo_count: int, lang_count: int):
@@ -713,6 +711,22 @@ def render_stack_list(title: str, rows: list[tuple[str, list[str]]]) -> None:
     st.html(f'<div class="stack-list"><h3>{html.escape(title)}</h3>{items}</div>')
 
 
+def render_resume(cv: Path | None) -> None:
+    """The resume section: a download button for the newest PDF in assets/cv, or a note until there is one."""
+    render_section("resume", "Resume", "My resume",
+                   "Education, projects and skills on one page, to keep or share with your team.")
+    with st.container(key="cv_box"):
+        if cv is None:
+            st.html('<div class="in-progress"><span class="badge">Coming soon</span>'
+                    '<p>My resume will be here to download soon. Until then, you can find me on LinkedIn.</p></div>')
+            return
+        with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+            st.download_button("Download my resume (PDF)", cv.read_bytes(), file_name="Gui-Shi-Jun-Resume.pdf",
+                               mime="application/pdf", type="primary", icon=":material/download:",
+                               key="cv_download", on_click="ignore")
+            st.caption(f"PDF · {max(1, round(cv.stat().st_size / 1024))} KB")
+
+
 def render_in_progress() -> None:
     st.html('<div class="in-progress"><span class="badge">In progress</span>'
             '<p>The game isn\'t ready yet. When it is, it will be playable right here.</p></div>')
@@ -728,7 +742,7 @@ def render_footer(email: bool = False) -> None:
     contact = ['<button type="button" data-foot-email>Email me</button>'] if email else []
     contact.append('<button type="button" data-foot-chat>Ask my Digital Twin</button>')
     columns = [
-        ("On this page", [link("Projects", "#projects", False), link("Skills", "#skills", False), link("Mini-game", "#play", False)]),
+        ("On this page", [link("Projects", "#projects", False), link("Skills", "#skills", False), link("Resume", "#resume", False), link("Mini-game", "#play", False)]),
         ("Profiles", profiles),
         ("Contact", contact),
         ("Availability", [f"<span>{html.escape(x)}</span>" for x in ("Internship from April 2027", "12 weeks or longer", "Based in Malaysia")]),

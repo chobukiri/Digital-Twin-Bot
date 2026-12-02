@@ -1,6 +1,6 @@
 # Digital Twin Console — Plan
 
-Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live.** Tests: 1121 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
+Status (2026-11-30): **Milestones 1 and 2 are done and the site is live at https://jun-portfolio.streamlit.app/** (Streamlit Community Cloud, deploys from `twin-console` on push). **Milestone 3: M3.1-M3.3 are built, pushed (`483cc6b`, `8d4c1e8`, `6d6589d`) and deployed; M3.4 live; M3.5 live; M3.6 live.** Tests: 1122 Python + 76 Deno. Database: `sql/01`-`sql/25` run, edge function deployed with `jobs.ts`. **Start with "Next steps".**
 Branch: `twin-console` (snapshot of pre-rebuild work is the first commit on this branch).
 
 ## Goal
@@ -420,7 +420,7 @@ Found on the way, not fixed: `--scroll-bob` and `--scroll-progress` always stay 
 
 **Site review (2026-12-01, owner: "do all").** LinkedIn and JobStreet in the hero; cards in the same order on a phone, links inside the card, no "No public repository yet"; stats two per row and smaller bubbles on a phone; a larger robot with a name for screen readers; the mini-game shuffles and preselects nothing; `.streamlit/config.toml` (light theme, purple; "Chat with Gui" stays red); darker labels; less empty space at the bottom; plainer Skills labels (2026-12-02: applications, no hardware); repositories named `*.md` aren't counted; `PROFILE_LINKS` is in `site_content.py`. Tests: `tests/test_site_page.py`. The pictures, CV and "My part" are still the biggest gap.
 
-**Redesign (2026-12-02, owner; inspired by the layout of a product site, not its look).** No board, no tabs: menu bar, centred hero, number strip, sections (Projects three to a row, Skills as lists, Mini-game), footer without the email address (it stays out of plain links). Second round (owner): projects as one wide card each (text left, "Built with" right), wider gaps, bigger skills text, the quiz replaced by an "In progress" box, a grey full-width footer with columns. About 5.7 screens on a PC, 8.6 on a phone. CLAUDE.md "Layout Pattern" describes it.
+**Redesign (2026-12-02, owner; inspired by the layout of a product site, not its look).** No board, no tabs: menu bar, centred hero, number strip, sections (Projects three to a row, Skills as lists, Mini-game), footer without the email address (it stays out of plain links). Second round (owner): projects as one wide card each (text left, "Built with" right), wider gaps, bigger skills text, the quiz replaced by an "In progress" box, a grey full-width footer with columns. Third round (owner, from a reference): about 250 px from a section's end to the next heading; a Resume section between Skills and Mini-game (the newest PDF in assets/cv gives a download button, else "Coming soon"; the CV button left the hero). About 6.4 screens on a PC. CLAUDE.md "Layout Pattern" describes it.
 
 **Editor (2026-11-30).** `tsconfig.json` and `supabase/editor-types.d.ts` are for VS Code only (Deno names); not deployed.
 

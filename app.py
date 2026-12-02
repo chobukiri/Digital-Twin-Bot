@@ -59,7 +59,7 @@ def _queue_quick_prompt() -> None:
 
 # 2. One open page, no tabs (owner, 2026-12-02): hero, numbers, projects, skills, mini-game, footer.
 design.apply_styles()
-design.render_hero(email=load_public_email(), cv=portfolio_media.cv())
+design.render_hero(email=load_public_email())
 design.render_stat_row(repo_count=load_repo_count(), lang_count=len(CORE_LANGUAGES))
 design.render_scroll_character_script()
 
@@ -96,6 +96,9 @@ with col2:
                                          "Adobe Animate", "Adobe Audition"]),
         ("Version control and hosting", ["Git", "GitHub", "Streamlit Community Cloud"]),
     ])
+
+# --- RESUME ---
+design.render_resume(portfolio_media.cv())
 
 # --- MINI-GAME ---
 design.render_section("play", "Mini-game", "A small game, in progress",
