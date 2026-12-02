@@ -29,7 +29,7 @@ PROJECTS = [
         "repo": "https://github.com/chobukiri/AR-iOS-Automotive-Application",
     },
     {
-        "name": "Escape From Mutation (FPS-Mutation)",
+        "name": "Escape From Mutation",  # the owner's name for it; the repository is still called FPS-Mutation
         "media": "fps-mutation",
         "domain": "Game Dev & VR",
         "stack": "Unreal Engine 5, Blueprints, Combat & Boss Mechanics",
@@ -92,11 +92,11 @@ PROFILE_LINKS = [
 ]
 
 # The Resume section: one card per kind, side by side. A PDF in assets/cv belongs to the first kind whose
-# key is in its file name (game-dev-resume.pdf -> game); any other PDF counts as "general".
+# key is in its file name, any case (gui-shi-jun-ARVR.pdf -> arvr); any other PDF counts as "general".
 # (key, small label above, card title, one line under it)
 CV_KINDS = [
-    ("game", "For game studios", "Game development", "Unity, Unreal Engine 5, AR/VR and the games I have built."),
-    ("software", "For software teams", "Software development", "iOS, mobile, web and back-end projects, and the languages I use."),
+    ("game", "For game studios", "Game development", "Unity, Unreal Engine 5, multiplayer and the games I have built."),
+    ("arvr", "For AR / VR teams", "AR / VR development", "ARKit, RealityKit, Vuforia and Meta Quest, and the immersive projects I have built."),
     ("general", "For any company", "General", "Education, projects and skills in a classic layout."),
 ]
 
@@ -104,7 +104,7 @@ CV_KINDS = [
 QUICK_PROMPTS = {
     "GitHub projects": "What projects has Gui built?",
     "AR iOS car app": "What is the AR iOS automotive app?",
-    "FPS-Mutation": "What is FPS-Mutation?",
+    "Escape From Mutation": "What is Escape From Mutation?",
     "Apr 2027 internship": "When is Gui available for an internship?",
     "LinkedIn": "What is Gui's LinkedIn profile?",
     "JobStreet": "What is Gui's JobStreet profile?",

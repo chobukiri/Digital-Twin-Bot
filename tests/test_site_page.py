@@ -29,7 +29,7 @@ def html(at):
 def test_cards_come_in_the_written_order_row_by_row(page):
     # A phone shows the columns under each other, so the order in the page is the order there.
     titles = [t.replace("&amp;", "&") for t in re.findall(r'class="proj-title">([^<]+)<', html(page))]
-    assert titles == [p["name"] for p in site_content.PROJECTS] and "FPS-Mutation" in titles[1]
+    assert titles == [p["name"] for p in site_content.PROJECTS] and titles[1] == "Escape From Mutation"  # the owner's name, not the repository's
 
 
 def test_the_links_are_in_the_cards_and_the_hero(page):

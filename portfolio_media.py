@@ -5,7 +5,7 @@
     assets/projects/<name>/*.mp4|webm                short clips
     assets/projects/<name>/my_part.txt               "My part", plain text
     assets/projects/<name>/video.txt                 one https link to a longer video
-    assets/cv/*.pdf                                  the CVs (site_content.CV_KINDS: game, software, general)
+    assets/cv/*.pdf                                  the CVs (site_content.CV_KINDS: game, arvr, general)
 
 Anything missing shows nothing. Files that are too large are skipped, so a forgotten original can't
 slow the page down. How to name and size them: assets/README.md.

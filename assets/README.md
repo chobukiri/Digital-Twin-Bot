@@ -5,7 +5,7 @@ Put files in these folders, then commit and push. The site shows them by itself.
 | Folder | Project |
 |---|---|
 | `projects/ar-automotive/` | AR Automotive Customizer |
-| `projects/fps-mutation/` | Escape From Mutation (FPS-Mutation) |
+| `projects/fps-mutation/` | Escape From Mutation |
 | `projects/expenses-tracker/` | Expenses Tracker |
 | `projects/digital-twin-bot/` | Digital Twin Bot |
 | `projects/vr-racing/` | Unity VR Racing Simulation |
@@ -22,8 +22,8 @@ In a project folder:
 - **`video.txt`:** one link (https://...) to a longer video, for example on YouTube.
 
 **CVs:** the Resume section has three cards side by side. The file name picks the card:
-`...game...pdf` -> Game development, `...software...pdf` -> Software development, any other PDF -> General
-(for example `gui-shi-jun-game.pdf`, `gui-shi-jun-software.pdf`, `gui-shi-jun-general.pdf`). Up to 5 MB each.
+`...game...pdf` -> Game development, `...ARVR...pdf` -> AR / VR development, any other PDF -> General
+(for example `gui-shi-jun-game.pdf`, `gui-shi-jun-ARVR.pdf`, `gui-shi-jun-general.pdf`; upper or lower case). Up to 5 MB each.
 A card without its PDF says "Coming soon". The card titles and lines are `CV_KINDS` in `site_content.py`.
 
 **Before adding the CV:** this repository is public. Take out your phone number, home address, IC number and anything
