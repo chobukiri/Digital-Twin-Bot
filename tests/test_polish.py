@@ -167,6 +167,37 @@ def test_the_hero_is_an_aquarium_with_three_untouchable_fish():
     assert page.count('class="tech-bubble"') == len(design.TECH_BUBBLES) and "pointerdown" in page
 
 
+def test_fish_food_bowl_sits_outside_the_tank_and_stays_calm():
+    """Fish food (owner, 2026-12-03): a bowl outside the glass, warm orange pellets, bubbles wobble."""
+    import json
+    import re
+    import design
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    page = _site_html(at)
+    # a real, labelled button, on the page after the tank (outside the glass), not inside it
+    tank_end = page.index('class="aq-shelf"')
+    assert page.index('class="tech-playground"') < page.index("playground-hint") < tank_end
+    bowl = re.search(r'<button[^>]*class="aq-bowl"[^>]*>', page[tank_end:]).group(0)
+    assert 'type="button"' in bowl and 'aria-label="Fish food"' in bowl and 'aria-pressed="false"' in bowl
+    assert 'title="Feed the fish"' in bowl and "Feed the fish" in page
+    # the bowl drawing travels in the script like the fish (st.html removes SVG), warm orange pellets
+    drawn = json.loads(design._aquarium_art())
+    assert drawn["bowl"].startswith("<svg") and "#F2994A" in drawn["bowl"]
+    assert "<svg" not in re.sub(r"(?s)<script>.*?</script>", "", page)
+    # calm: a cap on pellets, a pause between throws, 6 idle seconds, Escape; nothing is sent anywhere
+    assert design.MAX_PELLETS == 10 and "const MAX_PELLETS = 10," in page and "__MAX_PELLETS__" not in page
+    js = design._BUBBLES_JS
+    assert "now - lastThrow < 1000" in js and "now - heldAt > 6000" in js and '"Escape"' in js
+    assert not re.search(r"fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|WebSocket", js)
+    # a press on a bubble still moves the bubble; reduced motion: no chasing, no wobble
+    assert 'e.target.closest(".tech-bubble")) return' in js
+    assert "if (f.food || reduce) continue" in js and "if (reduce ||" in js
+    css = open(design.__file__, encoding="utf-8").read()
+    assert re.search(r"\.aq-pellet, \.aq-pinch i \{[^}]*pointer-events: none", css)
+    assert "@keyframes aq-wobble" in css
+
+
 def test_projects_come_first_and_the_filter_works():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()

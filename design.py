@@ -254,6 +254,37 @@ def apply_styles():
             pointer-events: none; transition: opacity 0.4s ease; z-index: 3;
         }
         .tech-playground.touched .playground-hint { opacity: 0; }
+        /* Fish food: a bowl on the page under the tank's corner; a pinch, pellets that sink, fish that eat them */
+        .aq-shelf { display: flex; justify-content: flex-end; margin-top: 10px; }
+        .aq-bowl {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            padding: 4px 16px 4px 8px; border-radius: 999px; cursor: pointer;
+            background: #FFFFFF; border: 1px solid rgba(109, 74, 255, 0.18);
+            font: inherit; font-size: 0.9rem; font-weight: 600; color: #5E5288;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .aq-bowl:hover { border-color: rgba(109, 74, 255, 0.4); }
+        .aq-bowl:focus-visible { outline: 2px solid #6D4AFF; outline-offset: 2px; }
+        .aq-bowl[aria-pressed="true"] { background: #FFF3E8; border-color: #F2994A; box-shadow: 0 0 0 4px rgba(242, 153, 74, 0.2); }
+        .aq-bowl-art { display: block; width: 46px; height: 32px; }
+        .aq-bowl-art svg { display: block; width: 100%; height: 100%; }
+        .aq-pellet, .aq-pinch i {
+            position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%;
+            background: #F2994A; box-shadow: inset -1px -1px 0 #D9783A; pointer-events: none;
+            transition: opacity 0.8s ease;
+        }
+        .aq-pellet.gone { opacity: 0; }
+        .aq-pinch { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; z-index: 4; }
+        .aq-pinch i:nth-child(1) { left: -6px; top: -2px; } .aq-pinch i:nth-child(2) { left: 1px; top: -5px; }
+        .aq-pinch i:nth-child(3) { left: 0; top: 2px; }
+        .aq-puff {
+            position: absolute; left: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; pointer-events: none;
+            border: 1.5px solid rgba(255, 255, 255, 0.95); animation: aq-puff 0.9s ease-out forwards;
+        }
+        @keyframes aq-puff { to { transform: translateY(-22px) scale(1.4); opacity: 0; } }
+        .tech-bubble.wobble { animation: aq-wobble 0.5s ease; }
+        @keyframes aq-wobble { 30% { scale: 1.06 0.94; } 65% { scale: 0.97 1.03; } }
+        @media (hover: hover) { .tech-playground.feeding { cursor: none; } }
 
         @media (max-width: 900px) {
             .hero-center { padding-top: 2.5rem; }
@@ -589,10 +620,23 @@ def _aquarium_scenery() -> tuple[str, str]:
     return back, fish
 
 
+# The fish food bowl beside the tank (owner, 2026-12-03: outside the glass, warm orange pellets).
+_FOOD_BOWL = ('<svg viewBox="0 0 64 44" aria-hidden="true">'
+              '<ellipse cx="32" cy="41" rx="17" ry="2.5" fill="#E6DCF3"/>'
+              '<path d="M6 15 Q6 40 32 40 Q58 40 58 15 Z" fill="#EFE8FB" stroke="#C9BCEB" stroke-width="1.5"/>'
+              '<path d="M12 22 Q14 33 24 36" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>'
+              '<ellipse cx="32" cy="15" rx="26" ry="6" fill="#FBF8FF" stroke="#C9BCEB" stroke-width="1.5"/>'
+              '<circle cx="24" cy="14" r="3" fill="#F2994A"/><circle cx="31" cy="16" r="3" fill="#E8853A"/>'
+              '<circle cx="38" cy="13.5" r="3" fill="#F2994A"/><circle cx="44" cy="16" r="2.6" fill="#E8853A"/>'
+              '<circle cx="28" cy="11.5" r="2.4" fill="#F5AD6A"/></svg>')
+MAX_PELLETS = 10  # in the water at once, so it stays calm
+
+
 def _aquarium_art() -> str:
     """The drawings as a JavaScript object with no "<" in it: the page cleaner (DOMPurify) deletes a whole
     <script> whose text looks like a tag, and "</" would end the script early. JavaScript reads \\u003c as "<"."""
-    art = {"back": "".join(_plant(*p) for p in _PLANTS) + _SAND, "fish": [svg for *_, svg in AQUARIUM_FISH]}
+    art = {"back": "".join(_plant(*p) for p in _PLANTS) + _SAND, "fish": [svg for *_, svg in AQUARIUM_FISH],
+           "bowl": _FOOD_BOWL}
     return json.dumps(art).replace("<", "\\u003c")
 
 
@@ -615,6 +659,8 @@ _BUBBLES_JS = """
       const back = root.querySelector(".aq-back");
       if (back) back.innerHTML = ART.back;
       root.querySelectorAll(".aq-fish").forEach((el, i) => { if (ART.fish[i]) el.innerHTML = ART.fish[i]; });
+      const bowlArt = root.parentElement.querySelector(".aq-bowl-art");
+      if (bowlArt) bowlArt.innerHTML = ART.bowl;
     } catch (e) { /* no art: the bubbles still work */ }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const els = Array.from(root.querySelectorAll(".tech-bubble"));
@@ -641,7 +687,7 @@ _BUBBLES_JS = """
       const left = i % 2 === 1, a = left ? Math.PI : 0;
       return { el, svg: el.querySelector("svg"), w, h, r: Math.min(w, h * 1.4) * 0.42,
                x: (i + 0.5) * W / all.length, y: F * (0.3 + 0.4 * ((i * 0.37) % 1)),
-               a, ta: a, speed: 22 + i * 5, next: 2 + Math.random() * 4, look: "" };
+               a, ta: a, speed: 22 + i * 5, next: 2 + Math.random() * 4, look: "", food: null, chase: 0 };
     });
     const turnTo = (f, t) => {  // the nearer way round, or downward/upward away from the nearest edge
       let d = Math.atan2(Math.sin(t - f.a), Math.cos(t - f.a));
@@ -663,7 +709,12 @@ _BUBBLES_JS = """
     function swim(f, dt) {
       const m = Math.max(60, f.w * 1.1);  // turn before the glass
       f.next -= dt;
-      if (f.x < m) { if (Math.cos(f.ta) < 0.8) f.ta = (Math.random() - 0.5) * 0.5; }
+      const p = f.food;
+      if (p && (!p.alive || p.settled || (f.chase += dt) > 7)) { if (p.by === f) p.by = null; f.food = null; }
+      if (f.food) {  // swim to the pellet, a little faster, and eat it with the front of the head
+        f.ta = Math.atan2(p.y - f.y, p.x - f.x);
+        f.next = 2 + Math.random() * 2;
+      } else if (f.x < m) { if (Math.cos(f.ta) < 0.8) f.ta = (Math.random() - 0.5) * 0.5; }
       else if (f.x > W - m) { if (Math.cos(f.ta) > -0.8) f.ta = Math.PI + (Math.random() - 0.5) * 0.5; }
       else if (f.next <= 0) {  // a new gentle heading now and then, mostly level
         f.next = 4 + Math.random() * 5;
@@ -671,13 +722,19 @@ _BUBBLES_JS = """
         f.ta = (Math.random() < 0.2 ? Math.PI - ahead : ahead) + (Math.random() - 0.5) * 0.7;
       }
       const top = f.h * 0.9, bottom = F - f.h * 1.1;
-      if (f.y < top && Math.sin(f.ta) < 0.15) f.ta = (Math.cos(f.ta) >= 0 ? 0.35 : Math.PI - 0.35);
-      if (f.y > bottom && Math.sin(f.ta) > -0.15) f.ta = (Math.cos(f.ta) >= 0 ? -0.35 : Math.PI + 0.35);
+      if (!f.food && f.y < top && Math.sin(f.ta) < 0.15) f.ta = (Math.cos(f.ta) >= 0 ? 0.35 : Math.PI - 0.35);
+      if (!f.food && f.y > bottom && Math.sin(f.ta) > -0.15) f.ta = (Math.cos(f.ta) >= 0 ? -0.35 : Math.PI + 0.35);
       const nearGlass = f.x < m || f.x > W - m;
-      const d = turnTo(f, f.ta), turn = (nearGlass ? 1.4 : 0.7) * dt;
+      const d = turnTo(f, f.ta), turn = (f.food ? 1.6 : nearGlass ? 1.4 : 0.7) * dt;
       f.a += clamp(d, -turn, turn);
-      f.x = clamp(f.x + Math.cos(f.a) * f.speed * dt, f.w / 2, Math.max(f.w / 2, W - f.w / 2));
-      f.y = clamp(f.y + Math.sin(f.a) * f.speed * dt, f.h / 2, Math.max(f.h / 2, F - f.h / 2));
+      const speed = f.speed * (f.food ? 1.7 : 1);
+      f.x = clamp(f.x + Math.cos(f.a) * speed * dt, f.w / 2, Math.max(f.w / 2, W - f.w / 2));
+      f.y = clamp(f.y + Math.sin(f.a) * speed * dt, f.h / 2, Math.max(f.h / 2, F - f.h / 2));
+      if (f.food) {
+        const facing = Math.cos(f.a) >= 0 ? 1 : -1;
+        const mx = f.x + facing * f.w * 0.42, my = f.y;  // the mouth
+        if (Math.hypot(p.x - mx, p.y - my) < Math.max(10, f.h * 0.3)) { eat(p, mx, my); f.food = null; }
+      }
       for (const b of bs) {  // a fish nudges bubbles out of its way; a held bubble pushes the fish
         const dx = b.x - f.x, dy = b.y - f.y, dist = Math.hypot(dx, dy) || 0.01, min = b.r + f.r;
         if (dist >= min) continue;
@@ -687,6 +744,133 @@ _BUBBLES_JS = """
         const push = 30 + f.speed;
         b.vx += (nx * push - b.vx) * 0.25; b.vy += (ny * push - b.vy) * 0.25;
       }
+    }
+
+    // Fish food: take a pinch from the bowl under the tank, click or tap the water, a fish that sees a
+    // pellet swims over and eats it. Nothing is saved or sent anywhere.
+    const phone = window.matchMedia("(max-width: 640px)").matches;
+    const MAX_PELLETS = __MAX_PELLETS__, SIGHT = phone ? 120 : 180, SINK = 22;
+    const food = [];
+    const shelf = root.nextElementSibling && root.nextElementSibling.classList.contains("aq-shelf") ? root.nextElementSibling : null;
+    const bowl = shelf ? shelf.querySelector(".aq-bowl") : null;
+    const feedText = shelf ? shelf.querySelector(".aq-feed-text") : null;
+    const pinch = document.createElement("div");
+    pinch.className = "aq-pinch";
+    pinch.setAttribute("aria-hidden", "true");
+    for (let i = 0; i !== 3; i++) pinch.appendChild(document.createElement("i"));
+    root.appendChild(pinch);
+    let holding = false, heldAt = 0, lastThrow = 0, press = null;
+    const firstBubble = root.querySelector(".tech-bubble");
+    function setHolding(on) {
+      holding = on; heldAt = performance.now();
+      root.classList.toggle("feeding", on);
+      if (bowl) bowl.setAttribute("aria-pressed", on ? "true" : "false");
+      if (feedText) feedText.textContent = on ? (window.matchMedia("(hover: none)").matches ? "Now tap the water" : "Now click the water") : "Feed the fish";
+      if (!on) pinch.style.opacity = "0";
+    }
+    if (bowl) bowl.addEventListener("click", () => setHolding(!holding));  // a button: Enter and Space work too
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && holding) setHolding(false); });
+    function remove(p) {
+      p.alive = false;
+      p.el.classList.add("gone");
+      setTimeout(() => p.el.remove(), 900);
+    }
+    function eat(p, x, y) {
+      p.alive = false; p.el.remove();
+      const puff = document.createElement("div");
+      puff.className = "aq-puff";
+      puff.style.transform = "translate(" + (x - 4) + "px," + (y - 4) + "px)";
+      puff.style.left = "0"; puff.style.top = "0";
+      root.insertBefore(puff, firstBubble);
+      setTimeout(() => puff.remove(), 1000);
+    }
+    const placePellet = (p) => { p.el.style.transform = "translate(" + (p.x - 3.5) + "px," + (p.y - 3.5) + "px)"; };
+    function throwFood(x, y, vx, vy) {
+      const now = performance.now();
+      if (now - lastThrow < 1000) return;  // a short pause between throws
+      const alive = food.filter((p) => p.alive).length;
+      const n = Math.min(MAX_PELLETS - alive, phone ? 2 + Math.floor(Math.random() * 2) : 3 + Math.floor(Math.random() * 3));
+      if (n <= 0) return;
+      lastThrow = now; heldAt = now;
+      root.classList.add("touched");
+      for (let i = 0; i !== n; i++) {
+        const el = document.createElement("div");
+        el.className = "aq-pellet";
+        root.insertBefore(el, firstBubble);  // in front of the fish and plants, behind the bubbles
+        const p = { el, alive: true, settled: 0, age: 0, by: null, seed: Math.random() * 6,
+                    x: clamp(x + (Math.random() - 0.5) * 18, 4, W - 4), y: clamp(y + (Math.random() - 0.5) * 10, 4, F - 4),
+                    vx: reduce ? 0 : clamp(vx * 0.5, -160, 160) + (Math.random() - 0.5) * 30,
+                    vy: reduce ? 0 : clamp(vy * 0.3, -60, 120) };
+        food.push(p);
+        placePellet(p);
+      }
+    }
+    root.addEventListener("pointerdown", (e) => {
+      if (!holding || e.target.closest(".tech-bubble")) return;  // a press on a bubble still moves the bubble
+      e.preventDefault();
+      const box = root.getBoundingClientRect();
+      press = { x: e.clientX - box.left, y: e.clientY - box.top, t: performance.now() };
+    });
+    root.addEventListener("pointermove", (e) => {
+      if (!holding || e.pointerType !== "mouse") return;
+      const box = root.getBoundingClientRect();
+      pinch.style.transform = "translate(" + (e.clientX - box.left) + "px," + (e.clientY - box.top) + "px)";
+      pinch.style.opacity = "1";
+    });
+    root.addEventListener("pointerleave", () => { pinch.style.opacity = "0"; });
+    root.addEventListener("pointerup", (e) => {
+      if (!press) return;
+      const box = root.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+      const dt = Math.max(0.05, (performance.now() - press.t) / 1000);
+      throwFood(x, y, (x - press.x) / dt, (y - press.y) / dt);  // a short drag throws a little that way
+      press = null;
+    });
+    root.addEventListener("pointercancel", () => { press = null; });
+    function wobble(b, now) {
+      if (reduce || now - (b.wob || 0) < 600) return;
+      b.wob = now;
+      b.el.classList.remove("wobble");
+      void b.el.offsetWidth;  // restart the animation
+      b.el.classList.add("wobble");
+    }
+    function feed(dt, now) {
+      for (const p of food) {
+        if (!p.alive) continue;
+        p.age += dt;
+        if (reduce) { if (p.age > 3) remove(p); continue; }  // they appear and fade; the fish stay still
+        if (!p.settled) {
+          p.vx *= Math.max(0, 1 - 2.5 * dt);
+          p.vy += (SINK - p.vy) * Math.min(1, 3 * dt);
+          p.x += (p.vx + Math.sin(p.age * 2 + p.seed) * 6) * dt; p.y += p.vy * dt;
+          if (p.x < 4) { p.x = 4; p.vx = Math.abs(p.vx); }
+          if (p.x > W - 4) { p.x = W - 4; p.vx = -Math.abs(p.vx); }
+          if (p.y < 4) { p.y = 4; p.vy = Math.abs(p.vy); }
+          for (const b of bs) {  // a pellet that touches a bubble slides round it, and the bubble wobbles
+            const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 0.01;
+            if (d >= b.r + 3) continue;
+            p.x = b.x + dx / d * (b.r + 3); p.y = b.y + dy / d * (b.r + 3);
+            p.vx += (dx / d) * 40; p.vy *= 0.3;
+            wobble(b, now);
+          }
+          if (p.y >= F - 4) { p.y = F - 4; p.settled = p.age; }  // on the sand: nobody chases it
+        } else if (p.age - p.settled > 8) {
+          remove(p);
+          continue;
+        }
+        placePellet(p);
+      }
+      for (const f of fish) {  // a free fish notices the nearest free pellet in front of it
+        if (f.food || reduce) continue;
+        const facing = Math.cos(f.a) >= 0 ? 1 : -1;
+        let best = null, bd = SIGHT;
+        for (const p of food) {
+          if (!p.alive || p.settled || p.by) continue;
+          const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy);
+          if (d < bd && dx * facing > -f.w * 0.3) { best = p; bd = d; }
+        }
+        if (best) { best.by = f; f.food = best; f.chase = 0; }
+      }
+      if (food.length > 40) food.splice(0, food.length - 40).forEach((p) => { if (p.alive) remove(p); });
     }
 
     let visible = true, last = performance.now();
@@ -700,7 +884,9 @@ _BUBBLES_JS = """
       if (!root.isConnected) return;  // Streamlit replaced the hero: this loop ends
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (holding && now - heldAt > 6000) setHolding(false);  // 6 idle seconds: the pinch goes back
       if (visible) {
+        feed(dt, now);
         W = root.clientWidth; H = root.clientHeight; F = floorOf();
         for (const b of bs) {
           if (b.drag) continue;
@@ -972,8 +1158,13 @@ def render_hero(email: str | None = None):
             {scenery}{fish}{bubbles}
             <div class="playground-hint">Drag the bubbles ✋</div>
           </div>
+          <div class="aq-shelf">
+            <button type="button" class="aq-bowl" aria-label="Fish food" aria-pressed="false" title="Feed the fish">
+              <span class="aq-bowl-art" aria-hidden="true"></span><span class="aq-feed-text" aria-live="polite">Feed the fish</span>
+            </button>
+          </div>
         </div>
-        """ + (_email_box(email) if email else "") + _BUBBLES_JS.replace("__AQUARIUM_ART__", _aquarium_art())
+        """ + (_email_box(email) if email else "") + _BUBBLES_JS.replace("__AQUARIUM_ART__", _aquarium_art()).replace("__MAX_PELLETS__", str(MAX_PELLETS))
           + _NAV_JS + _SHARE_JS + (_EMAIL_JS if email else ""),
         unsafe_allow_javascript=True,
     )
