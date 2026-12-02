@@ -233,3 +233,11 @@ def test_the_share_button_copies_the_sites_own_address():
     assert 'class="share-toast" role="status" aria-live="polite"' in page  # screen readers hear "Link copied"
     assert "navigator.clipboard.writeText" in design._SHARE_JS and "Link copied" in design._SHARE_JS
     assert "execCommand" in design._SHARE_JS  # older browsers still copy
+
+
+def test_links_to_a_section_glide_there():
+    import design
+    js = design._NAV_JS
+    assert "a[href^=\"#\"]" in js and "scrollIntoView" in js and '"smooth"' in js  # top bar and footer links
+    assert "prefers-reduced-motion: reduce" in js  # an instant jump for visitors who ask for less motion
+    assert "e.ctrlKey" in js  # Ctrl+click still opens a new tab

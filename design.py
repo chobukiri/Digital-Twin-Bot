@@ -278,12 +278,13 @@ def apply_styles():
         }
 
         /* ── Sections: a big plain heading, then the content ──────────────── */
-        .sec { padding: 11.5rem 0 1.6rem 0; scroll-margin-top: 70px; }
+        /* A link to a section lands its small label about 40 px under the top bar (the padding is the gap above). */
+        .sec { padding: 11.5rem 0 1.6rem 0; scroll-margin-top: -4.25rem; }
         .sec-eyebrow { font-size: 0.95rem; font-weight: 700; color: #4F35C7; margin-bottom: 0.6rem; }
         .sec-title { font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; letter-spacing: -0.035em;
                      line-height: 1.08; color: #141416; margin: 0 0 0.8rem 0; }
         .sec-text { font-size: 1.15rem; line-height: 1.6; color: #52525B; max-width: 640px; margin: 0; }
-        @media (max-width: 768px) { .sec { padding-top: 6rem; } }
+        @media (max-width: 768px) { .sec { padding-top: 6rem; scroll-margin-top: 0; } }
 
         /* ── The bar at the top ───────────────────────────────────────────── */
         /* It stays at the top while the page scrolls: clear at the top, frosted once the page moves (_NAV_JS). */
@@ -846,6 +847,20 @@ _NAV_JS = """
   };
   setTimeout(function () { const el = page(); if (el) fit(el); }, 600);
   window.addEventListener("resize", function () { const el = page(); if (el) fit(el); });
+  // Links to a part of this page (the top bar, the footer) glide there instead of jumping; the
+  // sections keep clear of the bar (scroll-margin-top). An instant jump for reduced motion.
+  document.addEventListener("click", function (e) {
+    const a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const id = decodeURIComponent(a.getAttribute("href").slice(1));
+    const target = id === "top" ? null : document.getElementById(id);
+    if (id !== "top" && !target) return;
+    e.preventDefault();
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (target) target.scrollIntoView({ behavior: behavior, block: "start" });
+    else { const el = page(); (el || window).scrollTo({ top: 0, behavior: behavior }); }
+    if (history.replaceState) history.replaceState(null, "", "#" + id);  // the address still names the part
+  });
   document.addEventListener("scroll", function (e) {
     const nav = document.querySelector(".site-nav");
     if (!nav) return;
