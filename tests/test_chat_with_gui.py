@@ -344,18 +344,19 @@ def _states(at):
     """(Gui's box, the assistant's line)"""
     caps = _captions(at)
     return (next((c for c in caps if c.startswith("**Gui is")), None),
-            next((c for c in caps if c.startswith("**Digital Twin**")), None))
+            next((c for c in caps if c.startswith(("**Digital Twin (AI)**", "**You're chatting with Gui**"))), None))
 
 
 def test_gui_and_the_assistant_have_separate_states(world, monkeypatch, tmp_path):
     gui, twin = _states(_page(monkeypatch, tmp_path))
-    assert gui.startswith("**Gui is online now.**") and twin == "**Digital Twin** · assistant online"
-    world.rows("bot_status")[0]["owner_presence"] = "offline"
+    assert gui.startswith("**Gui is online now.**") and twin == "**Digital Twin (AI)** · online, full answers"
+    world.rows("bot_status")[0]["owner_presence"] = "offline"  # the PC bot off: the AI still answers, still green
     gui, twin = _states(_page(monkeypatch, tmp_path))
-    assert gui == "**Gui is away.** The assistant below can still help you." and twin == "**Digital Twin** · assistant online"
+    assert gui == "**Gui is away.** The assistant below can still help you." and twin == "**Digital Twin (AI)** · online, full answers"
 
 
-@pytest.mark.parametrize("mode, words", [("low", "assistant limited"), ("off", "assistant switched off")])
+@pytest.mark.parametrize("mode, words", [("low", "answers come straight from Gui's notes"),
+                                         ("off", "switched off. You can still leave Gui a message here.")])
 def test_the_assistant_s_state_follows_the_site_mode(world, monkeypatch, tmp_path, mode, words):
     world.seed("chat_limit_settings", {"id": 1, "site_mode": mode})
     gui, twin = _states(_page(monkeypatch, tmp_path))
@@ -396,3 +397,25 @@ def test_a_hiccup_keeps_the_count_but_stops_promising_gui(world, monkeypatch, tm
     at.session_state["usage_checked_at"] = time.time() - 31
     at.run()
     assert _states(at)[0].startswith("**Gui is away") and any("20 of 20 messages left" in c for c in _captions(at))
+
+
+
+def test_while_gui_answers_the_visitor_is_told_it_is_a_person(world, monkeypatch, tmp_path):
+    live_chat.call_gui(V)
+    answer("accept")
+    at = _page(monkeypatch, tmp_path, session=V)
+    assert _states(at)[1] == "**You're chatting with Gui** · a person, not the AI"
+    world.seed("chat_messages", {"session_id": V, "day": limits_store.today().isoformat(), "role": "owner",
+                                 "text": "Hi, Gui here!"})
+    at.run()
+    assert "**Gui** · a person, not the AI" in _captions(at)  # on each of Gui's messages
+
+
+def test_every_state_has_its_own_dot_colour():
+    import re
+    import design
+    css = open(design.__file__, encoding="utf-8").read()
+    colours = {state: re.search(rf"\.st-key-twin_bot_{state} p::before \{{ background: (#[0-9A-F]{{6}})", css)
+               for state in ("limited", "off", "gui")}
+    assert colours["limited"].group(1) == "#D97706" and colours["off"].group(1) == "#DC2626"  # yellow, red
+    assert colours["gui"].group(1) == "#6D4AFF" and ".st-key-twin_bot_online p::before" in css  # purple, green

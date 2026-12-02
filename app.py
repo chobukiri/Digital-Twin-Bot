@@ -404,6 +404,7 @@ def _show_message(msg: dict) -> None:
         st.caption(msg["content"])
     elif msg["role"] == "gui":
         with st.chat_message("Gui", avatar=":material/person:"):
+            st.caption("**Gui** · a person, not the AI")  # visitors always know who is talking
             st.markdown(msg["content"])
     elif msg["role"] in ("job", "match"):  # a job match: the visitor's text is never shown as markdown
         with st.chat_message("user" if msg["role"] == "job" else "assistant"):
@@ -554,22 +555,33 @@ def _gui_status(usage) -> None:
         st.caption(text)
 
 
+# Who answers and how, as the visitor gets it (the site's mode; the AI runs on the site, not on the PC bot):
+# state -> (dot colour in design.py, the words). Green full AI, yellow notes only, red off, purple Gui.
+ASSISTANT_STATES = {
+    "online": "**Digital Twin (AI)** · online, full answers",
+    "limited": "**Digital Twin (AI)** · low mode: answers come straight from Gui's notes",
+    "off": "**Digital Twin (AI)** · switched off. You can still leave Gui a message here.",
+    "gui": "**You're chatting with Gui** · a person, not the AI",
+}
+
+
 def _assistant_status(usage) -> None:
-    """The Digital Twin, on the chat itself: a coloured dot (design.py) and its state in words."""
+    """Who answers, on the chat itself: a coloured dot (design.py) and the mode in words."""
     has_key = bool(ai_service.get_gemini_api_key())
     mode = usage.mode if usage is not None else "normal"
     if st.session_state.get("gui_here"):
-        state, text = "limited", "assistant paused while Gui answers"
+        state = "gui"
     elif mode == "off":
-        state, text = "off", "assistant switched off"
+        state = "off"
     elif mode == "low" or not has_key:
-        state, text = "limited", "assistant limited"
+        state = "limited"
     else:
-        state, text = "online", "assistant online"
+        state = "online"
+    text = ASSISTANT_STATES[state]
     if ai_service.site_owner_mode():  # .env hints are for the owner only (audit P7)
         text += " (Gemini key loaded)" if has_key else " (no GEMINI_API_KEY in .env)"
     with st.container(key=f"twin_bot_{state}", width="content"):
-        st.caption(f"**Digital Twin** · {text}")
+        st.caption(text)
 
 
 def _footnote(slot, usage) -> None:

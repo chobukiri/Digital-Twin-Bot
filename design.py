@@ -1283,6 +1283,8 @@ def render_scroll_character_script():
             background: #16A34A; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
         }
         .st-key-twin_bot_limited p::before { background: #D97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18); }
+        .st-key-twin_bot_off p::before { background: #DC2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
+        .st-key-twin_bot_gui p::before { background: #6D4AFF; box-shadow: 0 0 0 3px rgba(109, 74, 255, 0.2); }
         /* The top bar: quick prompts and the buttons, set apart by a thin line. */
         .st-key-twin_top {
             padding-bottom: 6px;

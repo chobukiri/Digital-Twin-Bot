@@ -36,7 +36,7 @@ def test_site_says_april_2027():
     page = " ".join(str(getattr(e, "value", "")) for e in at.markdown) + " ".join(
         str(c.value) for c in at.caption)
     assert "Feb 2027" not in page and "February 2027" not in page
-    status = next(c.value for c in at.caption if "assistant online" in c.value)
+    status = next(c.value for c in at.caption if "online, full answers" in c.value)
     assert "Gemini" not in status and "key" not in status  # no model name for visitors
 
 
