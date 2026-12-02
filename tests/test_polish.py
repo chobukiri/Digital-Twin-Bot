@@ -168,7 +168,8 @@ def test_the_hero_is_an_aquarium_with_three_untouchable_fish():
 
 
 def test_fish_food_bowl_sits_outside_the_tank_and_stays_calm():
-    """Fish food (owner, 2026-12-03): a bowl outside the glass, warm orange pellets, bubbles wobble."""
+    """Fish food (owner, 2026-12-03): a bowl outside the glass, warm orange pellets; no wobbling bubbles,
+    and a pellet a fish's mouth touches stops sinking and is gone in a second or so."""
     import json
     import re
     import design
@@ -190,12 +191,15 @@ def test_fish_food_bowl_sits_outside_the_tank_and_stays_calm():
     js = design._BUBBLES_JS
     assert "now - lastThrow < 1000" in js and "now - heldAt > 6000" in js and '"Escape"' in js
     assert not re.search(r"fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|WebSocket", js)
-    # a press on a bubble still moves the bubble; reduced motion: no chasing, no wobble
+    # a press on a bubble still moves the bubble; reduced motion: no chasing
     assert 'e.target.closest(".tech-bubble")) return' in js
-    assert "if (f.food || reduce) continue" in js and "if (reduce ||" in js
+    assert "if (f.food || reduce) continue" in js
+    # eaten at the mouth: held there (no more sinking), gone after EAT_SECS; any fish, not only the chaser
+    assert "EAT_SECS = 1.2" in js and "if (p.eater) {" in js and "p.x = m[0]; p.y = m[1];" in js
+    assert js.index("if (p.eater) {") < js.index("if (!p.settled) {")  # before the sinking code
     css = open(design.__file__, encoding="utf-8").read()
     assert re.search(r"\.aq-pellet, \.aq-pinch i \{[^}]*pointer-events: none", css)
-    assert "@keyframes aq-wobble" in css
+    assert "wobble" not in css  # the owner took the wobble out (2026-12-03)
 
 
 def test_projects_come_first_and_the_filter_works():

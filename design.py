@@ -282,8 +282,7 @@ def apply_styles():
             border: 1.5px solid rgba(255, 255, 255, 0.95); animation: aq-puff 0.9s ease-out forwards;
         }
         @keyframes aq-puff { to { transform: translateY(-22px) scale(1.4); opacity: 0; } }
-        .tech-bubble.wobble { animation: aq-wobble 0.5s ease; }
-        @keyframes aq-wobble { 30% { scale: 1.06 0.94; } 65% { scale: 0.97 1.03; } }
+        .aq-pellet.eating { transition: none; }
         @media (hover: hover) { .tech-playground.feeding { cursor: none; } }
 
         @media (max-width: 900px) {
@@ -710,8 +709,8 @@ _BUBBLES_JS = """
       const m = Math.max(60, f.w * 1.1);  // turn before the glass
       f.next -= dt;
       const p = f.food;
-      if (p && (!p.alive || p.settled || (f.chase += dt) > 7)) { if (p.by === f) p.by = null; f.food = null; }
-      if (f.food) {  // swim to the pellet, a little faster, and eat it with the front of the head
+      if (p && (!p.alive || p.settled || p.eater || (f.chase += dt) > 7)) { if (p.by === f) p.by = null; f.food = null; }
+      if (f.food) {  // swim to the pellet, a little faster; feed() sees the mouth touch it
         f.ta = Math.atan2(p.y - f.y, p.x - f.x);
         f.next = 2 + Math.random() * 2;
       } else if (f.x < m) { if (Math.cos(f.ta) < 0.8) f.ta = (Math.random() - 0.5) * 0.5; }
@@ -730,11 +729,6 @@ _BUBBLES_JS = """
       const speed = f.speed * (f.food ? 1.7 : 1);
       f.x = clamp(f.x + Math.cos(f.a) * speed * dt, f.w / 2, Math.max(f.w / 2, W - f.w / 2));
       f.y = clamp(f.y + Math.sin(f.a) * speed * dt, f.h / 2, Math.max(f.h / 2, F - f.h / 2));
-      if (f.food) {
-        const facing = Math.cos(f.a) >= 0 ? 1 : -1;
-        const mx = f.x + facing * f.w * 0.42, my = f.y;  // the mouth
-        if (Math.hypot(p.x - mx, p.y - my) < Math.max(10, f.h * 0.3)) { eat(p, mx, my); f.food = null; }
-      }
       for (const b of bs) {  // a fish nudges bubbles out of its way; a held bubble pushes the fish
         const dx = b.x - f.x, dy = b.y - f.y, dist = Math.hypot(dx, dy) || 0.01, min = b.r + f.r;
         if (dist >= min) continue;
@@ -749,7 +743,8 @@ _BUBBLES_JS = """
     // Fish food: take a pinch from the bowl under the tank, click or tap the water, a fish that sees a
     // pellet swims over and eats it. Nothing is saved or sent anywhere.
     const phone = window.matchMedia("(max-width: 640px)").matches;
-    const MAX_PELLETS = __MAX_PELLETS__, SIGHT = phone ? 120 : 180, SINK = 22;
+    const MAX_PELLETS = __MAX_PELLETS__, SIGHT = phone ? 120 : 180, SINK = 22, EAT_SECS = 1.2;
+    const mouth = (f) => [f.x + (Math.cos(f.a) >= 0 ? 1 : -1) * f.w * 0.42, f.y];
     const food = [];
     const shelf = root.nextElementSibling && root.nextElementSibling.classList.contains("aq-shelf") ? root.nextElementSibling : null;
     const bowl = shelf ? shelf.querySelector(".aq-bowl") : null;
@@ -784,7 +779,9 @@ _BUBBLES_JS = """
       root.insertBefore(puff, firstBubble);
       setTimeout(() => puff.remove(), 1000);
     }
-    const placePellet = (p) => { p.el.style.transform = "translate(" + (p.x - 3.5) + "px," + (p.y - 3.5) + "px)"; };
+    const placePellet = (p, k) => {
+      p.el.style.transform = "translate(" + (p.x - 3.5) + "px," + (p.y - 3.5) + "px)" + (k === undefined ? "" : " scale(" + k + ")");
+    };
     function throwFood(x, y, vx, vy) {
       const now = performance.now();
       if (now - lastThrow < 1000) return;  // a short pause between throws
@@ -826,18 +823,31 @@ _BUBBLES_JS = """
       press = null;
     });
     root.addEventListener("pointercancel", () => { press = null; });
-    function wobble(b, now) {
-      if (reduce || now - (b.wob || 0) < 600) return;
-      b.wob = now;
-      b.el.classList.remove("wobble");
-      void b.el.offsetWidth;  // restart the animation
-      b.el.classList.add("wobble");
-    }
     function feed(dt, now) {
       for (const p of food) {
         if (!p.alive) continue;
         p.age += dt;
         if (reduce) { if (p.age > 3) remove(p); continue; }  // they appear and fade; the fish stay still
+        if (!p.eater) {  // any fish whose mouth touches a pellet eats it: it stops sinking
+          for (const f of fish) {
+            const m = mouth(f);
+            if (Math.hypot(p.x - m[0], p.y - m[1]) >= Math.max(10, f.h * 0.3)) continue;
+            p.eater = f; p.eatT = 0;
+            p.el.classList.add("eating");
+            if (p.by && p.by.food === p) p.by.food = null;  // the fish that was coming for it looks for another
+            break;
+          }
+        }
+        if (p.eater) {  // held at the mouth, shrinking, gone in a second or so
+          p.eatT += dt;
+          const m = mouth(p.eater);
+          p.x = m[0]; p.y = m[1];
+          if (p.eatT >= EAT_SECS) { eat(p, m[0], m[1]); continue; }
+          const k = 1 - p.eatT / EAT_SECS;
+          p.el.style.opacity = String(0.3 + 0.7 * k);
+          placePellet(p, 0.25 + 0.75 * k);
+          continue;
+        }
         if (!p.settled) {
           p.vx *= Math.max(0, 1 - 2.5 * dt);
           p.vy += (SINK - p.vy) * Math.min(1, 3 * dt);
@@ -845,12 +855,11 @@ _BUBBLES_JS = """
           if (p.x < 4) { p.x = 4; p.vx = Math.abs(p.vx); }
           if (p.x > W - 4) { p.x = W - 4; p.vx = -Math.abs(p.vx); }
           if (p.y < 4) { p.y = 4; p.vy = Math.abs(p.vy); }
-          for (const b of bs) {  // a pellet that touches a bubble slides round it, and the bubble wobbles
+          for (const b of bs) {  // a pellet that touches a bubble slides round it
             const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 0.01;
             if (d >= b.r + 3) continue;
             p.x = b.x + dx / d * (b.r + 3); p.y = b.y + dy / d * (b.r + 3);
             p.vx += (dx / d) * 40; p.vy *= 0.3;
-            wobble(b, now);
           }
           if (p.y >= F - 4) { p.y = F - 4; p.settled = p.age; }  // on the sand: nobody chases it
         } else if (p.age - p.settled > 8) {
@@ -864,7 +873,7 @@ _BUBBLES_JS = """
         const facing = Math.cos(f.a) >= 0 ? 1 : -1;
         let best = null, bd = SIGHT;
         for (const p of food) {
-          if (!p.alive || p.settled || p.by) continue;
+          if (!p.alive || p.settled || p.by || p.eater) continue;
           const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy);
           if (d < bd && dx * facing > -f.w * 0.3) { best = p; bd = d; }
         }
