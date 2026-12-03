@@ -332,3 +332,9 @@ def test_accented_words_match_their_plain_spelling(db):
     # a word the owner taught with accents still maps, both ways round
     db.seed("term_aliases", {"alias": "résumé", "canonical": "cv"})
     assert vocab.load_aliases("owner") == {"resume": "cv"}
+
+
+def test_the_hero_intro_never_ends_a_line_on_a_lone_i():
+    """Laptops broke the line after "I" (2026-12-03): a non-breaking space keeps "I specialize" together."""
+    import site_content
+    assert "I\u00a0specialize" in site_content.ABOUT and "I specialize" not in site_content.ABOUT

@@ -10,9 +10,10 @@ STATUS_LINE = "Open to internships · from April 2027 · 12 weeks or longer"
 AVAILABLE_FROM = "Apr 2027"
 LENGTH = "12+ weeks"
 CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "SQL"]
+# "I specialize": a space that never breaks, so a line never ends on a lone "I" (laptops, 2026-12-03).
 ABOUT = (
     "A final-year Digital Media Technology student at Xiamen University Malaysia, focusing on game "
-    "development and interactive media. I specialize in building immersive digital experiences with "
+    "development and interactive media. I specialize in building immersive digital experiences with "
     "Unity and Unreal Engine, and have developed interactive 3D environments and AR mobile applications. "
     "Curious how something was built? My Digital Twin (bottom right) is happy to walk you through "
     "any of my projects."
