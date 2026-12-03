@@ -767,6 +767,16 @@ def _send_job_offer(db: FakeDB, params: dict[str, Any]) -> str:  # sql/23
     return "sent"
 
 
+def _delete_row(db: FakeDB, table: str, params: dict[str, Any]) -> str | None:
+    """job_delete / feedback_delete: the card's message id ('' without one), or None if the row was gone."""
+    rows = db.rows(table)
+    row = next((r for r in rows if r["id"] == params.get("p_id")), None)
+    if row is None:
+        return None
+    rows.remove(row)
+    return row.get("message_id") or ""
+
+
 def _send_feedback(db: FakeDB, params: dict[str, Any]) -> str:  # sql/26
     desk = _Desk(db, params.get("p_session"))
     if not (params.get("p_text") or "").strip():
@@ -832,6 +842,8 @@ RPCS: dict[str, tuple[Callable[..., list[dict[str, Any]]], set[str]]] = {
     "job_match_log": (_job_match_log, {"anon", "service"}),
     "send_job_offer": (_send_job_offer, {"anon", "service"}),
     "send_feedback": (_send_feedback, {"anon", "service"}),  # sql/26
+    "job_delete": (lambda db, p: _delete_row(db, "job_offers", p), {"service"}),  # sql/23
+    "feedback_delete": (lambda db, p: _delete_row(db, "bot_feedback", p), {"service"}),  # sql/26
 }
 
 

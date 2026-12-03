@@ -450,3 +450,76 @@ def test_a_quiet_week_still_says_open_feedback(db):
 def test_no_feedback_no_line(db):
     message(db, "Which engine?")
     assert "Feedback" not in weekly_report.text(collect())
+
+
+# --- Old, finished feedback and job scopes: one Delete… in the Monday report (owner, 2026-12-03) ---------------------
+import old_items  # noqa: E402
+
+
+def old_setup(db, monkeypatch, refuse=False):
+    """2 old finished items (with cards), and 5 that must stay. Returns the Discord DELETE calls."""
+    db.seed("bot_feedback",
+            {"session_id": V, "day": "2026-10-01", "kind": "idea", "text": "OLD", "contact": "a@b.example", "status": "done", "message_id": "111"},
+            {"session_id": V, "day": "2026-10-01", "kind": "idea", "text": "OPEN", "status": "new", "message_id": "112"},
+            {"session_id": V, "day": "2026-11-20", "kind": "idea", "text": "RECENT", "status": "done", "message_id": "113"})
+    db.seed("job_offers",
+            {"session_id": V, "day": "2026-10-02", "scope": "OLDJOB", "contact": "c@d.example", "status": "not_now", "message_id": "211"},
+            {"session_id": V, "day": "2026-10-02", "scope": "LEAD", "status": "interested", "message_id": "212"},
+            {"session_id": V, "day": "2026-10-02", "scope": "UNDECIDED", "status": "new", "message_id": "213"},
+            {"session_id": V, "day": "2026-11-30", "scope": "RECENTJOB", "status": "not_now", "message_id": "214"})
+    db.seed("desk_config", {"id": 1, "channel_id": "555"})
+    monkeypatch.setattr(old_items, "get_setting", lambda name: "power-token" if name == "POWER_BOT_TOKEN" else None)
+    calls = []
+
+    def delete(url, headers, timeout):
+        calls.append((url, headers["Authorization"]))
+        return type("R", (), {"status_code": 403 if refuse else 204, "json": lambda self: {}})()
+    monkeypatch.setattr(old_items.requests, "delete", delete)
+    return calls
+
+
+def test_only_old_finished_items_are_offered(db, monkeypatch):
+    old_setup(db, monkeypatch)
+    items = old_items.find()
+    assert sorted((i["table"], i["message_id"]) for i in items) == [("bot_feedback", "111"), ("job_offers", "211")]
+    assert old_items.describe(items) == "1 feedback and 1 job scope"
+    shown = weekly_report.text(collect())
+    assert "🗑️ **Finished and older than 30 days:** 1 feedback and 1 job scope" in shown and "button below" in shown
+    assert not any(x in shown for x in ("OLD", "a@b.example", "c@d.example"))
+
+
+def test_the_report_button_asks_once_then_deletes_rows_and_cards(bot, db, monkeypatch):
+    calls = old_setup(db, monkeypatch)
+    run(console_weekly.weekly())
+    report = bot.review.sent[0]
+    assert button_id(report, "tw:old:") == "tw:old:ask:0" and report.view.children[0].label == "Delete 2 old items…"
+    ask = press(bot, "tw:old:ask:0", report)
+    assert "Delete 1 feedback and 1 job scope?" in ask.replies[0] and ask.response.messages[0]["ephemeral"] is True
+    assert len(db.rows("bot_feedback")) == 3 and len(db.rows("job_offers")) == 4   # asking deletes nothing
+    yes = press(bot, "tw:old:yes:0")
+    assert yes.replies == ["🗑️ Deleted 2 (database and Discord)."]
+    assert sorted(r["text"] for r in db.rows("bot_feedback")) == ["OPEN", "RECENT"]
+    assert sorted(r["scope"] for r in db.rows("job_offers")) == ["LEAD", "RECENTJOB", "UNDECIDED"]
+    assert sorted(calls) == [(f"{old_items.API}/channels/555/messages/{m}", "Bot power-token") for m in ("111", "211")]
+    assert press(bot, "tw:old:yes:0").replies == ["✅ Nothing old to delete any more."]   # a second press
+    assert press(bot, "tw:old:ask:0").replies == ["✅ Nothing old to delete any more."]
+
+
+def test_keep_them_deletes_nothing(bot, db, monkeypatch):
+    calls = old_setup(db, monkeypatch)
+    assert press(bot, "tw:old:keep:0").replies == ["Kept. Nothing was deleted."]
+    assert len(db.rows("bot_feedback")) == 3 and len(db.rows("job_offers")) == 4 and calls == []
+
+
+def test_a_card_discord_refuses_is_named(bot, db, monkeypatch):
+    old_setup(db, monkeypatch, refuse=True)
+    reply = press(bot, "tw:old:yes:0").replies[0]
+    assert "Deleted 2 from the database" in reply and "refused to remove 2" in reply
+
+
+def test_no_old_items_no_button_and_report_only_mentions(bot, db, monkeypatch):
+    run(console_weekly.weekly())
+    assert "Finished and older" not in bot.review.texts[0] and bot.review.sent[0].view is None
+    old_setup(db, monkeypatch)
+    say(bot, "!report")
+    assert "Monday's report offers to delete them" in bot.console.texts[-1] and bot.console.sent[-1].view is None

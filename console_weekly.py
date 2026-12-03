@@ -11,6 +11,7 @@ import time
 import discord
 
 import background
+import old_items
 import proposals_store
 import twin_core
 import weekly_report
@@ -61,7 +62,9 @@ async def weekly() -> bool:
         report = await asyncio.to_thread(weekly_report.collect, weekly_report.last_week())
         channel = await _review_channel()
         guild = getattr(channel, "guild", None)
-        await channel.send(weekly_report.text(report, guild.id if guild else None), allowed_mentions=NO_PINGS)
+        view = old_view(len(report.old)) if report.old else None
+        await channel.send(weekly_report.text(report, guild.id if guild else None), allowed_mentions=NO_PINGS,
+                           **({"view": view} if view else {}))
         # Marked before the cards: a crash then loses a card at worst, and never repeats the report every hour.
         await asyncio.to_thread(background.mark_done, weekly_report.JOB)
         _next_try = time.time() + CHECK_SEC
@@ -84,12 +87,51 @@ async def command(channel) -> None:
         guild = getattr(channel, "guild", None)
         out = weekly_report.text(report, guild.id if guild else None)
         out = out.replace("📊 **Weekly report**", "📊 **The last 7 days**", 1).replace("· card below", "· no card open")
+        out = out.replace("the button below deletes them", "Monday's report offers to delete them")
         await channel.send(out, allowed_mentions=NO_PINGS)
     except Exception as exc:
         logger.exception("!report failed")
         await channel.send(f"❌ Couldn't make the report ({type(exc).__name__}). Is the database reachable, and has sql/24 been run?")
     finally:
         busy = False
+
+
+def old_view(n: int) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    view.add_item(discord.ui.Button(label=f"Delete {n} old item{'' if n == 1 else 's'}…",
+                                    style=discord.ButtonStyle.danger, custom_id=f"{state.CID}:old:ask:0"))
+    return view
+
+
+async def handle_old(interaction: discord.Interaction, action: str) -> None:
+    """The report's Delete… button: asks once, privately, then deletes what is old and finished *now*."""
+    if action == "ask":
+        items = await asyncio.to_thread(old_items.find)
+        if not items:
+            await interaction.response.send_message("✅ Nothing old to delete any more.", ephemeral=True)
+            return
+        view = discord.ui.View(timeout=300)
+        view.add_item(discord.ui.Button(label="Yes, delete them", style=discord.ButtonStyle.danger,
+                                        custom_id=f"{state.CID}:old:yes:0"))
+        view.add_item(discord.ui.Button(label="Keep them", style=discord.ButtonStyle.secondary,
+                                        custom_id=f"{state.CID}:old:keep:0"))
+        await interaction.response.send_message(
+            f"🗑️ **Delete {old_items.describe(items)}?** Feedback you marked Done and job scopes you marked "
+            f"Not now, sent more than {old_items.AGE_DAYS} days ago. They are removed from the database and their "
+            "cards from #twin-review. This can't be undone.", view=view, ephemeral=True)
+    elif action == "yes":
+        await interaction.response.defer()
+        deleted, left = await asyncio.to_thread(old_items.delete_all)
+        if not deleted:
+            text = "✅ Nothing old to delete any more."
+        elif left:
+            text = (f"🗑️ Deleted {deleted} from the database. Discord refused to remove {left} of their cards: "
+                    "delete those messages by hand.")
+        else:
+            text = f"🗑️ Deleted {deleted} (database and Discord)."
+        await interaction.followup.send(text, ephemeral=True)
+    else:
+        await interaction.response.send_message("Kept. Nothing was deleted.", ephemeral=True)
 
 
 async def _weekly_safely() -> None:

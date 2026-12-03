@@ -22,6 +22,7 @@ from typing import Any
 import background
 import limits_store
 import llm
+import old_items
 import proposals_store
 import twin_core
 import untrusted
@@ -77,6 +78,7 @@ class Report:
     problems: int = 0        # Feedback this week (sql/26): Report a problem
     ideas: int = 0           # and Suggest an idea
     not_done: int = 0        # Feedback of any week the owner hasn't marked Done
+    old: list[dict[str, Any]] = field(default_factory=list)  # finished feedback / job scopes to offer to delete
 
     @property
     def to_post(self) -> list[Gap]:
@@ -333,6 +335,7 @@ def collect(period: tuple[date, date]) -> Report:
     report.problems = sum(f["kind"] == "problem" for f in week)
     report.ideas = sum(f["kind"] == "idea" for f in week)
     report.not_done = sum(f["status"] != "done" for f in notes)
+    report.old = old_items.find()
     return report
 
 
@@ -353,6 +356,11 @@ def _day(d: date) -> str:
     return f"{d.day} {d:%b}"
 
 
+def old_line(report: Report) -> str:
+    return (f"🗑️ **Finished and older than {old_items.AGE_DAYS} days:** {old_items.describe(report.old)}. "
+            "They may hold a visitor's email; the button below deletes them.")
+
+
 def _not_done(n: int) -> str:
     return f"{n} feedback card{'' if n == 1 else 's'} not marked Done yet"
 
@@ -362,7 +370,8 @@ def text(report: Report, guild_id: int | None = None) -> str:
     sent = report.problems + report.ideas
     if not (report.messages or report.gaps or report.matches or report.offers or sent):
         quiet = lines[0] + "\nA quiet week: no visitor wrote in the chat."
-        return quiet + (f"\n{_not_done(report.not_done)}" if report.not_done else "")
+        quiet += f"\n{_not_done(report.not_done)}" if report.not_done else ""
+        return quiet + (f"\n\n{old_line(report)}" if report.old else "")
     lines.append(f"{_plural(report.visitors, 'visitor')}, {_plural(report.messages, 'message')} · "
                  f"{_plural(report.matches, 'comparison')} (A good fit?) · {_plural(report.offers, 'job scope')}")
     if sent or report.not_done:
@@ -388,6 +397,8 @@ def text(report: Report, guild_id: int | None = None) -> str:
         lines.append("\n**Interviewers looked for, and your notes don't mention**")
         lines += [f"• {_quote(g.text)}{_times(g.count)}" for g in report.missing[:MAX_LINES]]
         lines.append("If one of these is true for you, just tell me and I'll make a card.")
+    if report.old:
+        lines.append("\n" + old_line(report))
     out: list[str] = []
     for line in lines:  # whole lines only: a cut line could break the inline code
         if sum(len(x) + 1 for x in out) + len(line) > 1900:

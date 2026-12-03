@@ -26,6 +26,7 @@ import console_jobs
 import console_limits
 import console_live
 import console_review
+import console_weekly
 import console_menu
 import console_browser
 import console_commands
@@ -86,6 +87,18 @@ async def on_interaction(interaction: discord.Interaction):
             logger.exception("Limit card %s failed", custom_id)
             if interaction.response.is_done():
                 await interaction.followup.send(f"❌ Something went wrong: {type(exc).__name__}", ephemeral=True)
+        return
+
+    if area == "old":  # the weekly report's Delete… for old, finished feedback and job scopes
+        try:
+            await console_weekly.handle_old(interaction, action)
+        except Exception as exc:
+            logger.exception("Old items %s failed", custom_id)
+            text = f"❌ Something went wrong: {type(exc).__name__}. Nothing more was deleted."
+            if interaction.response.is_done():
+                await interaction.followup.send(text, ephemeral=True)
+            else:
+                await interaction.response.send_message(text, ephemeral=True)
         return
 
     if area == "job":  # !jobs: the menu and Back (console_jobs.py)
