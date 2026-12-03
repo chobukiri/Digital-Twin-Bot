@@ -232,13 +232,27 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-03)
+## Next steps (as of 2026-12-03, end of day)
 
-0. **NEXT SESSION, in this order (ask before each; the owner tests step by step):**
+**NEXT SESSION START HERE: build Milestone 4 part A** (see "Milestone 4"; the owner cleared the chat to come back
+for the build). In order, asking before each:
+1. **Part A step 1 (owner):** the AR car and Escape From Mutation videos (file or link) and the best moment of each;
+   "My part" for the three big projects (AR Automotive Customizer, Digital Twin Bot, Escape From Mutation). If the
+   owner hasn't got them yet, Claude can build the parts that need no video first (the big-row layout with still
+   pictures, the Digital Twin Bot chat box, the compact cards), asking first.
+2. Part A steps 2-5: the loops (shown first), a mock-up of the first row (the owner asked: plan first, mock-up only
+   when the build starts), the build with tests and an Edge check, "commit and push".
+3. Then part B (the monitor), whose open questions are listed there.
+Also still open, whenever the owner wants: the live checks in 0.1 below; the Feedback live checks; restart the bot
+after the 2026-12-03 pushes (weekly report Feedback line, old-items Delete button, Blender CV card: `!cv`, Save).
+All of 2026-12-03 is pushed and `main` = `twin-console` except this plan update (pushed to `twin-console` only).
+
+0. **Earlier list (2026-12-03), most of it done:**
    0. **Done (2026-12-03, built, waiting for the owner's look and "commit and push"):** food on the sand is seen by a free fish from anywhere in the tank (up to 14 s to get there); the chasing fish dips to the sand (centre down to `F - f.h * 0.2`), the mouth follows the drawn tilt and is steered to the pellet, and it eats the usual way; leftovers nobody comes for still fade after 8 s (16 s while a fish is on its way). Checked in Edge over DevTools: 1366x768 all 5 pellets eaten from the sand by a fish 411 px away, 390x844 both eaten. Was: **Fix first (owner, 2026-12-03): fish don't eat food that has reached the sand.** Why, in `design.py` `_BUBBLES_JS`: a settled pellet is skipped when a fish looks for food (`p.settled` in the search in `feed()`), a chase ends when the pellet settles (`swim()`), and a fish can't get low enough anyway: its centre is kept above `F - f.h / 2` and it turns up below `F - f.h * 1.1`, while its mouth is at its centre and the pellet lies at `F - 4`. Fix: let a fish also notice pellets on the sand, let a chasing fish dip down to the sand (relax the bottom limits only while it has food; maybe tilt nose-down), and let the mouth reach a pellet on the sand; it then eats it the usual way (held at the mouth, gone in 1.2 s). Keep: leftovers nobody reaches still fade after 8 s; reduced motion unchanged. Check in a real Streamlit server with Edge over DevTools (throw food where no fish is, wait until it settles, see a fish come down and eat it) at 1366x768 and 390x844; screenshots to the owner, push only when asked.
    1. **Live checks of the 2026-12-03 work** (on the live site, a few minutes): feed the fish on a PC and a phone (bowl under the tank, "Now tap the water", pellets eaten at the mouth, no wobble); **A good fit?** with a game, an AR / VR and a general job description: the reply names the best resume and its button comes first, marked "Best fit for this job"; ask "Where did Gui work?" and "What languages does Gui speak?" (answered from the CV facts).
    2. **Recommendations** (see "Recommendations (Claude, 2026-12-02, not decided)"), one by one, asking before each. Easiest first: the AR / VR CV fixes (done 2026-12-03); "résumé" with accents in `vocab.py` (done 2026-12-03); Feedback in the weekly report (done 2026-12-03); the game CV's link (done 2026-12-03).
    3. **Owner content** whenever the owner sends it: screenshots, "My part" and video links per project (point 2 below).
+   3b. **(now the top item above) Milestone 4 (owner, 2026-12-03): Projects as 3 big rows (AR car, Digital Twin Bot, Escape From Mutation) + compact cards, then the desk monitor** (see "Milestone 4"). Next: part A step 1 (the owner's videos and "My part"); no mock-up until asked.
    4. Optional, on the owner's word: `merge to main` (fast-forward `main` to `twin-console`) and `python tools/post_discord_guide.py --post` (the guide text already lists `!cv`).
    **Done 2026-12-02/03:** resumes into the bot (`!cv`, all 21 cards saved, live check passed); fish food (bowl outside the glass, orange pellets, eaten at the mouth in 1.2 s, no wobble); the best resume for a job after A good fit? (the AI picks in the same call, code checks). All pushed to `twin-console`.
    Escape From Mutation is a **single-player third-person shooter** (owner, 2026-12-02): CVs, site card, README, CLAUDE.md and fact #69 (was #64) say so. Tropical Flame Rush is the multiplayer FPS (Unity, Photon PUN).
@@ -253,6 +267,153 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 5. **Then:** ~~the cleanup~~, ~~the owner dashboard~~ (done 2026-12-01), ~~the redesign~~ (2026-12-02), ~~the hero aquarium~~ (live 2026-12-02), ~~three CVs~~, ~~Feedback~~ (2026-12-02); next: the owner's content (screenshots, "My part", videos), then **fish food** for the aquarium (see "Fish food", planned), then the recommendations in "Recommendations (2026-12-02)"; later the Pi 400 ("Later").
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
+
+## Milestone 4: Projects as feature rows, and the desk monitor (owner, 2026-12-03, planned, not started)
+
+Two parts that work together (owner's choice, 2026-12-03): **A.** the Projects section shows the work at a glance
+(short silent loops); **B.** the monitor is the full library (every video with sound and controls, and the work
+that has no project card). Each big project row links to its full video on the monitor. A first, then B.
+Ideas only were taken from other product sites (a text column beside a "living" preview box, a monitor frame);
+nothing of their look, names or text.
+
+### Part A: the Projects section, 3 big rows + the rest compact (decided 2026-12-03)
+
+**Order (owner):** 1. **AR Automotive Customizer** (the final year project), 2. **Digital Twin Bot**,
+3. **Escape From Mutation**. Then "More projects": Unity VR Racing Simulation, Expenses Tracker Mobile App,
+The Forest Promise (AR storybook). No next / previous buttons: everything is visible with a short scroll
+(carousels hide what isn't on the first slide, and fight with scrolling on phones).
+
+**A big row** (one per featured project; the box swaps sides: left, right, left):
+```
+[ preview box ]   Project name                         (big plain heading)
+                  One-line summary                     (grey)
+                  ───────────────────────────────
+                  My part      what Gui did            (rows between hairlines, like the Skills lists)
+                  ───────────────────────────────
+                  Built with   the tools
+                  ───────────────────────────────
+                  ▶ Watch the full video on the monitor    ·    GitHub ↗
+```
+- **The preview box** (rounded, soft shadow, about 16:10):
+  - AR Automotive Customizer: a 6-10 s silent loop of parts being swapped on the car in AR.
+  - Digital Twin Bot: no video. A small live chat drawn in HTML/CSS: a visitor's question is typed, then the
+    bot's answer appears, then the next pair (2-3 pairs from public facts, written by hand, so it never shows
+    anything that isn't approved). Slow and calm; it pauses off screen.
+  - Escape From Mutation: a 6-10 s silent loop of combat / the boss.
+- Optional later (like the step cards on those sites): clicking a row ("Swap parts", "Budget") switches the box to
+  a loop of that part.
+- Loops: `.mp4` (and `.webm`) in `assets/projects/<name>/loop.mp4`, 720p or less, no sound, under 3 MB, cut by
+  Claude from the owner's video (ffmpeg) and shown to the owner first. `autoplay muted loop playsinline`, starts
+  when scrolled into view and pauses when off screen (IntersectionObserver), a still cover picture until then.
+  Reduced motion: the cover picture only, with a play button.
+- "My part" comes from `assets/projects/<name>/my_part.txt` (M3.1, still to be written by the owner); until it
+  exists, the row shows the summary only.
+
+**The compact cards** under "More projects": a row of three small cards (cover picture, title, one line, the
+domain). Hover (PC): its loop plays in the card, if there is one. Click: opens its video on the monitor (part B);
+without a video, its GitHub page. On phones they stack.
+
+**The filter chips** (All / AR & Spatial / Game Dev & VR / Mobile & Full-Stack) stay: they filter both the big rows
+and the compact cards; a filter with no big project shows its projects as compact cards only.
+
+**Phones:** a big row stacks: the box on top (full width), the text under it. Loops still play muted (phones allow
+that), smaller files if needed.
+
+**Technical:** the rows are HTML through `st.html` like the project cards today (no SVG; the chat box's script must
+avoid "<" followed by a letter, like the aquarium's). The video tags need no outside script. Tests: the order,
+the alternating sides, the filter, a missing loop or "My part" shows nothing broken, reduced motion.
+
+**Steps for part A (each shown to the owner before the next):**
+1. **Owner:** send the AR car and Escape From Mutation videos (a file or a link); say which moment of each shows it
+   best, or let Claude suggest one. Write "My part" for the three big projects (a few lines each), or say it in
+   #twin-console and Claude drafts it for approval.
+2. **Claude:** cut and compress the two loops; show them to the owner.
+3. **Claude:** a mock-up of the first big row (screenshots at 1366 px and on a phone) for approval.
+4. **Claude:** build the three big rows, the chat box and the compact cards; tests; checked in Edge over DevTools.
+5. **Owner:** look; "commit and push".
+
+### Part B: the desk monitor (the full library)
+The monitor gets its own section after Projects (decided). The "▶ Watch the full video on the monitor" links in
+part A glide the page to it and open that video.
+
+
+**The idea (owner):** a drawn desktop monitor on the site, like a small PC inside the page. Its screen shows a
+"desktop" with the owner's portfolio folders; a visitor opens a folder, picks a project, and its video plays or its
+pictures show on the monitor's screen. The owner chooses what is on it. (Seen on another product's site as a
+monitor frame around a screenshot; only the idea is used, nothing of that site's look, name or text.)
+
+**The owner's portfolio today:** Google Drive folders: Website Design; Videos Shoots for school assessment; Simple
+App Design; Simple Animation; Games & Environment; Game, AR, VR Projects; Final Year Project; 3D Models (Done in Maya).
+
+#### What a visitor sees (owner's design, 2026-12-03)
+1. **The monitor is already on** when the page opens: no power button, no start screen. A drawn monitor (CSS:
+   dark bezel, stand, soft shadow; no SVG, since `st.html` removes it), calm, in the site's colours.
+2. **Its screen shows a dashboard like a video site's home page:** a top bar (the owner's name, a search box later),
+   folder chips along the top ("All", "Final Year Project", "Game, AR, VR", "Animation", ...), and a grid of tiles:
+   a cover picture, the length for a video (e.g. 2:35), the title, and the folder. Images are tiles too. The grid
+   scrolls inside the screen, not the page.
+3. **Click a video tile:** it loads and fills the **monitor's screen only** (never the browser's full screen), with
+   its own controls in the style of a video site: play / pause (also Space or a click on the video), a bottom bar
+   that shows how far it is and can be clicked or dragged to any second, the time (0:42 / 2:35), mute and volume,
+   and an **X** at the top that stops it and goes back to the dashboard (Escape too). The controls fade after a
+   few seconds without the mouse and come back when it moves.
+4. **Click a picture tile:** the picture fills the screen, with arrows (and the keyboard arrows) for the folder's
+   other pictures, and the same X.
+5. Nothing plays by itself; only covers load at first (lazily); a video loads only when its tile is clicked.
+6. **Phones:** the monitor shrinks to fit the width; the dashboard shows one or two tiles per row, and the
+   controls get bigger touch targets. If it is too small to use, the screen becomes a simple list (decided after
+   the mock-up).
+
+#### Decided (owner, 2026-12-03)
+- **Videos: YouTube, unlisted.** The owner uploads each video to YouTube as "Unlisted" and sends the links. The
+  monitor uses YouTube's player with its own controls hidden (`controls=0`, `rel=0`, `modestbranding`) and drives it
+  through the YouTube IFrame Player API (play, pause, seekTo, getCurrentTime, getDuration, volume), so the
+  play / pause, the bar to drag, the time and the X are the site's own. Covers come from YouTube
+  (`https://i.ytimg.com/vi/<id>/hqdefault.jpg`), the length from the player (or `monitor.json`). Pictures: files in
+  the repository (`assets/monitor/`, small, like the project cards) or Drive thumbnails; decided with the first items.
+  Technical: the player needs YouTube's script, which `st.html` can't load, so the monitor is a custom component
+  (st.components.v2) or an iframe page; decided in step 3 after a quick test. YouTube's logo may show for a moment
+  when a video starts or is paused; accepted with this choice.
+- **Place: its own section** after Projects, with its own link in the top menu (name to decide, e.g. "Showreel").
+
+#### Where the files live (options considered)
+Own controls (play / pause, a bar to drag, X) need a real video file the page's own player can play. Google
+Drive's player can't be controlled from the page, so Drive alone doesn't work for this design. Options:
+- **A. Supabase Storage (recommended):** a public bucket `portfolio` in the Supabase project the site already
+  uses. Videos are compressed first to 720p (about 1-2 MB a minute; Claude can do it with ffmpeg) and uploaded; the
+  page's own `<video>` player plays them, so every control works. Free-plan storage and monthly download limits
+  apply: check them, and keep the clips short (a 1-3 minute showreel per project, the full video stays on Drive).
+- **B. YouTube, unlisted:** YouTube hosts and streams for free; its player can be controlled from the page (play,
+  pause, jump to a second), so the controls are ours, but YouTube's logo and suggestions may show.
+- **C. Small files in the repository:** only for clips under about 10 MB (like the project cards' clips today).
+- Drive stays the home of the full-length originals; each tile can offer "Full video on Google Drive".
+- **What is shown is a list the owner controls**: `assets/monitor.json` (folder, title, file or link, type,
+  length, optional one-line note). Code checks every entry. A missing file shows "Not available" on its tile.
+
+#### Steps for part B (after part A; each one asked and shown to the owner before the next)
+1. **Owner:** pick 5-10 items from 2-3 folders; upload the videos to YouTube as Unlisted; send the links with a
+   title and folder each (pictures: send the files). Check the school assessment videos: are classmates or teachers shown? Ask them first,
+   or leave those out.
+2. **Claude:** a still mock-up of the monitor with the dashboard (screenshots at 1366 px and on a phone).
+3. **Claude:** the dashboard: folder chips, tiles, scrolling inside the screen; `monitor.json` + checks + tests.
+4. **Claude:** the player: video inside the screen with play / pause, the bar to drag, time, volume, X, Escape,
+   Space; the picture viewer with arrows. Keyboard and screen reader labels. Checked in Edge over DevTools at
+   1366x768 and 390x844 (also: dragging the bar, a slow connection, a missing file).
+5. **Claude:** the phone version.
+6. **Optional:** the bot knows the items ("Show me Gui's animation" opens it on the monitor), `!monitor` in
+   Discord to add an item, search on the dashboard.
+
+#### Risks and limits
+- `st.html` deletes scripts with "<" plus a letter and removes SVG: the clicks need the same careful script as the
+  aquarium, or a custom component (st.components.v2). Decide in step 3 after a quick test.
+- The controls are our own, over YouTube's player (IFrame API, YouTube's controls hidden): they must also work with
+  touch (drag on phones), and must never take the browser's full screen.
+- Page weight: thumbnails load lazily, players only on click, one at a time.
+
+#### Open questions for the owner
+- The section's name and its menu link (e.g. "Showreel").
+- Which folders and items first (5-10 unlisted YouTube links with a title each).
+- The owner's unfinished sentence on 2026-12-03 ("Furthermore, if they ...").
 
 ## Milestone 3: portfolio content and a bot that learns (M3.1-M3.3 built 2026-11-30)
 
