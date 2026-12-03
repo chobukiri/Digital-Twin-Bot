@@ -10,6 +10,7 @@ Rules (PLAN.md "Resumes into the bot"):
 - A fact the bot already knows (all its words are in an active fact) is skipped.
 - `target` = the existing fact a card updates. If that fact is gone, the 60% overlap rule decides.
 - Escape From Mutation: Blueprints only, never C++ (owner, 2026-12-02); a five-member team.
+- The AR car app: Gui modelled only the swappable car parts in Blender, not the car models (owner, 2026-12-03).
 """
 from __future__ import annotations
 
@@ -73,6 +74,9 @@ CV_FACTS: tuple[CvFact, ...] = (
     CvFact("ar-app-testing", ("arvr", "general"), "projects",
            "Gui evaluated the AR automotive app in user testing with the Technology Acceptance Model (TAM); its "
            "interactive displays explain technical details of car parts."),
+    CvFact("ar-app-blender", ("arvr",), "projects",
+           "For the AR automotive app, Gui modelled the custom car parts that can be swapped in Blender and merged "
+           "them onto existing car models; Gui did not build the car models themselves."),
     # skills
     CvFact("frameworks", ("game", "arvr"), "skills",
            "Gui's frameworks and SDKs include ARKit, RealityKit, AR Foundation, Vuforia, Photon PUN, Flutter, "

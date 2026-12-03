@@ -123,4 +123,6 @@ CV_QUESTIONS: list[Question] = [
     Question("tutor", "Has Gui taught anyone?", "answer", ("tutor",), (), ("tutor", "taught", "Python")),
     Question("efm-part", "What did Gui do in Escape From Mutation?", "answer", ("keycard",), (),
              ("gun", "boss", "keycard"), reply_not=("C++",)),
+    Question("ar-parts", "Did Gui make the 3D car models in the AR app?", "answer", ("custom car parts",), (),
+             ("parts", "Blender")),
 ]
