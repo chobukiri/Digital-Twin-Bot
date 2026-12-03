@@ -74,6 +74,9 @@ class Report:
     gaps: list[Gap] = field(default_factory=list)
     ignored: int = 0         # unanswered, and the owner pressed Ignore
     missing: list[Group] = field(default_factory=list)  # requirements most often not mentioned in the notes
+    problems: int = 0        # Feedback this week (sql/26): Report a problem
+    ideas: int = 0           # and Suggest an idea
+    not_done: int = 0        # Feedback of any week the owner hasn't marked Done
 
     @property
     def to_post(self) -> list[Gap]:
@@ -290,6 +293,16 @@ def _missing(first: date, last: date) -> list[Group]:
     return group([r["requirement"] for r in rows if r["status"] == "no_info"], [])
 
 
+def feedback(tests: set[str]) -> list[dict[str, Any]]:
+    """Every Feedback row (kind, status and day only: never its text or contact), without the owner's tests."""
+    try:
+        rows = _rows("bot_feedback", "id, session_id, day, kind, status", lambda q: q)
+    except Exception as exc:  # sql/26 not run
+        logger.warning("Feedback unavailable: %s", type(exc).__name__)
+        return []
+    return [{k: r[k] for k in ("day", "kind", "status")} for r in rows if r["session_id"] not in tests]
+
+
 def collect(period: tuple[date, date]) -> Report:
     first, last = period
     tests, names = visitors_known()
@@ -315,6 +328,11 @@ def collect(period: tuple[date, date]) -> Report:
                  and twin_core.visitor_question_key(q["question"]) not in mine]
     report.gaps, report.ignored = _gaps(questions, names)
     report.missing = _missing(first, last)
+    notes = feedback(tests)
+    week = [f for f in notes if first.isoformat() <= str(f["day"]) <= last.isoformat()]
+    report.problems = sum(f["kind"] == "problem" for f in week)
+    report.ideas = sum(f["kind"] == "idea" for f in week)
+    report.not_done = sum(f["status"] != "done" for f in notes)
     return report
 
 
@@ -335,12 +353,21 @@ def _day(d: date) -> str:
     return f"{d.day} {d:%b}"
 
 
+def _not_done(n: int) -> str:
+    return f"{n} feedback card{'' if n == 1 else 's'} not marked Done yet"
+
+
 def text(report: Report, guild_id: int | None = None) -> str:
     lines = [f"📊 **Weekly report** · {_day(report.first)} to {_day(report.last)}"]
-    if not (report.messages or report.gaps or report.matches or report.offers):
-        return lines[0] + "\nA quiet week: no visitor wrote in the chat."
+    sent = report.problems + report.ideas
+    if not (report.messages or report.gaps or report.matches or report.offers or sent):
+        quiet = lines[0] + "\nA quiet week: no visitor wrote in the chat."
+        return quiet + (f"\n{_not_done(report.not_done)}" if report.not_done else "")
     lines.append(f"{_plural(report.visitors, 'visitor')}, {_plural(report.messages, 'message')} · "
                  f"{_plural(report.matches, 'comparison')} (A good fit?) · {_plural(report.offers, 'job scope')}")
+    if sent or report.not_done:
+        week = f"{_plural(report.problems, 'problem')}, {_plural(report.ideas, 'idea')}" if sent else "none"
+        lines.append(f"💬 Feedback this week: {week}" + (f" · {_not_done(report.not_done)}" if report.not_done else ""))
     if report.asked:
         lines.append("\n**Asked most**")
         lines += [f"• {_quote(g.text)}{_times(g.count)}" for g in report.asked[:MAX_LINES]]

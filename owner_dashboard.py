@@ -90,9 +90,9 @@ with st.grid(4, min_column_width=180):
     st.metric("Public / owner only", f"{public} / {len(facts) - public}", border=True)
     st.metric("Cards waiting", len(waiting), border=True)
     st.metric("Words waiting", len(words), border=True)
-    st.metric(f"Visitors, {days} days", data.visitors(snap), border=True)
-    st.metric(f"Messages, {days} days", len(snap.messages), border=True)
+    st.metric(f"Visitors / messages, {days} days", f"{data.visitors(snap)} / {len(snap.messages)}", border=True)
     st.metric("Comparisons / job scopes", f"{snap.matches} / {snap.offers}", border=True)
+    st.metric(f"Feedback, {days} days / not done", f"{snap.feedback} / {snap.feedback_open}", border=True)
     st.metric("Bot's own model calls today", data.calls_today(snap), border=True)
 
 overview, map_tab, list_tab, review, people = st.tabs(["Overview", "Category map", "All facts", "Review", "Visitors"])

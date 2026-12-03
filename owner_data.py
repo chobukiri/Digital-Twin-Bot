@@ -44,6 +44,8 @@ class Snapshot:
     calls: list[dict[str, Any]] = field(default_factory=list)
     matches: int = 0
     offers: int = 0
+    feedback: int = 0        # sent in the period (sql/26); the text and contact are never read here
+    feedback_open: int = 0   # any period, not marked Done
     missing: list[str] = field(default_factory=list)
 
 
@@ -111,6 +113,9 @@ def load(days: int = 30) -> Snapshot:
     usage = [u for u in usage if u["session_id"] not in tests]
     snap.matches = sum(u.get("job_matches") or 0 for u in usage)
     snap.offers = sum(u.get("job_offers") or 0 for u in usage)
+    notes = read("feedback", lambda: weekly_report.feedback(tests))
+    snap.feedback = sum(str(f["day"]) >= since for f in notes)
+    snap.feedback_open = sum(f["status"] != "done" for f in notes)
     snap.calls = read("background calls", lambda: _table("background_usage").select("day, used")
                       .gte("day", since).limit(PAGE).execute().data or [])
     return snap

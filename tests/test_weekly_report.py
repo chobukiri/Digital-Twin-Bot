@@ -420,3 +420,33 @@ def test_new_visitor_offer_still_drafts_by_default(db, monkeypatch):
 def test_dates_on_the_border_of_a_day(db):
     row = {"created_at": (datetime(2026, 12, 6, 16, 0) - timedelta(seconds=1)).isoformat() + "+00:00"}
     assert weekly_report._in_period(row, *WEEK)
+
+
+# --- Feedback (sql/26) in the report: counts only, never the text or contact ---------------------------------------
+def fb(db, kind="problem", day="2026-12-02", status="new", session=V, text="SECRETFEEDBACK", contact="x@y.example"):
+    db.seed("bot_feedback", {"session_id": session, "day": day, "kind": kind, "text": text, "contact": contact,
+                             "status": status})
+
+
+def test_feedback_this_week_and_not_done(db):
+    db.seed("visitors", {"session_id": W, "name": "Test", "company": None})
+    fb(db); fb(db, "idea"); fb(db, "idea", status="done")
+    fb(db, day="2026-11-20")                  # an older week, still open
+    fb(db, "idea", day="2026-12-07")          # this Monday: next week's report
+    fb(db, session=W)                         # the owner's own test
+    report = collect()
+    assert (report.problems, report.ideas, report.not_done) == (1, 2, 4)
+    shown = weekly_report.text(report)
+    assert "💬 Feedback this week: 1 problem, 2 ideas · 4 feedback cards not marked Done yet" in shown
+    assert "A quiet week" not in shown and "SECRETFEEDBACK" not in repr(report) + shown and "x@y.example" not in shown
+
+
+def test_a_quiet_week_still_says_open_feedback(db):
+    fb(db, day="2026-11-20")
+    shown = weekly_report.text(collect())
+    assert "A quiet week" in shown and "1 feedback card not marked Done yet" in shown
+
+
+def test_no_feedback_no_line(db):
+    message(db, "Which engine?")
+    assert "Feedback" not in weekly_report.text(collect())

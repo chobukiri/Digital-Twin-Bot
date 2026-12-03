@@ -198,10 +198,14 @@ def test_left_out_and_anonymous(db):
     db.seed("chat_usage", {"session_id": V, "day": "2026-12-06", "job_matches": 5, "job_offers": 5},
             {"session_id": W, "day": "2026-12-06", "job_matches": 1, "job_offers": 1})
     db.seed("job_offers", {"scope": "SECRETSCOPE", "contact": "a@b.example"})
+    db.seed("bot_feedback", {"session_id": V, "day": "2026-12-06", "kind": "idea", "text": "SECRETNOTE", "status": "new"},
+            {"session_id": W, "day": "2026-12-06", "kind": "problem", "text": "SECRETNOTE", "contact": "c@d.example", "status": "new"},
+            {"session_id": W, "day": "2026-10-01", "kind": "idea", "text": "SECRETNOTE", "status": "done"})
     snap = owner_data.load()
+    assert (snap.feedback, snap.feedback_open) == (1, 1)
     assert [m["text"] for m in snap.messages] == ["Which engine?"] and (snap.matches, snap.offers) == (1, 1)
     shown = repr(snap) + repr(everything(snap))
-    assert not any(x in shown for x in (V, W, "Aminah", "SecretCorp", "SECRETSCOPE", "a@b.example"))
+    assert not any(x in shown for x in (V, W, "Aminah", "SecretCorp", "SECRETSCOPE", "a@b.example", "SECRETNOTE", "c@d.example"))
 
 
 def test_unanswered_and_looked_for(db):
@@ -255,6 +259,7 @@ def test_the_page_shows_everything(db, monkeypatch):
     assert not at.exception and [t.label for t in at.tabs] == ["Overview", "Category map", "All facts", "Review", "Visitors"]
     numbers = {m.label: m.value for m in at.metric}
     assert numbers["Active facts"] == "4" and numbers["Public / owner only"] == "3 / 1" and numbers["Cards waiting"] == "1"
+    assert "Feedback, 30 days / not done" in numbers and len(numbers) == 8
     at.text_input[0].set_value("18").run()
     assert "1 fact" in [c.value for c in at.caption]
     next(s for s in at.selectbox if s.label == "Facts in").set_value("Food").run()
