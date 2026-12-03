@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -140,8 +141,15 @@ def _strip_glue(tokens: list[str]) -> list[str]:
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9#+]*(?:[-'][a-z0-9]+)*")
 
 
+def _fold(text: str) -> str:
+    """Accents to plain letters (résumé -> resume, café -> cafe) and curly apostrophes to straight ones
+    (Gui’s -> Gui's), so the word lists below still match; other non-Latin letters are left alone."""
+    text = (text or "").replace("’", "'").replace("‘", "'")
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 def tokenize(text: str) -> list[str]:
-    words = _TOKEN_RE.findall((text or "").lower())
+    words = _TOKEN_RE.findall(_fold(text).lower())
     return [w[:-2] if w.endswith("'s") else w for w in words]
 
 

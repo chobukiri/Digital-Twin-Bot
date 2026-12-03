@@ -321,3 +321,14 @@ def test_the_subtitle_colours_slide_through_and_loop_without_a_jump():
     assert "background-clip: text" in rule and "animation: sub-colours" in rule and "color: #4F35C7" in rule
     assert "@keyframes sub-colours { from { background-position: 0% 0; } to { background-position: -200% 0; } }" in css
     assert "prefers-reduced-motion: reduce) { .sub-header { animation: none; } }" in css
+
+
+# --- Accents fold to plain letters (Claude's recommendation, owner said yes 2026-12-03) ----------
+def test_accented_words_match_their_plain_spelling(db):
+    import vocab
+    assert vocab.tokenize("Can I see his résumé? RÉSUMÉ") == ["can", "i", "see", "his", "resume", "resume"]
+    assert vocab.tokenize("café naïve Gui’s CV") == ["cafe", "naive", "gui", "cv"]  # curly apostrophe too
+    assert vocab.normalize_term("Résumé") == vocab.normalize_term("resume") == "resume"
+    # a word the owner taught with accents still maps, both ways round
+    db.seed("term_aliases", {"alias": "résumé", "canonical": "cv"})
+    assert vocab.load_aliases("owner") == {"resume": "cv"}
