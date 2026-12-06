@@ -248,6 +248,17 @@ short; it never changes the folder and comes back whenever the visitor is idle a
 for good after a folder click looked broken to the owner). Checked in Chrome with Playwright (`playwright-core` in
 the scratchpad, driving the installed Chrome) at 1280x720, 900x800, 420x850. Possibly open: bot facts that still
 mention a Unity port of the AR app (the owner can check them in the dashboard). Tests: 1257 Python + 85 Deno.
+**Owner's edited videos (2026-12-06, night; local only):** `_raw/ar-automotive/iOS AR App Prototype.mp4` (22.8 s,
+1920x1080 with the portrait phone recording in the middle) and `_raw/fps-mutation/Gameplay Video.mp4` (33.5 s,
+1920x1080 with black side bars). Owner: **keep the full videos for now** (not 6-10 s). Test loops (git-ignored
+`loop-test.mp4`): AR cropped to the phone (`crop=498:1080:711:0`), 332x720, 30 fps, crf 28, 0.34 MB; Escape From
+Mutation without the bars (`crop=1728:1080:96:0`), 960x600, 24 fps, two-pass 690 kb/s, 2.9 MB (under the 3 MB
+`MAX_LOOP_BYTES`; dark scenes were blocky at 1152x720 / 620 kb/s). The old 8.6 s AR test loop is kept as
+`_raw/ar-automotive/old-loop-test.mp4`. **Pushed and merged (4751c54):** a wide loop fills its box edge to edge
+(`st-key-wideloop_`: cover, no padding, dark background; the box is 16:10 like the video), no light frame. **Next:**
+when the owner says the videos are final, copy each `loop-test.mp4` to `loop.mp4` and push both together; a shorter
+8-10 s cut would be sharper within 3 MB (offered, owner chose the full videos first). Local preview: `_preview.py` on
+port 8601 (restart after design.py changes).
 **Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
 Customizer, Digital Twin Bot, Escape From Mutation; box left / right / left; box on top on phones; roomy gaps), the
 bot's chat box that types itself, "My part" for the 3 big projects (owner's words), no filter bar, and "More
@@ -272,6 +283,8 @@ screen the buttons hide again. Checked in Edge (a click asks for full screen; he
 **Next, in order, asking before each (updated 2026-12-06, end of day):**
 **Owner's rule (2026-12-06):** all the project videos are checked on the local site (http://localhost:8599/) only; none goes to the public site until **every** video is final, then they are all pushed together in one update.
 1. ~~Owner: check the bigger panel~~ **done 2026-12-06** (owner saw it; then no white frame, × inside the video).
+2-3. **Updated 2026-12-06 (night):** both edited videos are in as full-length test loops (see "Owner's edited
+   videos" above); the owner only has to say they are final. Old text, kept for the steps:
 2. **Owner:** is the AR loop (garage, grey to Ocean Blue) good as the **final** one? If yes, Claude copies it to
    `loop.mp4` (kept local until every video is final, see the rule above; it is 113 KB) or cuts a new one from the edited video; the raw video is in
    `_raw/ar-automotive/raw.mp4` (git-ignored).
