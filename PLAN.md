@@ -234,18 +234,25 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-12-03, end of day)
 
-**NEXT SESSION START HERE: build Milestone 4 part A** (see "Milestone 4"; the owner cleared the chat to come back
-for the build). In order, asking before each:
-1. **Part A step 1 (owner):** the AR car and Escape From Mutation videos (file or link) and the best moment of each;
-   "My part" for the three big projects (AR Automotive Customizer, Digital Twin Bot, Escape From Mutation). If the
-   owner hasn't got them yet, Claude can build the parts that need no video first (the big-row layout with still
-   pictures, the Digital Twin Bot chat box, the compact cards), asking first.
-2. Part A steps 2-5: the loops (shown first), a mock-up of the first row (the owner asked: plan first, mock-up only
-   when the build starts), the build with tests and an Edge check, "commit and push".
-3. Then part B (the monitor), whose open questions are listed there.
+**NEXT SESSION START HERE: build Milestone 4 part A** (see "Milestone 4", "Videos: test now, final later";
+updated 2026-12-06, the owner cleared the chat to come back for the build). In order, asking before each:
+1. **Owner:** the **raw test videos** for the AR car and Escape From Mutation: a folder path on the PC, or Google
+   Drive links set to "Anyone with the link" (Claude downloads them into a git-ignored folder; if Drive blocks a big
+   file, the owner downloads it). Optional: the moment to use. And "My part" for the three big projects (rough notes
+   are fine; Claude tidies them for approval). The owner will still edit the videos later: test loops are local
+   only, never pushed.
+2. **Claude, while waiting (only on the owner's yes):** the parts that need no video: the 3 big rows in the owner's
+   order with placeholder boxes, the Digital Twin Bot chat box, the "More projects" cards; first a mock-up of the
+   first row (1366 px and a phone) for approval, then the rest. Before cutting loops: ffmpeg is NOT installed on the
+   PC (checked 2026-12-06); ask the owner, then `pip install imageio-ffmpeg` (a bundled ffmpeg, no system change) or
+   `winget install Gyan.FFmpeg`.
+3. Test loops from the raw videos (local only), shown on http://localhost:8599/; tests and an Edge check;
+   "commit and push" (without the test videos).
+4. Later, when the owner's edited videos are ready: the final loops (pushed) and the full videos on YouTube
+   (unlisted) for the monitor (part B).
 Also still open, whenever the owner wants: the live checks in 0.1 below; the Feedback live checks; restart the bot
 after the 2026-12-03 pushes (weekly report Feedback line, old-items Delete button, Blender CV card: `!cv`, Save).
-All of 2026-12-03 is pushed and `main` = `twin-console` except this plan update (pushed to `twin-console` only).
+All of 2026-12-03 is pushed and `main` = `twin-console` (dba989b).
 
 0. **Earlier list (2026-12-03), most of it done:**
    0. **Done (2026-12-03, built, waiting for the owner's look and "commit and push"):** food on the sand is seen by a free fish from anywhere in the tank (up to 14 s to get there); the chasing fish dips to the sand (centre down to `F - f.h * 0.2`), the mouth follows the drawn tilt and is steered to the pellet, and it eats the usual way; leftovers nobody comes for still fade after 8 s (16 s while a fish is on its way). Checked in Edge over DevTools: 1366x768 all 5 pellets eaten from the sand by a fish 411 px away, 390x844 both eaten. Was: **Fix first (owner, 2026-12-03): fish don't eat food that has reached the sand.** Why, in `design.py` `_BUBBLES_JS`: a settled pellet is skipped when a fish looks for food (`p.settled` in the search in `feed()`), a chase ends when the pellet settles (`swim()`), and a fish can't get low enough anyway: its centre is kept above `F - f.h / 2` and it turns up below `F - f.h * 1.1`, while its mouth is at its centre and the pellet lies at `F - 4`. Fix: let a fish also notice pellets on the sand, let a chasing fish dip down to the sand (relax the bottom limits only while it has food; maybe tilt nose-down), and let the mouth reach a pellet on the sand; it then eats it the usual way (held at the mouth, gone in 1.2 s). Keep: leftovers nobody reaches still fade after 8 s; reduced motion unchanged. Check in a real Streamlit server with Edge over DevTools (throw food where no fish is, wait until it settles, see a fish come down and eat it) at 1366x768 and 390x844; screenshots to the owner, push only when asked.
@@ -323,14 +330,29 @@ that), smaller files if needed.
 avoid "<" followed by a letter, like the aquarium's). The video tags need no outside script. Tests: the order,
 the alternating sides, the filter, a missing loop or "My part" shows nothing broken, reduced motion.
 
+**Videos: test now, final later (owner, 2026-12-06).** The owner will edit the videos later, so the build starts
+with the raw ones as tests:
+- **Test loops stay on the PC:** `assets/projects/<name>/loop-test.mp4` (the page plays `loop.mp4`, else
+  `loop-test.mp4`); `.gitignore` has `loop-test.*` and `_raw/` (the raw downloads), added 2026-12-06. Never pushed: the repository is public and its history keeps every file. The live site shows the
+  placeholder (cover picture) until the final loops exist.
+- **Google Drive links work for getting the raw videos** (shared "Anyone with the link"): Claude downloads them into
+  the git-ignored `_raw/` folder; Drive may block automatic download of big files, then the owner downloads them.
+- **When the site is public, two homes (decided 2026-12-03, confirmed 2026-12-06):**
+  - **The silent loops (6-10 s) in the Projects boxes: small files in the project** (`loop.mp4`, under 3 MB,
+    pushed). YouTube can't play a silent looping preview that starts by itself without its logo and a heavy player.
+  - **The full videos with sound: YouTube, unlisted,** shown on the monitor (part B) with the site's own controls.
+  - Drive stays the owner's archive of originals; nothing on the site plays from Drive.
+
 **Steps for part A (each shown to the owner before the next):**
-1. **Owner:** send the AR car and Escape From Mutation videos (a file or a link); say which moment of each shows it
-   best, or let Claude suggest one. Write "My part" for the three big projects (a few lines each), or say it in
-   #twin-console and Claude drafts it for approval.
-2. **Claude:** cut and compress the two loops; show them to the owner.
+1. **Owner:** send the raw AR car and Escape From Mutation videos (a path or Drive links); say which moment of each
+   shows it best, or let Claude suggest one. Write "My part" for the three big projects (a few lines each), or say
+   it in #twin-console and Claude drafts it for approval.
+2. **Claude:** cut and compress the two test loops (local only); show them to the owner.
 3. **Claude:** a mock-up of the first big row (screenshots at 1366 px and on a phone) for approval.
 4. **Claude:** build the three big rows, the chat box and the compact cards; tests; checked in Edge over DevTools.
-5. **Owner:** look; "commit and push".
+5. **Owner:** look; "commit and push" (code only, no test videos).
+6. **Later:** the owner's edited videos: Claude cuts the final `loop.mp4` files (pushed) and the owner uploads the
+   full videos to YouTube (unlisted) for part B.
 
 ### Part B: the desk monitor (the full library)
 The monitor gets its own section after Projects (decided). The "▶ Watch the full video on the monitor" links in
@@ -379,13 +401,13 @@ App Design; Simple Animation; Games & Environment; Game, AR, VR Projects; Final 
 #### Where the files live (options considered)
 Own controls (play / pause, a bar to drag, X) need a real video file the page's own player can play. Google
 Drive's player can't be controlled from the page, so Drive alone doesn't work for this design. Options:
-- **A. Supabase Storage (recommended):** a public bucket `portfolio` in the Supabase project the site already
+- **A. Supabase Storage (not chosen):** a public bucket `portfolio` in the Supabase project the site already
   uses. Videos are compressed first to 720p (about 1-2 MB a minute; Claude can do it with ffmpeg) and uploaded; the
   page's own `<video>` player plays them, so every control works. Free-plan storage and monthly download limits
   apply: check them, and keep the clips short (a 1-3 minute showreel per project, the full video stays on Drive).
-- **B. YouTube, unlisted:** YouTube hosts and streams for free; its player can be controlled from the page (play,
+- **B. YouTube, unlisted (chosen, 2026-12-03):** YouTube hosts and streams for free; its player can be controlled from the page (play,
   pause, jump to a second), so the controls are ours, but YouTube's logo and suggestions may show.
-- **C. Small files in the repository:** only for clips under about 10 MB (like the project cards' clips today).
+- **C. Small files in the repository:** only for clips under about 10 MB; used for part A's silent loops.
 - Drive stays the home of the full-length originals; each tile can offer "Full video on Google Drive".
 - **What is shown is a list the owner controls**: `assets/monitor.json` (folder, title, file or link, type,
   length, optional one-line note). Code checks every entry. A missing file shows "Not available" on its tile.

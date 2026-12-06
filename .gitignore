@@ -10,3 +10,6 @@ bot.log.*
 .pytest_cache/
 bot.err
 .streamlit/secrets.toml
+# Test videos stay on the PC (PLAN.md Milestone 4): raw downloads and test loops are never pushed
+_raw/
+loop-test.*
