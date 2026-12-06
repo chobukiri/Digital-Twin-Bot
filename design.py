@@ -320,7 +320,7 @@ def apply_styles():
         /* The same gap above every section (owner, 2026-12-06): nothing above a section leaves extra space at its bottom. */
         .sec { padding: 12.5rem 0 1.6rem 0; scroll-margin-top: -5.25rem; }
         [data-testid="stElementContainer"]:has(.js-only) { margin-bottom: -1rem; }  /* takes back its 1rem gap; its fixed parts still show */
-        .sec-eyebrow { font-size: 0.95rem; font-weight: 700; color: #4F35C7; margin-bottom: 0.6rem; }
+        .sec-eyebrow { font-size: 1.2rem; font-weight: 700; color: #4F35C7; margin-bottom: 0.6rem; }  /* a bit larger (owner, 2026-12-06) */
         .sec-title { font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; letter-spacing: -0.035em;
                      line-height: 1.08; color: #141416; margin: 0 0 0.8rem 0; }
         .sec-text { font-size: 1.15rem; line-height: 1.6; color: #52525B; max-width: 640px; margin: 0; }
