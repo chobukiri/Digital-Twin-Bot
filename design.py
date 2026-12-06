@@ -537,15 +537,10 @@ def apply_styles():
         .mini-more { font-size: 0.95rem; font-weight: 700; color: #6D4AFF; }
         /* The fourth card, "+N more projects" (only past three cards): opens the panel with < > */
         [class*="st-key-mini_more"] { background: #FFFFFF; border: 1px dashed rgba(109, 74, 255, 0.32); }
-        .more-count { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: #6D4AFF; }
-        .more-card .mini-title { margin-top: 0.35rem !important; }
+        .more-card .mini-title { margin: 0 !important; }
         /* The "+N more projects" card: its words in the middle of the card, across and down (owner, 2026-12-06). */
         [class*="st-key-mini_more"] { justify-content: center; }
         .more-card { text-align: center; }
-        .more-card .mini-links { justify-content: center; }
-        .more-names { list-style: none; margin: 0 0 0.7rem 0 !important; padding: 0 !important; color: #52525B; font-size: 0.95rem; line-height: 1.6; }
-        .more-names li { margin: 0 !important; padding: 0 !important; }
-        .more-names li::before { content: "·"; margin-right: 0.45rem; color: #A1A1AA; }
         /* The < > row on top of the "more projects" panel */
         .st-key-morenav { gap: 1.1rem !important; margin-bottom: 0.4rem; }
         .st-key-morenav button { width: 44px; height: 44px; min-height: 44px; border-radius: 50%; padding: 0;
@@ -1343,12 +1338,8 @@ def render_compact_cards(projects: list[dict]) -> None:
     browse = False
     if extra:
         with columns[3], st.container(height="stretch", key="mini_more"):
-            names = "".join(f"<li>{html.escape(p['name'])}</li>" for p in extra[:3])
-            rest = f"<li>and {len(extra) - 3} more</li>" if len(extra) > 3 else ""
-            st.html(f'<div class="mini-card more-card"><div class="more-count">+{len(extra)}</div>'
-                    f'<h3 class="mini-title">more project{"s" if len(extra) > 1 else ""}</h3>'
-                    f'<ul class="more-names">{names}{rest}</ul>'
-                    f'<div class="mini-links"><span class="mini-more" aria-hidden="true">Browse them →</span></div></div>')
+            # Only the words "More projects" (owner, 2026-12-06): no count, no names; the whole card opens the panel.
+            st.html('<div class="mini-card more-card"><h3 class="mini-title">More projects</h3></div>')
             browse = st.button(f"Browse {len(extra)} more projects", key="open_more", type="tertiary")
     if opened is not None:  # outside the cards, so the panel takes none of a card's styling
         _open_project_panel(opened)
