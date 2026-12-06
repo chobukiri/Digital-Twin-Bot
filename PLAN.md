@@ -232,12 +232,35 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-03, end of day)
+## Next steps (as of 2026-12-06, end of day)
 
-**Progress 2026-12-06 (built and pushed to twin-console, not merged to main):** part A without
+**NEXT SESSION START HERE.** All code is pushed and `main` = `twin-console` (3666fa6, plus this end-of-day note on the plan and CLAUDE.md).
+**Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
+Customizer, Digital Twin Bot, Escape From Mutation; box left / right / left; box on top on phones; roomy gaps), the
+bot's chat box that types itself, "My part" for the 3 big projects (owner's words), no filter bar, and "More
+projects" cards that open a wide panel (`st.dialog`) with the showcase beside the details (label at the same place
+in every panel). The aquarium's bubbles no longer jam in the corners. ffmpeg installed (`imageio-ffmpeg`). Bot
+laptop prep: `bot_status.host` (sql/27, run by the owner, checked live), a start refuses beside another computer,
+`update_bot.bat`. Details: "Progress 2026-12-06" below and "Later".
+**Next, in order, asking before each:**
+1. **Owner:** the **raw test videos** for the AR car and Escape From Mutation (a PC folder path, or Google Drive
+   links "Anyone with the link"; Claude downloads into the git-ignored `_raw/`); optional: the best moment of each.
+2. **Claude:** cut 6-10 s silent test loops (`assets/projects/<name>/loop-test.mp4`, under 3 MB, local only, never
+   pushed) with `imageio_ffmpeg.get_ffmpeg_exe()`; add pausing off screen (IntersectionObserver) and the
+   reduced-motion still + play button; show on http://localhost:8599/ (test fakes: a scratch `preview_app.py` that
+   imports `tests/conftest.py`, then runs app.py); screenshots; push code only on the owner's word.
+3. **Owner, optional:** approve or change the chat box's 3 question/answer pairs (`site_content.BOT_PREVIEW`) and
+   send pictures or loops for the "More projects" cards (`assets/projects/<name>/`).
+4. **Later:** the owner's edited videos: final `loop.mp4` files (pushed) and full videos on YouTube (unlisted);
+   then **part B, the desk monitor** (see "Milestone 4", Part B).
+5. **At the very end:** move the bot to the old Windows laptop once it is fixed ("Later", steps 1-6 by hand).
+Still open whenever the owner wants: the live checks in 0.1 below and the Feedback live checks.
+
+**Progress 2026-12-06** (history of the day, all pushed and merged):
+Part A without
 videos: the 3 big rows (`design.render_feature_row`, box left / right / left, box on top on phones), the bot's chat
 box that types itself (`site_content.BOT_GREETING` + `BOT_PREVIEW`, 3 hand-written pairs: owner to approve), the
-compact "More projects" cards (`render_compact_cards`, no cover until a picture exists), the filter for both.
+compact "More projects" cards (`render_compact_cards`, no cover until a picture exists), the filter for both (the filter was removed later that day).
 A box plays `loop.mp4`, else the local `loop-test.mp4` (`portfolio_media.Media.loop`, up to 3 MB, muted autoplay
 loop via `st.video`), else the first picture, else "Preview coming soon". "My part" for the 3 big projects from the
 owner's own words (tidied): `assets/projects/<name>/my_part.txt`. Tests: `tests/test_project_rows.py`; 1198 passed. Gaps widened on the owner's word (box-text 5.5rem, rows 7rem apart, box 1.25 : text 1). Pushed 2026-12-06.
@@ -252,28 +275,7 @@ Now `init` waits until the tank's size is steady for 6 frames, a resize moves th
 each other softly apart before they touch (`ROOM`, 34 px), so they spread over the tank. Checked in Edge over
 DevTools: positions sampled every second, all moving and spread out. **The panel** is wider (up to 1,320 px), the
 showcase bigger (1.65 : 1), 4.5rem between showcase and text, each detail under its label, more room inside. Then (owner): the text starts level with the showcase's top (1.1rem below it), so the area label is in the same place in every panel, with 1.3rem under it. sql/27 run by the owner and checked live 2026-12-06: the host is saved every 15 s; a second computer name would be refused.
-Still to do in part A: the test loops when the owner sends the raw videos (ffmpeg: ask first); pausing loops off
-screen (IntersectionObserver) and the reduced-motion play button come with the loops.
 
-**NEXT SESSION START HERE: build Milestone 4 part A** (see "Milestone 4", "Videos: test now, final later";
-updated 2026-12-06, the owner cleared the chat to come back for the build). In order, asking before each:
-1. **Owner:** the **raw test videos** for the AR car and Escape From Mutation: a folder path on the PC, or Google
-   Drive links set to "Anyone with the link" (Claude downloads them into a git-ignored folder; if Drive blocks a big
-   file, the owner downloads it). Optional: the moment to use. And "My part" for the three big projects (rough notes
-   are fine; Claude tidies them for approval). The owner will still edit the videos later: test loops are local
-   only, never pushed.
-2. **Claude, while waiting (only on the owner's yes):** the parts that need no video: the 3 big rows in the owner's
-   order with placeholder boxes, the Digital Twin Bot chat box, the "More projects" cards; first a mock-up of the
-   first row (1366 px and a phone) for approval, then the rest. Before cutting loops: ffmpeg is installed (2026-12-06, `pip install imageio-ffmpeg`; use `imageio_ffmpeg.get_ffmpeg_exe()`, it is not on PATH); was: not installed on the
-   PC (checked 2026-12-06); ask the owner, then `pip install imageio-ffmpeg` (a bundled ffmpeg, no system change) or
-   `winget install Gyan.FFmpeg`.
-3. Test loops from the raw videos (local only), shown on http://localhost:8599/; tests and an Edge check;
-   "commit and push" (without the test videos).
-4. Later, when the owner's edited videos are ready: the final loops (pushed) and the full videos on YouTube
-   (unlisted) for the monitor (part B).
-Also still open, whenever the owner wants: the live checks in 0.1 below; the Feedback live checks; restart the bot
-after the 2026-12-03 pushes (weekly report Feedback line, old-items Delete button, Blender CV card: `!cv`, Save).
-All of 2026-12-03 is pushed and `main` = `twin-console` (dba989b).
 
 0. **Earlier list (2026-12-03), most of it done:**
    0. **Done (2026-12-03, built, waiting for the owner's look and "commit and push"):** food on the sand is seen by a free fish from anywhere in the tank (up to 14 s to get there); the chasing fish dips to the sand (centre down to `F - f.h * 0.2`), the mouth follows the drawn tilt and is steered to the pellet, and it eats the usual way; leftovers nobody comes for still fade after 8 s (16 s while a fish is on its way). Checked in Edge over DevTools: 1366x768 all 5 pellets eaten from the sand by a fish 411 px away, 390x844 both eaten. Was: **Fix first (owner, 2026-12-03): fish don't eat food that has reached the sand.** Why, in `design.py` `_BUBBLES_JS`: a settled pellet is skipped when a fish looks for food (`p.settled` in the search in `feed()`), a chase ends when the pellet settles (`swim()`), and a fish can't get low enough anyway: its centre is kept above `F - f.h / 2` and it turns up below `F - f.h * 1.1`, while its mouth is at its centre and the pellet lies at `F - 4`. Fix: let a fish also notice pellets on the sand, let a chasing fish dip down to the sand (relax the bottom limits only while it has food; maybe tilt nose-down), and let the mouth reach a pellet on the sand; it then eats it the usual way (held at the mouth, gone in 1.2 s). Keep: leftovers nobody reaches still fade after 8 s; reduced motion unchanged. Check in a real Streamlit server with Edge over DevTools (throw food where no fish is, wait until it settles, see a fish come down and eat it) at 1366x768 and 390x844; screenshots to the owner, push only when asked.
@@ -296,7 +298,7 @@ All of 2026-12-03 is pushed and `main` = `twin-console` (dba989b).
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
 
-## Milestone 4: Projects as feature rows, and the desk monitor (owner, 2026-12-03, planned, not started)
+## Milestone 4: Projects as feature rows, and the desk monitor (owner, 2026-12-03; part A live without videos 2026-12-06, part B not started)
 
 Two parts that work together (owner's choice, 2026-12-03): **A.** the Projects section shows the work at a glance
 (short silent loops); **B.** the monitor is the full library (every video with sound and controls, and the work
@@ -341,7 +343,7 @@ The Forest Promise (AR storybook). No next / previous buttons: everything is vis
 domain). Hover (PC): its loop plays in the card, if there is one. Click: opens its video on the monitor (part B);
 without a video, its GitHub page. On phones they stack.
 
-**The filter chips** (All / AR & Spatial / Game Dev & VR / Mobile & Full-Stack) stay: they filter both the big rows
+**The filter chips (removed by the owner 2026-12-06; was:)** (All / AR & Spatial / Game Dev & VR / Mobile & Full-Stack) stay: they filter both the big rows
 and the compact cards; a filter with no big project shows its projects as compact cards only.
 
 **Phones:** a big row stacks: the box on top (full width), the text under it. Loops still play muted (phones allow
