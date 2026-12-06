@@ -266,11 +266,16 @@ screen the buttons hide again. Checked in Edge (a click asks for full screen; he
    (it keeps the wide box, the page reads the video's shape).
 4. **Owner, optional:** approve or change the chat box's 3 pairs (`site_content.BOT_PREVIEW`); pictures or loops for
    the "More projects" cards (`assets/projects/<name>/`).
-5. **Showreel (part B), the owner liked the prototype (2026-12-06):** `prototypes/showreel_mockup.py` (run it on port
-   8610). Next, on the owner's word: build it into the real site as its own section after Projects with "Showreel"
-   in the top menu (a CCv2 component in `design.py` or its own module, items from `assets/monitor.json` with
-   folder, label, title, YouTube link or pictures + angle names; checks and tests; headless Edge at 1366x768 and
-   390x844), **local only** like the videos. The owner then uploads the main videos to YouTube (unlisted) and sends
+5. **Showreel (part B): built 2026-12-06 (local only, not committed until the owner says so).** `showreel.py` (CCv2
+   component from the prototype; items from `static/showreel/items.json`, pictures in `static/showreel/<name>/`
+   served by static serving, `.streamlit/config.toml`), a section "Showreel / Work on screen" after Projects and
+   "Showreel" in the top menu and footer, **only when the list has items** (today `[]`: nothing changes for
+   visitors). YouTube with the privacy host (youtube-nocookie), own controls, starts with sound and falls back to
+   muted if the browser refuses; a video YouTube won't play shows "Watch it on YouTube"; the monitor fits the
+   window's height and scrolls whole into view when something opens. How to add items: `assets/README.md`
+   ("Showreel"); check with `python showreel.py`. Tests: `tests/test_showreel.py`. Checked in headless Edge at
+   1366x768 and 390x844 with sample items (local `_preview.py` + `static/showreel/sample-*`, both in
+   `.git/info/exclude`). **Next (owner):** look at it, then upload the main videos to YouTube (unlisted) and send
    5-10 items with title, folder and label (gameplay = "3D Games", a map only = "Environment").
 6. **At the very end:** move the bot to the old Windows laptop once it is fixed ("Later", steps 1-6 by hand).
 How to preview: a scratch `preview_app.py` that imports `tests/conftest.py` (fakes) and runs app.py on port 8599;

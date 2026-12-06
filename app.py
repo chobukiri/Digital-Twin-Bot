@@ -13,6 +13,7 @@ host_secrets.load()  # on the host: the allowed st.secrets into the environment,
 import streamlit as st  # noqa: E402
 import database  # noqa: E402,F401  (loaded here, after TWIN_PUBLIC_SITE: no service key on the site)
 import design  # noqa: E402
+import showreel  # noqa: E402
 import ai_service  # noqa: E402
 import bot_feedback  # noqa: E402
 import job_match  # noqa: E402
@@ -61,7 +62,8 @@ def _queue_quick_prompt() -> None:
 
 # 2. One open page, no tabs (owner, 2026-12-02): hero, numbers, projects, skills, mini-game, footer.
 design.apply_styles()
-design.render_hero(email=load_public_email())
+reel = showreel.items()  # the Showreel's items (static/showreel/items.json); none: no section, no menu link
+design.render_hero(email=load_public_email(), showreel=bool(reel))
 design.render_stat_row(repo_count=load_repo_count(), lang_count=len(CORE_LANGUAGES))
 design.render_scroll_character_script()
 
@@ -78,6 +80,9 @@ if rest:
     st.html('<h3 class="more-title">More projects</h3>')
     design.render_compact_cards(rest)
 design.render_loop_script()
+
+# --- SHOWREEL (Milestone 4 part B) ---
+showreel.render(reel)
 
 # --- SKILLS ---
 design.render_section("skills", "Skills", "Tools I work with",
@@ -652,4 +657,4 @@ with st.popover("Open the Digital Twin chat", icon=":material/smart_toy:"):
     _twin_panel()
 
 # 5. The footer comes last, so nothing leaves a gap under its grey box.
-design.render_footer(email=bool(load_public_email()))
+design.render_footer(email=bool(load_public_email()), showreel=bool(reel))

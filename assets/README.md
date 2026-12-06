@@ -28,3 +28,24 @@ A card without its PDF says "Coming soon". The card titles and lines are `CV_KIN
 
 **Before adding the CV:** this repository is public. Take out your phone number, home address, IC number and anything
 about referees.
+
+## Showreel (the monitor after Projects)
+
+The list is `static/showreel/items.json` (not in this folder: the website serves pictures from `static/`).
+While the list is empty (`[]`), the section and its "Showreel" menu link are hidden. One entry per tile:
+
+```json
+[
+  {"title": "AR Automotive Customizer: walkthrough", "folder": "AR, VR", "label": "AR",
+   "youtube": "https://youtu.be/XXXXXXXXXXX", "length": "2:35"},
+  {"title": "Sports car model (Maya)", "folder": "3D Models", "pictures": "sports-car"}
+]
+```
+
+- **folder** (the folder bar): `AR, VR`, `3D Games & Environment`, `Animation`, `3D Models`, `Website Design` or `App Design`.
+- **label** (under the title, optional): for example `AR`, `VR`, `3D Games` (gameplay), `Environment` (a map only). No label: the folder's name.
+- **A video:** `youtube` = the video's YouTube link (unlisted is fine; no Drive links), `length` optional (`2:35`). The tile uses YouTube's own thumbnail.
+- **Pictures:** `pictures` = a folder name in `static/showreel/` (small letters, digits, `-`), for example `static/showreel/sports-car/`
+  with `01-front.jpg`, `02-side.jpg`... (`.png`, `.jpg`, `.webp`, `.gif`, up to 3 MB, 12 at most). The name sets the order and
+  the angle's name ("Front"); the first one is the tile's picture.
+- Check the list with `python showreel.py`: it says how many tiles show and why an entry is left out.

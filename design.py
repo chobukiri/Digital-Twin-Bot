@@ -1241,7 +1241,7 @@ _EMAIL_JS = """
 """
 
 
-def render_hero(email: str | None = None):
+def render_hero(email: str | None = None, showreel: bool = False):
     mail = '<button type="button" class="hero-btn second" data-email-open>Email me ✉</button>' if email else ""
     profiles = "".join(f'<a class="hero-btn second" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{label}</a>'
                        for label, url in site_content.PROFILE_LINKS)
@@ -1250,11 +1250,12 @@ def render_hero(email: str | None = None):
         for label, fg, bg, d in TECH_BUBBLES
     )
     scenery, fish = _aquarium_scenery()
+    showreel_link = '<a href="#showreel">Showreel</a>' if showreel else ""  # only when the Showreel has items
     st.html(
         f"""
         <nav class="site-nav" aria-label="Sections"><div class="nav-inner">
           <a class="brand" href="#top">Gui Shi Jun</a>
-          <div class="links"><a href="#projects">Projects</a><a href="#skills">Skills</a><a href="#resume">Resume</a><a href="#play">Mini-game</a></div>
+          <div class="links"><a href="#projects">Projects</a>{showreel_link}<a href="#skills">Skills</a><a href="#resume">Resume</a><a href="#play">Mini-game</a></div>
           <div class="nav-actions">
             <button type="button" class="hero-btn second" data-share="{html.escape(site_content.SITE_URL, quote=True)}"
                     aria-label="Copy the link to this website">Share 🔗</button>
@@ -1702,7 +1703,7 @@ def render_in_progress() -> None:
             '<p>The game isn\'t ready yet. When it is, it will be playable right here.</p></div>')
 
 
-def render_footer(email: bool = False) -> None:
+def render_footer(email: bool = False, showreel: bool = False) -> None:
     """A grey box across the whole width. No email address in it: it is never in a plain link on the page;
     "Email me" opens the same box as the button at the top."""
     def link(label: str, url: str, new_tab: bool = True) -> str:
@@ -1712,7 +1713,7 @@ def render_footer(email: bool = False) -> None:
     contact = ['<button type="button" data-foot-email>Email me</button>'] if email else []
     contact.append('<button type="button" data-foot-chat>Ask my Digital Twin</button>')
     columns = [
-        ("On this page", [link("Projects", "#projects", False), link("Skills", "#skills", False), link("Resume", "#resume", False), link("Mini-game", "#play", False)]),
+        ("On this page", [link("Projects", "#projects", False)] + ([link("Showreel", "#showreel", False)] if showreel else []) + [link("Skills", "#skills", False), link("Resume", "#resume", False), link("Mini-game", "#play", False)]),
         ("Profiles", profiles),
         ("Contact", contact),
         ("Availability", [f"<span>{html.escape(x)}</span>" for x in ("Internship from April 2027", "12 weeks or longer", "Based in Malaysia")]),

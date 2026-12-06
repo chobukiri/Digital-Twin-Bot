@@ -2,3 +2,7 @@
 [theme]
 base = "light"
 primaryColor = "#6D4AFF"
+
+# The Showreel's pictures (static/showreel/) are served at app/static/... (showreel.py).
+[server]
+enableStaticServing = true
