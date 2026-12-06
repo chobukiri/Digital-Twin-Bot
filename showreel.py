@@ -190,7 +190,7 @@ HTML = """
 CSS = """
 :host { display: block; }
 [hidden] { display: none !important; }
-.desk { display: flex; flex-direction: column; align-items: center; padding: 8px 0 24px; font-family: "Source Sans 3", system-ui, sans-serif; }
+.desk { display: flex; flex-direction: column; align-items: center; padding: 8px 0 0; font-family: "Source Sans 3", system-ui, sans-serif; }
 /* As wide as fits under the top bar in the window's height, so an opened video shows whole with its controls. */
 .monitor { width: min(1040px, 100%, calc((100vh - 180px) * 16 / 9.4 + 28px)); min-width: min(560px, 100%); scroll-margin-top: 84px; box-sizing: border-box; background: #1C1B22; border-radius: 22px; padding: 14px; box-shadow: 0 30px 70px rgba(38,28,56,.22), inset 0 0 0 1px rgba(255,255,255,.06); }
 .screen { position: relative; aspect-ratio: 16 / 9.4; border-radius: 10px; overflow: hidden; background: #FBFAF8; }

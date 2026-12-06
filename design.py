@@ -317,12 +317,14 @@ def apply_styles():
 
         /* ── Sections: a big plain heading, then the content ──────────────── */
         /* A link to a section lands its small label about 40 px under the top bar (the padding is the gap above). */
-        .sec { padding: 11.5rem 0 1.6rem 0; scroll-margin-top: -4.25rem; }
+        /* The same gap above every section (owner, 2026-12-06): nothing above a section leaves extra space at its bottom. */
+        .sec { padding: 12.5rem 0 1.6rem 0; scroll-margin-top: -5.25rem; }
+        [data-testid="stElementContainer"]:has(.js-only) { margin-bottom: -1rem; }  /* takes back its 1rem gap; its fixed parts still show */
         .sec-eyebrow { font-size: 0.95rem; font-weight: 700; color: #4F35C7; margin-bottom: 0.6rem; }
         .sec-title { font-size: clamp(2.1rem, 3.6vw, 3.1rem); font-weight: 700; letter-spacing: -0.035em;
                      line-height: 1.08; color: #141416; margin: 0 0 0.8rem 0; }
         .sec-text { font-size: 1.15rem; line-height: 1.6; color: #52525B; max-width: 640px; margin: 0; }
-        @media (max-width: 768px) { .sec { padding-top: 6rem; scroll-margin-top: 0; } }
+        @media (max-width: 768px) { .sec { padding-top: 7rem; scroll-margin-top: -1rem; } }
 
         /* ── The bar at the top ───────────────────────────────────────────── */
         /* It stays at the top while the page scrolls: clear at the top, frosted once the page moves (_NAV_JS). */
@@ -597,6 +599,7 @@ def apply_styles():
         /* ── 11. Skills: lists between hairlines ───────────────────────────── */
         .stack-list h3 { font-size: 1.7rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.4rem 0 !important; }
         .stack-row { padding: 1.25rem 0; border-top: 1px solid rgba(24, 24, 27, 0.09); }
+        .stack-row:last-child { padding-bottom: 0; }
         .stack-row-title { font-size: 1.25rem; font-weight: 700; color: #18181B; margin-bottom: 6px; }
         .stack-row-items { font-size: 1.2rem; color: #52525B; line-height: 1.6; }
         .stack-row-items span { white-space: nowrap; }  /* "Adobe Animate" stays on one line */
@@ -1589,9 +1592,14 @@ _LOOP_JS = """
 </script>"""
 
 
+# Marks an st.html that only carries a script, styles or fixed-position parts: its empty block gives back the
+# page's 1rem gap, so it adds no space of its own and every section starts the same distance under the last thing above it.
+JS_ONLY = '<span class="js-only" hidden></span>'
+
+
 def render_loop_script() -> None:
     """Once per page, after the projects: the loops' on-screen play and pause (_LOOP_JS)."""
-    st.html(_LOOP_JS, unsafe_allow_javascript=True)
+    st.html(JS_ONLY + _LOOP_JS, unsafe_allow_javascript=True)
 
 
 def render_feature_row(proj: dict, flip: bool = False) -> None:
@@ -1750,7 +1758,7 @@ def render_footer(email: bool = False, showreel: bool = False) -> None:
 def render_scroll_character_script():
     """Pins a compact circular bot button in the bottom-right corner and tracks scroll motion."""
     st.html(
-        """
+        JS_ONLY + """
         <style>
         /* Keep popover trigger wrapper strictly circular & pinned to bottom-right */
         div[data-testid="stPopover"] {
@@ -1973,7 +1981,7 @@ def render_scroll_character_script():
         """
     )
     st.html(
-        """
+        JS_ONLY + """
         <button type="button" class="twin-teaser" aria-label="Open the Digital Twin chat">💬 Ask my Digital Twin</button>
         <script>
         (function() {
