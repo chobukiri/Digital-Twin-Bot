@@ -259,6 +259,23 @@ Mutation without the bars (`crop=1728:1080:96:0`), 960x600, 24 fps, two-pass 690
 when the owner says the videos are final, copy each `loop-test.mp4` to `loop.mp4` and push both together; a shorter
 8-10 s cut would be sharper within 3 MB (offered, owner chose the full videos first). Local preview: `_preview.py` on
 port 8601 (restart after design.py changes).
+**Later the same night (2026-12-06), pushed and merged (63e61b2):** a project whose pictures are tall phone
+screenshots (`portfolio_media.picture_is_tall`, height > 1.3 x width) shows them in its showcase **one at a time**
+with < > (swipe, arrow keys, "2 / 9"; `design._phone_carousel`, pictures inlined as data: JPEGs via
+`portfolio_media.thumb_uri`, 900 px high, cached) in a taller box (`.phone-car`, up to 680 px / 74vh); its card
+shows **no cover** (owner: a grid of screens and a cover were too messy). Up to 12 pictures per project (was 8). A
+click on a project video **does nothing** now (`_LOOP_JS` VERSION 4; the bigger panel opened by accident; it may come
+back in the Showreel, VERSION 3 is in git history). Escape From Mutation remark: "A team of five. I participated in
+programming some of the core gameplay in Blueprints and helped design the levels." (the bot's fact may still say
+"helped program the core gameplay mechanics": owner to check).
+**Owner's media, local only until the owner says everything is done (then all pushed together):**
+- Expenses Tracker: 9 screenshots `assets/projects/expenses-tracker/1-9.jpg` (untracked, **not** git-ignored: never
+  `git add` them early); PNGs converted to JPEG (11 MB -> 0.3 MB), originals in `_raw/expenses-tracker/`; Dashboard first.
+- Unity VR Racing: `_raw/vr-racing/VR Game Explanation (Headset POV with controller).mp4` (23.2 s) -> `loop-test.mp4`
+  (`crop=1600:1000:160:40`, 960x600, 24 fps, two-pass 900 kb/s, 2.6 MB); plays in the card's panel.
+- AR and Escape From Mutation: full-length `loop-test.mp4` (above).
+- To go live: copy each `loop-test.mp4` to `loop.mp4`, `git add` the loops and the Expenses Tracker pictures, push once.
+- Still without media: The Forest Promise. Next for the owner: YouTube links (unlisted) for "Watch the video", Showreel items.
 **Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
 Customizer, Digital Twin Bot, Escape From Mutation; box left / right / left; box on top on phones; roomy gaps), the
 bot's chat box that types itself, "My part" for the 3 big projects (owner's words), no filter bar, and "More
