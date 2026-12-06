@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import site_content
 import twin_core
 import twin_write
 from fakes.llm_fake import ANSWER
@@ -207,17 +208,13 @@ def test_fish_food_bowl_sits_outside_the_tank_and_stays_calm():
     assert "wobble" not in css  # the owner took the wobble out (2026-12-03)
 
 
-def test_projects_come_first_and_the_filter_works():
+def test_projects_come_first_and_every_project_is_shown():
+    # No filter bar since 2026-12-06 (owner): every project is on the page, big row or card.
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     page = _site_html(at)
     assert page.index('id="projects"') < page.index('id="skills"') < page.index('id="play"')
-    assert "Expenses Tracker Mobile App" in _site_html(at)
-    at.session_state["project_filter"] = "Game Dev & VR"
-    at.run()
-    page = _site_html(at)
-    assert "Escape From Mutation" in page and "Unity VR Racing Simulation" in page
-    assert "Expenses Tracker Mobile App" not in page
+    assert all(p["name"].replace("&", "&amp;") in page for p in site_content.PROJECTS)
 
 
 # --- profiles (2026-11-30): LinkedIn and JobStreet links, public, offered when asked ----------------

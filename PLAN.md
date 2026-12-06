@@ -241,6 +241,11 @@ compact "More projects" cards (`render_compact_cards`, no cover until a picture 
 A box plays `loop.mp4`, else the local `loop-test.mp4` (`portfolio_media.Media.loop`, up to 3 MB, muted autoplay
 loop via `st.video`), else the first picture, else "Preview coming soon". "My part" for the 3 big projects from the
 owner's own words (tidied): `assets/projects/<name>/my_part.txt`. Tests: `tests/test_project_rows.py`; 1198 passed. Gaps widened on the owner's word (box-text 5.5rem, rows 7rem apart, box 1.25 : text 1). Pushed 2026-12-06.
+**Owner, 2026-12-06 (later):** merged to main (f0df147). Then (pushed and merged to main): **no filter
+bar** any more; a **"More projects" card opens a panel over the page** (`st.dialog`, large, the project's name as
+title; X, Escape or a click outside closes it) laid out like a big row: the showcase (loop, else first picture,
+else placeholder) beside the full summary, My part, Built with and links, then the other pictures and clips; a
+click anywhere on a card opens it (an invisible button over the card, "See details →"; the links stay on top).
 Still to do in part A: the test loops when the owner sends the raw videos (ffmpeg: ask first); pausing loops off
 screen (IntersectionObserver) and the reduced-motion play button come with the loops.
 

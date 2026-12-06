@@ -67,23 +67,15 @@ design.render_scroll_character_script()
 
 # --- PROJECTS ---
 design.render_section("projects", "Projects", "Things I've built",
-                      "Games, AR apps and mobile and web tools. Filter by area, or open one on GitHub.")
-domain = st.segmented_control(
-    "Filter by specialization",
-    ["All", "AR & Spatial", "Game Dev & VR", "Mobile & Full-Stack"],
-    default="All",
-    key="project_filter",
-    label_visibility="collapsed",
-)
-filtered = [p for p in PROJECTS if domain in (None, "All") or p["domain"] == domain]
-# The featured projects first, a big row each in the owner's order, the box swapping sides (Milestone 4).
-big = [p for name in FEATURED for p in filtered if p["media"] == name]
+                      "Games, AR apps and mobile and web tools. Open a smaller project for its details.")
+# No filter bar (owner, 2026-12-06): the featured projects as big rows in the owner's order, the box swapping
+# sides (Milestone 4), then the others as compact cards that open a panel.
+big = [p for name in FEATURED for p in PROJECTS if p["media"] == name]
 for i, proj in enumerate(big):
     design.render_feature_row(proj, flip=i % 2 == 1)
-rest = [p for p in filtered if p not in big]
-if rest:  # the other projects as compact cards; a filter with no big project shows only these
-    if big:
-        st.html('<h3 class="more-title">More projects</h3>')
+rest = [p for p in PROJECTS if p not in big]
+if rest:
+    st.html('<h3 class="more-title">More projects</h3>')
     design.render_compact_cards(rest)
 
 # --- SKILLS ---

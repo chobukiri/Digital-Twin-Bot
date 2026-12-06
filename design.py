@@ -507,9 +507,23 @@ def apply_styles():
         .mini-title { font-size: 1.2rem !important; font-weight: 700 !important; letter-spacing: -0.015em; line-height: 1.25 !important;
                       color: #18181B; margin: 0.6rem 0 0.35rem 0 !important; padding: 0 !important; }
         .mini-line { font-size: 0.98rem; color: #52525B; line-height: 1.5; margin: 0 0 0.6rem 0; }
-        .mini-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+        .mini-links { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; }
         .mini-link { font-size: 0.95rem; font-weight: 700; color: #4F35C7 !important; text-decoration: none !important; }
         .mini-link:hover { text-decoration: underline !important; }
+        [class*="st-key-mini_"] { position: relative; cursor: pointer; }
+        [class*="st-key-mini_"] [class*="st-key-open_"], [class*="st-key-mini_"] [class*="st-key-open_"] * { position: static !important; }
+        [class*="st-key-mini_"] [class*="st-key-open_"] { height: 0; margin: 0 !important; overflow: visible; }
+        [class*="st-key-mini_"] [class*="st-key-open_"] button {
+            position: absolute !important; inset: 0; width: 100%; height: 100%; opacity: 0; z-index: 1; cursor: pointer; }
+        [class*="st-key-mini_"]:has(button:focus-visible) { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 3px; }
+        .mini-link { position: relative; z-index: 2; }
+        .mini-more { font-size: 0.95rem; font-weight: 700; color: #6D4AFF; }
+        /* The panel of a "More projects" card: the showcase on top, the details under it */
+        [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img {
+            width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; object-fit: cover;
+            box-shadow: 0 14px 34px rgba(38, 28, 56, 0.10); border: 1px solid rgba(24, 24, 27, 0.06); }
+        [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 3rem; }
+        div[role="dialog"]:has([class*="st-key-panel_"]) { width: min(1100px, 94vw); max-width: none; }
         .mini-link:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 3px; border-radius: 4px; }
 
         /* Resume cards: the project cards' look, the bottom rows level with each other */
@@ -1232,7 +1246,9 @@ def _one_line(text: str) -> str:
 
 def render_compact_cards(projects: list[dict]) -> None:
     """The projects without a big row: small cards, three in a row (stacked on phones). A card shows its
-    first picture, if there is one; its links open GitHub or the video."""
+    first picture, if there is one. A click on a card opens its panel over the page (_project_panel);
+    its links open GitHub or the video."""
+    opened = None
     for start in range(0, len(projects), 3):
         group = projects[start:start + 3]
         for column, proj in zip(st.columns(3, gap="medium"), group):
@@ -1250,7 +1266,12 @@ def render_compact_cards(projects: list[dict]) -> None:
                 st.html(f'<div class="mini-card"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
                         f'<h3 class="mini-title">{html.escape(proj["name"])}</h3>'
                         f'<p class="mini-line">{html.escape(_one_line(proj["summary"]))}</p>'
-                        + (f'<div class="mini-links">{links}</div>' if links else "") + "</div>")
+                        f'<div class="mini-links"><span class="mini-more" aria-hidden="true">See details →</span>{links}</div></div>')
+                # Over the whole card, so a click anywhere opens the panel; the links stay on top of it.
+                if st.button(f"See details: {proj['name']}", key=f"open_{proj['media']}", type="tertiary"):
+                    opened = proj
+    if opened is not None:  # outside the cards, so the panel takes none of a card's styling
+        _open_project_panel(opened)
 
 
 def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
@@ -1339,10 +1360,9 @@ def _bot_preview_html() -> str:
     </script>""")
 
 
-def render_feature_row(proj: dict, flip: bool = False) -> None:
-    """One featured project (PLAN.md Milestone 4 part A): the preview box beside the text, the box on the
-    left, or on the right when flip. On phones the box is always on top."""
-    media = portfolio_media.for_project(proj.get("media", ""))
+def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = True) -> str:
+    """The text of a big row or a project panel: the area, the name (not in a panel, which has it on top),
+    the summary, My part and Built with between hairlines, then the links."""
     domain = proj.get("domain", "")
     colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
     tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
@@ -1357,10 +1377,16 @@ def render_feature_row(proj: dict, flip: bool = False) -> None:
     link_html = "".join(f'<a class="feat-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
                         f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
                         for text, url in links)
-    text_html = (f'<div class="feat-text"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
-                 f'<h3 class="feat-title">{html.escape(proj["name"])}</h3>'
-                 f'<p class="feat-summary">{html.escape(proj["summary"])}</p>{body}'
-                 + (f'<div class="feat-links">{link_html}</div>' if link_html else "") + "</div>")
+    heading = f'<h3 class="feat-title">{html.escape(proj["name"])}</h3>' if title else ""
+    return (f'<div class="feat-text"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
+            f'{heading}<p class="feat-summary">{html.escape(proj["summary"])}</p>{body}'
+            + (f'<div class="feat-links">{link_html}</div>' if link_html else "") + "</div>")
+
+
+def render_feature_row(proj: dict, flip: bool = False) -> None:
+    """One featured project (PLAN.md Milestone 4 part A): the preview box beside the text, the box on the
+    left, or on the right when flip. On phones the box is always on top."""
+    media = portfolio_media.for_project(proj.get("media", ""))
     side = "flip" if flip else "plain"
     with st.container(key=f"feat_{side}_{proj['media']}"):
         box_col, text_col = st.columns([1.25, 1] if not flip else [1, 1.25], gap="large", vertical_alignment="center")
@@ -1369,7 +1395,33 @@ def render_feature_row(proj: dict, flip: bool = False) -> None:
         with box_col:
             _feature_box(proj, media)
         with text_col:
-            st.html(text_html)
+            st.html(_project_text_html(proj, media))
+
+
+def _open_project_panel(proj: dict) -> None:
+    """Open the panel of a "More projects" card, with the project's name as the panel's title."""
+    st.dialog(proj["name"], width="large")(_project_panel)(proj["media"])
+
+
+def _project_panel(media_name: str) -> None:
+    """A "More projects" card opened: a panel over the page (closed with X, Escape or a click outside) with
+    the showcase on top (loop, else the first picture, else the placeholder), the details under it, then the
+    project's other pictures and clips."""
+    proj = next((p for p in site_content.PROJECTS if p["media"] == media_name), None)
+    if proj is None:
+        return
+    media = portfolio_media.for_project(media_name)
+    with st.container(key=f"panel_{media_name}"):
+        box_col, text_col = st.columns([1.25, 1], gap="large", vertical_alignment="center")
+        with box_col:
+            _feature_box(proj, media)
+        with text_col:
+            st.html(_project_text_html(proj, media, title=False))
+        for image in media.images[1:]:
+            text = portfolio_media.caption(image)
+            st.image(str(image), caption=text or None, width="stretch", alt=text or proj["name"])
+        for clip in media.clips:
+            st.video(str(clip), alt=portfolio_media.caption(clip) or proj["name"])
 
 
 def render_section(anchor: str, eyebrow: str, title: str, text: str = "") -> None:

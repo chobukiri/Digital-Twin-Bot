@@ -19,14 +19,11 @@ def assets(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _run(filter_value=None):
+def _run():
     import streamlit as st
     from streamlit.testing.v1 import AppTest
     st.cache_data.clear()
-    at = AppTest.from_file("../app.py", default_timeout=30)
-    if filter_value:
-        at.session_state["project_filter"] = filter_value
-    at.run()
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
     assert not at.exception
     return at
 
@@ -54,14 +51,29 @@ def test_rows_alternate(assets, db, monkeypatch):
     assert calls == [("ar-automotive", False), ("digital-twin-bot", True), ("fps-mutation", False)]
 
 
-@pytest.mark.parametrize("domain", ["AR & Spatial", "Game Dev & VR", "Mobile & Full-Stack"])
-def test_the_filter_keeps_big_rows_and_cards_apart(assets, db, domain):
-    text = _html(_run(domain))
-    wanted = [p for p in site_content.PROJECTS if p["domain"] == domain]
-    big = re.findall(r'class="feat-title">([^<]+)<', text)
-    small = re.findall(r'class="mini-title">([^<]+)<', text)
-    assert len(big) + len(small) == len(wanted) and len(big) == sum(p["media"] in site_content.FEATURED for p in wanted)
-    assert ("More projects" in text) == bool(big and small)
+def test_no_filter_bar(assets, db):
+    at = _run()
+    assert "project_filter" not in [w.key for w in at.get("button_group")]
+
+
+def test_a_card_opens_its_panel_with_the_full_details(assets, db):
+    (assets / "projects" / "forest-promise" / "my_part.txt").write_text("I drew the pages.", encoding="utf-8")
+    (assets / "projects" / "forest-promise" / "01-cover.png").write_bytes(PNG)
+    at = _run()
+    assert "Scan a card and the story plays" not in _html(at)  # a card shows only the first sentence
+    assert "I drew the pages." not in _html(at)
+    at.button(key="open_forest-promise").click().run()
+    assert not at.exception
+    text = _html(at)
+    assert "Scan a card and the story plays" in text and "I drew the pages." in text
+    assert len(at.image) == 2  # the card's cover and the panel's showcase
+
+
+@pytest.mark.parametrize("media", [p["media"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED])
+def test_every_card_has_a_button_with_a_name(assets, db, media):
+    at = _run()
+    button = at.button(key=f"open_{media}")
+    assert button.label.startswith("See details: ")
 
 
 def test_the_pushed_loop_wins_and_big_ones_are_skipped(assets, monkeypatch):
