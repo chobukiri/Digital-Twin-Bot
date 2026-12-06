@@ -1369,7 +1369,7 @@ def _more_panel(names: tuple) -> None:
 
     with st.container(key="morenav", horizontal=True, vertical_alignment="center", horizontal_alignment="center"):
         st.button("‹", key="more_prev", help="Previous project", disabled=at == 0, on_click=step, args=(-1,))
-        st.html(f'<div class="more-step">{at + 1} of {len(names)}</div>')
+        st.html(f'<div class="more-step">{at + 1} of {len(names)}</div>', width="content")  # the buttons beside it, in the middle
         st.button("›", key="more_next", help="Next project", disabled=at == len(names) - 1, on_click=step, args=(1,))
     _project_panel(names[at], title=True)
 
