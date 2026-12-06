@@ -234,7 +234,30 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-12-06, end of day; Showreel merged, hidden until items; text trimmed)
 
-**NEXT SESSION START HERE.** All code is pushed and merged: `main` = `twin-console` (fc239ab, end of 2026-12-06).
+**NEXT SESSION START HERE.** All code is pushed and merged: `main` = `twin-console` (9be6080, 2026-12-07).
+**2026-12-07 (pushed, merged, pinned guide refreshed):**
+- **New repo `chobukiri/VR-Racing-Simulation`** (public). The Unity project (2022.3.21f1, 50 GB) is on the owner's
+  external drive `E:\DMT Showcase EXE File\DMT Showcase` (exFAT: git needed `safe.directory` for it). Its
+  `.gitignore` is a whitelist: only the owner's own work (Car Scripts, Car Sound, props, the two build scenes, the
+  input actions, XR/URP settings, Packages, ProjectSettings; 128 files, 37 MB, no LFS). Asset Store packs, Library,
+  old builds and the report/video stay off GitHub (licence and size); its README lists the packs, "My part"
+  (mechanics and controls) and a table of the **three controls**: keyboard (`InputManager.cs`), Meta Quest
+  controllers (`VRCarController.cs`, `XRCarControls` / `VRControls.inputactions`), Logitech G29
+  (`DrivingControls.cs` / `.inputactions`, `VRWheelVehicle_NewInput.cs`). A new own folder must be added to the
+  whitelist to be tracked.
+- The VR card's `repo` is that link; the repo README of this project links it too.
+- **Remarks (owner):** show only the owner's part, never the teammates'. VR Racing: "A team of three. I was
+  responsible for the mechanics and the controls." Forest Promise: "Team of three. I made the design of most of the
+  story's pages, except the front page." Website text stays in first person; the bot speaks in third person.
+- **Bot facts (Supabase, done by Claude on the owner's word):** the VR fact is now **#96** (team of three, teammates
+  each designed a level environment, Gui built the car mechanics and controls, the three controls, the repo link;
+  chain 19 -> 75 -> 94 -> 95 -> 96). **#51** (Unity port of the AR app) rejected. Escape From Mutation **#79 -> #97**:
+  "took part in programming some of the core gameplay with Blueprints, including the gun mechanics, boss encounters
+  and keycard puzzles, and helped design the levels" (same wording in `cv_facts.py`). Fact #54 (Forest Promise)
+  keeps the teammates' algorithm part for the bot.
+- Next, unchanged: the owner's media below (say when the loops are final; Forest Promise media; YouTube links;
+  Showreel items). Offered: The Forest Promise on GitHub the same way as VR, if its Unity project is found.
+**End of 2026-12-06:** `main` = `twin-console` (fc239ab).
 **Last of 2026-12-06 (pushed, merged, pinned guide refreshed):** the AR app has no Unity any more (title
 "AR Automotive Customizer (iOS)", with "(iOS)" joined to "Customizer" by a non-breaking space; no Unity in Built with
 or the summary); Escape From Mutation's summary is just "Single-player third-person shooter lab escape game."; the
