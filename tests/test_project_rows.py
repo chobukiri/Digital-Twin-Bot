@@ -117,3 +117,51 @@ def test_the_chat_box_says_only_approved_lines():
     # Hand-written from public facts: no email, no phone, no owner-only words.
     for q, a in site_content.BOT_PREVIEW:
         assert "@" not in q + a and not re.search(r"\d{7,}", q + a)
+
+
+def test_the_loop_script_survives_st_html_and_is_on_the_page(assets, db):
+    js = design._LOOP_JS
+    script = js[js.index("<script>") + 8:js.index("</script>")]
+    assert not re.search(r"<[A-Za-z/!?]", script)  # st.html drops scripts with "<" plus a letter
+    assert "IntersectionObserver" in script and "prefers-reduced-motion" in script and ".pause()" in script
+    assert "window.__loopWatch" in _html(_run())
+
+
+def test_test_loops_and_raw_videos_are_never_pushed():
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    for path in ("assets/projects/ar-automotive/loop-test.mp4", "_raw/ar-automotive/raw.mp4"):
+        assert subprocess.run(["git", "check-ignore", "-q", path], cwd=root).returncode == 0, path
+
+
+def _mp4(width, height):
+    """The start of an .mp4 with only a track header ("tkhd", version 0: 92 bytes), enough for video_size."""
+    body = bytes(4) + bytes(76) + (width << 16).to_bytes(4, "big") + (height << 16).to_bytes(4, "big")
+    return b"\x00\x00\x00\x18ftypmp42" + bytes(12) + (8 + len(body)).to_bytes(4, "big") + b"tkhd" + body
+
+
+@pytest.mark.parametrize("data, size", [(_mp4(332, 720), (332, 720)), (_mp4(1280, 720), (1280, 720)),
+                                        (b"not a video", None), (b"tkhd", None), (_mp4(0, 0), None)])
+def test_the_video_size_is_read_from_the_file(tmp_path, data, size):
+    path = tmp_path / "v.mp4"
+    path.write_bytes(data)
+    assert portfolio_media.video_size(path) == size
+    assert portfolio_media.is_tall(path) == bool(size and size[1] > size[0])
+
+
+@pytest.mark.parametrize("width, height, kind", [(332, 720, "phoneloop"), (1280, 720, "wideloop")])
+def test_a_tall_loop_gets_the_phone_shaped_box(assets, db, monkeypatch, width, height, kind):
+    (assets / "projects" / "ar-automotive" / "loop.mp4").write_bytes(_mp4(width, height))
+    seen = []
+    real = design.st.container
+    monkeypatch.setattr(design.st, "container", lambda *a, **k: (seen.append(k.get("key")), real(*a, **k))[1])
+    _run()
+    assert f"{kind}_ar-automotive" in seen
+
+
+def test_a_click_opens_the_loop_full_screen():
+    script = design._LOOP_JS
+    assert "requestFullscreen" in script and "webkitEnterFullscreen" in script  # iPhone too
+    assert "fullscreenchange" in script and "v.controls = true" in script
+    assert "const VERSION" in script and "window.__loopStop()" in script  # a newer copy replaces an old one in an open tab

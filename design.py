@@ -437,6 +437,21 @@ def apply_styles():
             box-shadow: 0 22px 50px rgba(38, 28, 56, 0.12), 0 2px 6px rgba(38, 28, 56, 0.05);
             border: 1px solid rgba(24, 24, 27, 0.06); background: #F4F1FA; object-fit: cover; display: block;
         }
+        [class*="st-key-feat_"] video, [class*="st-key-panel_"] video {
+            object-fit: contain !important; background: linear-gradient(135deg, #EFE9FB 0%, #F7EEF4 55%, #F9F1F0 100%) !important;
+            padding: 4% 0; box-sizing: border-box;  /* a tall phone recording floats in the middle */
+        }
+        /* A tall phone recording: the box takes the phone's shape (rounded, a thin dark frame) and the video fills it */
+        [class*="st-key-phoneloop_"] video {
+            width: auto !important; height: min(560px, 68vh) !important; max-width: 100%; aspect-ratio: 9 / 19.5 !important;
+            margin: 0 auto; display: block; object-fit: cover !important; padding: 0 !important;
+            background: #0B0B0F !important; border-radius: 34px !important; border: 7px solid #18181B !important;
+            box-shadow: 0 24px 54px rgba(38, 28, 56, 0.20), 0 2px 6px rgba(38, 28, 56, 0.08) !important;
+        }
+        [class*="st-key-panel_"] [class*="st-key-phoneloop_"] video { height: min(520px, 62vh) !important; }
+        @media (max-width: 640px) { [class*="st-key-phoneloop_"] video { height: min(480px, 62vh) !important; border-radius: 28px !important; } }
+        [class*="st-key-feat_"] video, [class*="st-key-panel_"] video { cursor: zoom-in; }
+        video:fullscreen { object-fit: contain !important; border: 0 !important; border-radius: 0 !important; padding: 0 !important; background: #000 !important; cursor: auto; }
         .feat-empty {
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem;
             background: linear-gradient(135deg, #EFE9FB 0%, #F7EEF4 55%, #F9F1F0 100%);
@@ -1310,8 +1325,10 @@ def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
         return
     loop = media.loop
     if loop is not None:
-        st.video(str(loop), autoplay=True, muted=True, loop=True,
-                 alt=f"{proj['name']}: a short silent preview")
+        tall = portfolio_media.is_tall(loop)  # a phone recording: a phone-shaped box that it fills
+        with st.container(key=f"{'phone' if tall else 'wide'}loop_{proj['media']}"):
+            st.video(str(loop), autoplay=True, muted=True, loop=True,
+                     alt=f"{proj['name']}: a short silent preview. Click to watch it full screen.")
         return
     if media.images:  # a still picture until the loop exists
         st.image(str(media.images[0]), width="stretch",
@@ -1410,6 +1427,75 @@ def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = T
     return (f'<div class="feat-text"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
             f'{heading}<p class="feat-summary">{html.escape(proj["summary"])}</p>{body}'
             + (f'<div class="feat-links">{link_html}</div>' if link_html else "") + "</div>")
+
+
+_LOOP_JS = """
+<script>
+(function () {
+  // The silent loops in the project boxes: no player buttons, playing only while on screen (saves the
+  // visitor's data and battery); a click opens one full screen with the player's buttons. With reduced
+  // motion they stay still, with the buttons. Checked again every 1.5 s, as Streamlit redraws the page.
+  // A newer copy of this script replaces an older one still running in an open tab (2026-12-06: an old
+  // copy without the click kept running after an update, so clicks did nothing).
+  const VERSION = 2;
+  if (window.__loopWatch === VERSION) return;
+  if (typeof window.__loopStop === "function") window.__loopStop();
+  window.__loopWatch = VERSION;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PICK = '[class*="st-key-feat_"] video, [class*="st-key-panel_"] video';
+  const seen = new WeakSet();
+  const io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (reduce || document.fullscreenElement === e.target) return;
+      if (e.isIntersecting) e.target.play().catch(function () {}); else e.target.pause();
+    });
+  }, { threshold: 0.25 });
+  function scan() {
+    document.querySelectorAll(PICK).forEach(function (v) {
+      v.muted = true; v.playsInline = true; v.loop = true;
+      if (document.fullscreenElement !== v) v.controls = reduce;
+      v.title = "Click to watch full screen";
+      if (seen.has(v)) return;
+      seen.add(v);
+      if (reduce) { v.autoplay = false; v.pause(); }
+      v.addEventListener("webkitendfullscreen", function () { v.controls = reduce; });
+      io.observe(v);
+    });
+  }
+  function onClick(e) {  // one listener for the whole page, so a redrawn video still opens
+    const v = e.target && e.target.closest ? e.target.closest(PICK) : null;
+    if (!v || document.fullscreenElement) return;
+    e.preventDefault();
+    v.controls = true;
+    v.play().catch(function () {});
+    if (v.requestFullscreen) {
+      v.requestFullscreen().catch(function () {
+        if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+        else v.controls = reduce;
+      });
+    } else if (v.webkitRequestFullscreen) v.webkitRequestFullscreen();
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();  // iPhone
+  }
+  function onFullscreen() {  // back from full screen: buttons hidden again
+    if (!document.fullscreenElement) scan();
+  }
+  document.addEventListener("click", onClick, true);
+  document.addEventListener("fullscreenchange", onFullscreen);
+  scan();
+  const timer = setInterval(scan, 1500);
+  window.__loopStop = function () {
+    clearInterval(timer);
+    io.disconnect();
+    document.removeEventListener("click", onClick, true);
+    document.removeEventListener("fullscreenchange", onFullscreen);
+  };
+})();
+</script>"""
+
+
+def render_loop_script() -> None:
+    """Once per page, after the projects: the loops' on-screen play and pause (_LOOP_JS)."""
+    st.html(_LOOP_JS, unsafe_allow_javascript=True)
 
 
 def render_feature_row(proj: dict, flip: bool = False) -> None:

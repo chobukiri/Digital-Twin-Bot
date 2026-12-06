@@ -85,6 +85,32 @@ def for_project(name: str) -> Media:
     return media
 
 
+def video_size(path: Path) -> tuple[int, int] | None:
+    """(width, height) of an .mp4 from its track header ("tkhd"), or None if it can't be read. Used to show a
+    tall phone recording in a phone-shaped box. Reads only the start of the file (loops are made with the
+    header first, "faststart")."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read(512 * 1024)
+    except OSError:
+        return None
+    at = data.find(b"tkhd")
+    if at < 4:
+        return None
+    size = int.from_bytes(data[at - 4:at], "big")
+    box = data[at - 4:at - 4 + size]
+    if size < 92 or len(box) != size:
+        return None
+    width, height = (int.from_bytes(box[-8:-4], "big") >> 16), (int.from_bytes(box[-4:], "big") >> 16)
+    return (width, height) if width > 0 and height > 0 else None
+
+
+def is_tall(path: Path) -> bool:
+    """A phone recording held upright: taller than wide."""
+    found = video_size(path)
+    return bool(found) and found[1] > found[0]
+
+
 def cvs() -> dict[str, Path | None]:
     """Each kind of resume (site_content.CV_KINDS) -> its PDF in assets/cv, or None.
 

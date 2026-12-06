@@ -234,7 +234,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-12-06, end of day)
 
-**NEXT SESSION START HERE.** All code is pushed and `main` = `twin-console` (3666fa6, plus this end-of-day note on the plan and CLAUDE.md).
+**NEXT SESSION START HERE.** All code is pushed to `twin-console` (late 2026-12-06: the AR test loop page work, not yet merged to `main`).
 **Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
 Customizer, Digital Twin Bot, Escape From Mutation; box left / right / left; box on top on phones; roomy gaps), the
 bot's chat box that types itself, "My part" for the 3 big projects (owner's words), no filter bar, and "More
@@ -242,18 +242,34 @@ projects" cards that open a wide panel (`st.dialog`) with the showcase beside th
 in every panel). The aquarium's bubbles no longer jam in the corners. ffmpeg installed (`imageio-ffmpeg`). Bot
 laptop prep: `bot_status.host` (sql/27, run by the owner, checked live), a start refuses beside another computer,
 `update_bot.bat`. Details: "Progress 2026-12-06" below and "Later".
-**Next, in order, asking before each:**
-1. **Owner:** the **raw test videos** for the AR car and Escape From Mutation (a PC folder path, or Google Drive
-   links "Anyone with the link"; Claude downloads into the git-ignored `_raw/`); optional: the best moment of each.
-2. **Claude:** cut 6-10 s silent test loops (`assets/projects/<name>/loop-test.mp4`, under 3 MB, local only, never
-   pushed) with `imageio_ffmpeg.get_ffmpeg_exe()`; add pausing off screen (IntersectionObserver) and the
-   reduced-motion still + play button; show on http://localhost:8599/ (test fakes: a scratch `preview_app.py` that
-   imports `tests/conftest.py`, then runs app.py); screenshots; push code only on the owner's word.
-3. **Owner, optional:** approve or change the chat box's 3 question/answer pairs (`site_content.BOT_PREVIEW`) and
-   send pictures or loops for the "More projects" cards (`assets/projects/<name>/`).
-4. **Later:** the owner's edited videos: final `loop.mp4` files (pushed) and full videos on YouTube (unlisted);
-   then **part B, the desk monitor** (see "Milestone 4", Part B).
-5. **At the very end:** move the bot to the old Windows laptop once it is fixed ("Later", steps 1-6 by hand).
+**AR car test loop (2026-12-06, local only):** the owner's raw final-year video (Drive link, 4:24, portrait iPhone
+recording 1284x2778) is in the git-ignored `_raw/ar-automotive/raw.mp4`; the test loop
+`assets/projects/ar-automotive/loop-test.mp4` (git-ignored) is 0:60.1-1:02.2 (grey car) + 1:05.2-1:11.7 (Ocean Blue,
+moved around), the "Loading model" screen cut out: 8.6 s, 332x720, H.264 yuv420p (tv range), silent, 113 KB. The
+box shows a tall loop centred on the soft background (`object-fit: contain`, 4% padding); `design._LOOP_JS`
+(`render_loop_script`, once after the projects) hides the player's buttons, plays only on screen
+(IntersectionObserver) and keeps it still with buttons under reduced motion (all checked in Edge). Escape From
+Mutation: the owner edits the video first. Then (owner): **a tall loop gets a phone-shaped box** (the video's size
+read from its "tkhd" header, `portfolio_media.video_size` / `is_tall`; container `phoneloop_<name>`, else
+`wideloop_<name>`): 9 : 19.5, rounded 34 px, a thin dark frame, up to 560 px high; and **a click on any loop opens it
+full screen** with the player's buttons (`requestFullscreen`, `webkitEnterFullscreen` on iPhone); back from full
+screen the buttons hide again. Checked in Edge (a click asks for full screen; headless Edge itself refuses it). Owner: the click did nothing in a tab opened before the update: an old copy of the script (guard `window.__loopWatch`) kept running and blocked the new one. Now `VERSION` replaces an older copy (`window.__loopStop`), and one click listener on the page catches clicks on redrawn videos; checked with an old copy simulated.
+**Next, in order, asking before each (updated 2026-12-06, late):**
+1. **Owner first:** on http://localhost:8599/ (Ctrl + F5), click the AR car's loop: does it open full screen (Esc back)?
+   It was not confirmed before the chat was cleared. If not: ask which browser, test in a visible window only with
+   the owner's OK (a visible Edge window pops up on their screen).
+2. **Owner:** is the AR loop (garage, grey to Ocean Blue) good as the **final** one? If yes, Claude copies it to
+   `loop.mp4` (pushed, live; under 3 MB, it is 113 KB) or cuts a new one from the edited video; the raw video is in
+   `_raw/ar-automotive/raw.mp4` (git-ignored).
+3. **Owner:** the edited Escape From Mutation video (path or Drive link) -> a wide 6-10 s test loop the same way
+   (it keeps the wide box, the page reads the video's shape).
+4. **Owner, optional:** approve or change the chat box's 3 pairs (`site_content.BOT_PREVIEW`); pictures or loops for
+   the "More projects" cards (`assets/projects/<name>/`).
+5. **Later:** full videos on YouTube (unlisted), then **part B, the desk monitor** (see "Milestone 4", Part B).
+6. **At the very end:** move the bot to the old Windows laptop once it is fixed ("Later", steps 1-6 by hand).
+How to preview: a scratch `preview_app.py` that imports `tests/conftest.py` (fakes) and runs app.py on port 8599;
+screenshots with headless Edge over DevTools. Loops: `imageio_ffmpeg.get_ffmpeg_exe()`, H.264 yuv420p tv range,
+`-an`, `+faststart`, 720 px high.
 Still open whenever the owner wants: the live checks in 0.1 below and the Feedback live checks.
 
 **Progress 2026-12-06** (history of the day, all pushed and merged):

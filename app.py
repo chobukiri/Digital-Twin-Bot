@@ -77,6 +77,7 @@ rest = [p for p in PROJECTS if p not in big]
 if rest:
     st.html('<h3 class="more-title">More projects</h3>')
     design.render_compact_cards(rest)
+design.render_loop_script()
 
 # --- SKILLS ---
 design.render_section("skills", "Skills", "Tools I work with",
