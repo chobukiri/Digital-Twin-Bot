@@ -958,6 +958,14 @@ Decisions confirmed by the owner: **option A**, a local-only dashboard.
   **When (owner, 2026-12-06):** the laptop needs fixing first, so the move itself is the very last step. Until
   then Claude builds the parts that need no laptop on the main PC (the "never both at once" check of step 6 and
   `update_bot.bat` of step 7), tested here, so the move is only steps 1-6 by hand.
+  **Built 2026-12-06 (step 6's check and step 7's file):** every heartbeat stores the computer's name in
+  `bot_status.host` (sql/27; `BOT_HOST_NAME` in `.env` may name it, e.g. "bot laptop", else Windows' computer
+  name); a start (start_bot.bat, the background copy) refuses while another computer was seen in the last 60 s
+  (`status_store.running_elsewhere`, `launcher.running_elsewhere_message`) and says to Quit there first. Without
+  sql/27, or when the database can't be read, it starts as before. `update_bot.bat`: stops if files were changed
+  on that computer, `git pull --ff-only`, `pip install -r requirements.txt`, starts the bot, or says to press
+  Restart if it is running. Tests: `tests/test_bot_host.py`. **Owner:** run `sql/27_bot_host.sql` in Supabase,
+  then restart the bot (bot panel > Restart), whenever convenient.
   Because it is Windows, everything works as today: `start_bot.bat`, sleep and shutdown notices, Restart, Quit,
   `/bot start`. Steps (Claude guides the owner one at a time, with screenshots):
   1. **Prepare the laptop:** Windows updates; Settings > Power: never sleep while plugged in, closing the lid does

@@ -63,7 +63,7 @@ def _defaults(table: str) -> dict[str, Callable[[], Any]]:
         "usage_alerts": {"posted": lambda: None, "created_at": now},
         "limit_requests": {"status": lambda: "pending", "review_message_id": lambda: None,
                            "decided_at": lambda: None, "created_at": now},
-        "bot_status": {"state": lambda: "quit", "last_seen": lambda: None, "note": lambda: None,
+        "bot_status": {"state": lambda: "quit", "last_seen": lambda: None, "note": lambda: None, "host": lambda: None,
                        "start_requested_at": lambda: None, "updated_at": now},
     }.get(table, {"created_at": now})
 

@@ -113,6 +113,16 @@ def startup_error() -> str:
 
 
 
+def running_elsewhere_message() -> str | None:
+    """Never two copies on two computers (the move to the old laptop): the reason not to start, or None."""
+    other = status_store.running_elsewhere()
+    if other is None:
+        return None
+    return (f"The Discord bot is already running on another computer ({other}). Quit it there first "
+            f"(type \"bot panel\" in #twin-console, then Quit completely), then start it here. If that computer "
+            f"was switched off without quitting, wait a minute and try again.")
+
+
 def main() -> None:
     """Run the bot (python main_bot.py). See PLAN.md, \"Bot panel and power\"."""
     global instance_lock
@@ -126,6 +136,10 @@ def main() -> None:
             print("The Discord bot is already running. Use the bot panel in Discord to restart or quit it.")
             sys.exit(1)
         _probe.close()
+        elsewhere = running_elsewhere_message()
+        if elsewhere:
+            print(elsewhere)
+            sys.exit(1)
         if launch_background():
             print("⏳ Starting the bot in the background…")
             if wait_until_running():
@@ -141,6 +155,12 @@ def main() -> None:
     if instance_lock is None:
         logger.error("The Discord bot is already running. Stop the other copy first, then start again.")
         print("The Discord bot is already running. Stop the other copy first, then start again.")
+        sys.exit(1)
+
+    elsewhere = running_elsewhere_message()
+    if elsewhere:  # in the background, stderr is bot.err, which the starting window shows
+        logger.error(elsewhere)
+        print(elsewhere, file=sys.stderr)
         sys.exit(1)
 
     if not state.DISCORD_BOT_TOKEN:
