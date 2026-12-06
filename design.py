@@ -450,6 +450,8 @@ def apply_styles():
             background: #0B0B0F !important; border-radius: 34px !important; border: 7px solid #18181B !important;
             box-shadow: 0 24px 54px rgba(38, 28, 56, 0.20), 0 2px 6px rgba(38, 28, 56, 0.08) !important;
         }
+        /* A wide recording fills its box edge to edge: no light frame around it (owner, 2026-12-06) */
+        [class*="st-key-wideloop_"] video { object-fit: cover !important; padding: 0 !important; background: #0B0B0F !important; }
         [class*="st-key-panel_"] [class*="st-key-phoneloop_"] video { height: min(520px, 62vh) !important; }
         @media (max-width: 640px) { [class*="st-key-phoneloop_"] video { height: min(480px, 62vh) !important; border-radius: 28px !important; } }
         [class*="st-key-feat_"] video, [class*="st-key-panel_"] video { cursor: zoom-in; }
