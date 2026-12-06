@@ -160,8 +160,9 @@ def test_a_tall_loop_gets_the_phone_shaped_box(assets, db, monkeypatch, width, h
     assert f"{kind}_ar-automotive" in seen
 
 
-def test_a_click_opens_the_loop_full_screen():
+def test_a_click_opens_the_loop_in_a_bigger_panel():
     script = design._LOOP_JS
-    assert "requestFullscreen" in script and "webkitEnterFullscreen" in script  # iPhone too
-    assert "fullscreenchange" in script and "v.controls = true" in script
+    assert "requestFullscreen" not in script  # a panel over the page, not full screen (owner, 2026-12-06)
+    assert "loop-shade" in script and "big.controls = true" in script  # the player's buttons in the panel
+    assert '"Escape"' in script and "closePanel" in script  # Esc, the close button or the shade closes it
     assert "const VERSION" in script and "window.__loopStop()" in script  # a newer copy replaces an old one in an open tab

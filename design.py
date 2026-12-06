@@ -1433,61 +1433,106 @@ _LOOP_JS = """
 <script>
 (function () {
   // The silent loops in the project boxes: no player buttons, playing only while on screen (saves the
-  // visitor's data and battery); a click opens one full screen with the player's buttons. With reduced
-  // motion they stay still, with the buttons. Checked again every 1.5 s, as Streamlit redraws the page.
-  // A newer copy of this script replaces an older one still running in an open tab (2026-12-06: an old
-  // copy without the click kept running after an update, so clicks did nothing).
-  const VERSION = 2;
+  // visitor's data and battery); a click opens a bigger panel over the page (the page stays visible behind
+  // a light shade) with the player's buttons: play, pause, seek, sound, full screen. Esc, the close button
+  // or a click on the shade closes it. With reduced motion the loops stay still, with the buttons.
+  // Checked again every 1.5 s, as Streamlit redraws the page. A newer copy of this script replaces an
+  // older one still running in an open tab (2026-12-06: an old copy kept running after an update).
+  const VERSION = 3;
   if (window.__loopWatch === VERSION) return;
   if (typeof window.__loopStop === "function") window.__loopStop();
   window.__loopWatch = VERSION;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PICK = '[class*="st-key-feat_"] video, [class*="st-key-panel_"] video';
   const seen = new WeakSet();
+  let open = null;  // the panel now shown: { shade, source, back }
+  const style = document.createElement("style");
+  style.textContent =
+    ".loop-shade{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;" +
+    "background:rgba(24,24,27,.42);padding:24px;box-sizing:border-box;animation:loop-in .18s ease-out}" +
+    ".loop-box{position:relative;background:#fff;border-radius:22px;padding:14px;box-shadow:0 24px 70px rgba(24,24,27,.28);" +
+    "max-width:min(1100px,94vw);max-height:92vh;box-sizing:border-box;display:flex}" +
+    ".loop-box video{display:block;max-width:100%;max-height:calc(92vh - 28px);border-radius:12px;background:#000}" +
+    ".loop-box.tall video{height:min(820px,calc(92vh - 28px));width:auto}" +
+    ".loop-box.wide video{width:min(1072px,calc(94vw - 28px));height:auto}" +
+    ".loop-close{position:absolute;top:-14px;right:-14px;width:36px;height:36px;border-radius:50%;border:1px solid #E4E4E7;" +
+    "background:#fff;color:#18181B;font:500 20px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(24,24,27,.18)}" +
+    ".loop-close:hover{background:#F4F1FF;color:#4F35C7}" +
+    ".loop-close:focus-visible{outline:2px solid #6D4AFF;outline-offset:2px}" +
+    "@keyframes loop-in{from{opacity:0}to{opacity:1}}" +
+    "@media (max-width:640px){.loop-shade{padding:16px}.loop-close{top:-10px;right:-10px}}" +
+    "@media (prefers-reduced-motion:reduce){.loop-shade{animation:none}}";
+  document.head.appendChild(style);
   const io = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
-      if (reduce || document.fullscreenElement === e.target) return;
+      if (reduce || (open && open.source === e.target)) return;
       if (e.isIntersecting) e.target.play().catch(function () {}); else e.target.pause();
     });
   }, { threshold: 0.25 });
   function scan() {
     document.querySelectorAll(PICK).forEach(function (v) {
       v.muted = true; v.playsInline = true; v.loop = true;
-      if (document.fullscreenElement !== v) v.controls = reduce;
-      v.title = "Click to watch full screen";
+      v.controls = reduce;
+      v.title = "Click to watch it bigger";
       if (seen.has(v)) return;
       seen.add(v);
       if (reduce) { v.autoplay = false; v.pause(); }
-      v.addEventListener("webkitendfullscreen", function () { v.controls = reduce; });
       io.observe(v);
     });
   }
+  function closePanel() {
+    if (!open) return;
+    const o = open;
+    open = null;
+    o.big.pause();
+    o.shade.remove();
+    if (!reduce && o.source.isConnected) o.source.play().catch(function () {});
+    if (o.back && o.back.focus) o.back.focus({ preventScroll: true });
+  }
+  function openPanel(v) {
+    const shade = document.createElement("div");
+    shade.className = "loop-shade";
+    shade.setAttribute("role", "dialog");
+    shade.setAttribute("aria-modal", "true");
+    shade.setAttribute("aria-label", "Project video");
+    const box = document.createElement("div");
+    box.className = "loop-box " + (v.videoHeight > v.videoWidth ? "tall" : "wide");
+    const big = document.createElement("video");
+    big.src = v.currentSrc || v.src;
+    big.controls = true; big.playsInline = true; big.loop = true; big.muted = true;
+    big.currentTime = v.currentTime || 0;
+    const close = document.createElement("button");
+    close.className = "loop-close";
+    close.type = "button";
+    close.setAttribute("aria-label", "Close");
+    close.textContent = "×";
+    close.addEventListener("click", closePanel);
+    shade.addEventListener("click", function (e) { if (e.target === shade) closePanel(); });
+    box.appendChild(big); box.appendChild(close); shade.appendChild(box);
+    document.body.appendChild(shade);
+    v.pause();
+    open = { shade: shade, source: v, big: big, back: v };
+    if (!reduce) big.play().catch(function () {});
+    close.focus({ preventScroll: true });
+  }
   function onClick(e) {  // one listener for the whole page, so a redrawn video still opens
     const v = e.target && e.target.closest ? e.target.closest(PICK) : null;
-    if (!v || document.fullscreenElement) return;
+    if (!v || open) return;
     e.preventDefault();
-    v.controls = true;
-    v.play().catch(function () {});
-    if (v.requestFullscreen) {
-      v.requestFullscreen().catch(function () {
-        if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
-        else v.controls = reduce;
-      });
-    } else if (v.webkitRequestFullscreen) v.webkitRequestFullscreen();
-    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();  // iPhone
+    openPanel(v);
   }
-  function onFullscreen() {  // back from full screen: buttons hidden again
-    if (!document.fullscreenElement) scan();
-  }
+  function onKey(e) { if (open && e.key === "Escape") { e.preventDefault(); closePanel(); } }
   document.addEventListener("click", onClick, true);
-  document.addEventListener("fullscreenchange", onFullscreen);
+  document.addEventListener("keydown", onKey, true);
   scan();
   const timer = setInterval(scan, 1500);
   window.__loopStop = function () {
     clearInterval(timer);
     io.disconnect();
+    closePanel();
+    style.remove();
     document.removeEventListener("click", onClick, true);
-    document.removeEventListener("fullscreenchange", onFullscreen);
+    document.removeEventListener("keydown", onKey, true);
   };
 })();
 </script>"""
