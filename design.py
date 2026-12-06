@@ -589,6 +589,8 @@ def apply_styles():
         .cv-label { font-size: 0.85rem; font-weight: 700; color: #71717A; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
         .cv-card h3 { font-size: 1.5rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.5rem 0 !important; padding: 0 !important; color: #18181B; }
         .cv-card p { margin: 0 0 1.4rem 0; font-size: 1.05rem; color: #52525B; line-height: 1.55; min-height: 3.1em; }
+        /* Long text justified, both edges straight (owner, 2026-12-06); only the wide text: narrow cards got big word gaps. */
+        .feat-summary, .feat-part { text-align: justify; text-justify: inter-word; hyphens: auto; -webkit-hyphens: auto; }
         .cv-foot, [class*="st-key-cvfoot_"] { border-top: 1px solid rgba(24, 24, 27, 0.09); padding-top: 1.1rem; min-height: 3.6rem; }
         [class*="st-key-cvfoot_"] button { font-size: 1.02rem; padding: 0.5rem 1.2rem; }
         .cv-soon { display: flex; align-items: center; gap: 0.55rem; font-size: 1rem; font-weight: 600; color: #71717A; }
