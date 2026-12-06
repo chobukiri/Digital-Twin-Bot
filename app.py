@@ -22,7 +22,7 @@ import live_chat  # noqa: E402
 import portfolio_media  # noqa: E402
 import visitor_id  # noqa: E402
 import visitor_intro  # noqa: E402
-from site_content import CORE_LANGUAGES, PROFILE_LINKS, PROJECTS, QUICK_PROMPTS  # noqa: E402
+from site_content import CORE_LANGUAGES, FEATURED, PROFILE_LINKS, PROJECTS, QUICK_PROMPTS  # noqa: E402
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(
@@ -76,8 +76,15 @@ domain = st.segmented_control(
     label_visibility="collapsed",
 )
 filtered = [p for p in PROJECTS if domain in (None, "All") or p["domain"] == domain]
-for proj in filtered:  # one wide card each, text on the left and the tools on the right
-    design.render_project_card(proj)
+# The featured projects first, a big row each in the owner's order, the box swapping sides (Milestone 4).
+big = [p for name in FEATURED for p in filtered if p["media"] == name]
+for i, proj in enumerate(big):
+    design.render_feature_row(proj, flip=i % 2 == 1)
+rest = [p for p in filtered if p not in big]
+if rest:  # the other projects as compact cards; a filter with no big project shows only these
+    if big:
+        st.html('<h3 class="more-title">More projects</h3>')
+    design.render_compact_cards(rest)
 
 # --- SKILLS ---
 design.render_section("skills", "Skills", "Tools I work with",

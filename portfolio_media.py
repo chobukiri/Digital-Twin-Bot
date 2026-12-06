@@ -3,6 +3,7 @@
 
     assets/projects/<name>/*.png|jpg|jpeg|webp|gif   pictures, shown in file-name order
     assets/projects/<name>/*.mp4|webm                short clips
+    assets/projects/<name>/loop.mp4                  the big row's silent preview (loop-test.mp4: PC only)
     assets/projects/<name>/my_part.txt               "My part", plain text
     assets/projects/<name>/video.txt                 one https link to a longer video
     assets/cv/*.pdf                                  the CVs (site_content.CV_KINDS: game, arvr, general)
@@ -27,6 +28,8 @@ IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 CLIP_TYPES = {".mp4", ".webm"}
 MAX_IMAGE_BYTES = 3 * 1024 * 1024
 MAX_CLIP_BYTES = 12 * 1024 * 1024
+MAX_LOOP_BYTES = 3 * 1024 * 1024
+LOOP_NAMES = ("loop", "loop-test")  # in this order: the pushed loop wins over the local test one
 MAX_CV_BYTES = 5 * 1024 * 1024
 MAX_IMAGES = 8
 MAX_PART_CHARS = 600
@@ -39,6 +42,7 @@ class Media:
     clips: list[Path] = field(default_factory=list)
     my_part: str = ""
     video_url: str | None = None
+    loop: Path | None = None  # the silent preview of a big row: loop.mp4, else the local loop-test.mp4
 
 
 def caption(path: Path) -> str:
@@ -62,6 +66,8 @@ def for_project(name: str) -> Media:
     for path in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
         kind = path.suffix.lower()
         limit = MAX_IMAGE_BYTES if kind in IMAGE_TYPES else MAX_CLIP_BYTES if kind in CLIP_TYPES else 0
+        if path.stem.lower() in LOOP_NAMES:  # the preview, not one of the clips
+            limit = 0
         if not limit or not path.is_file():
             continue
         size = path.stat().st_size
@@ -70,6 +76,9 @@ def for_project(name: str) -> Media:
             continue
         (media.images if kind in IMAGE_TYPES else media.clips).append(path)
     media.images = media.images[:MAX_IMAGES]
+    media.loop = next((folder / f"{stem}.mp4" for stem in LOOP_NAMES
+                       if (folder / f"{stem}.mp4").is_file()
+                       and 0 < (folder / f"{stem}.mp4").stat().st_size <= MAX_LOOP_BYTES), None)
     media.my_part = _read(folder / "my_part.txt", MAX_PART_CHARS)
     url = _read(folder / "video.txt", 300)
     media.video_url = url if re.fullmatch(r"https://\S+", url) else None

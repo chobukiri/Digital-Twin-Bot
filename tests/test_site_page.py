@@ -26,15 +26,21 @@ def html(at):
     return "\n".join(h.value if hasattr(h, "value") else str(h.proto) for h in at.get("html"))
 
 
-def test_cards_come_in_the_written_order_row_by_row(page):
+def test_big_rows_first_in_the_owners_order_then_the_compact_cards(page):
     # A phone shows the columns under each other, so the order in the page is the order there.
-    titles = [t.replace("&amp;", "&") for t in re.findall(r'class="proj-title">([^<]+)<', html(page))]
-    assert titles == [p["name"] for p in site_content.PROJECTS] and titles[1] == "Escape From Mutation"  # the owner's name, not the repository's
+    text = html(page)
+    big = [t.replace("&amp;", "&") for t in re.findall(r'class="feat-title">([^<]+)<', text)]
+    small = [t.replace("&amp;", "&") for t in re.findall(r'class="mini-title">([^<]+)<', text)]
+    by_media = {p["media"]: p["name"] for p in site_content.PROJECTS}
+    assert big == [by_media[m] for m in site_content.FEATURED]
+    assert big[0].startswith("AR Automotive") and big[2] == "Escape From Mutation"  # the owner's name, not the repository's
+    assert small == [p["name"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
+    assert text.index('class="feat-title"') < text.index("More projects") < text.index('class="mini-title"')
 
 
 def test_the_links_are_in_the_cards_and_the_hero(page):
     text = html(page)
-    assert text.count('class="proj-link"') == sum(bool(p["repo"]) for p in site_content.PROJECTS)
+    assert text.count('class="feat-link"') + text.count('class="mini-link"') == sum(bool(p["repo"]) for p in site_content.PROJECTS)
     assert "No public repository" not in text + " ".join(c.value for c in page.caption)
     for label, url in site_content.PROFILE_LINKS:
         assert f'href="{url}"' in text and label in text

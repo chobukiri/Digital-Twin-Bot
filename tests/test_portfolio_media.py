@@ -33,7 +33,7 @@ def test_empty_folders_show_nothing(assets, db):
     assert portfolio_media.for_project("fps-mutation") == portfolio_media.Media()
     assert portfolio_media.for_project("missing") == portfolio_media.Media() and set(portfolio_media.cvs().values()) == {None}
     page = _html(_page())
-    assert "<b>My part:</b>" not in page and "mailto:" not in page
+    assert 'class="feat-part"' not in page and "mailto:" not in page
 
 
 def test_files_are_found_in_order_and_big_or_odd_ones_skipped(assets, monkeypatch):
@@ -63,7 +63,7 @@ def test_only_https_video_links(assets, raw, url):
 def test_my_part_from_notepad_is_shown_as_text(assets, db):
     (assets / "projects" / "fps-mutation" / "my_part.txt").write_text("Built the <b>boss</b> AI.", encoding="utf-8-sig")
     page = _html(_page())
-    assert "<b>My part:</b> Built the &lt;b&gt;boss&lt;/b&gt; AI." in page and "﻿" not in page
+    assert '<p class="feat-part">Built the &lt;b&gt;boss&lt;/b&gt; AI.</p>' in page and "﻿" not in page
 
 
 def test_pictures_and_video_show_on_the_page(assets, db):
@@ -71,8 +71,8 @@ def test_pictures_and_video_show_on_the_page(assets, db):
     for name in ("01-boss.png", "02-lab.png"):
         (folder / name).write_bytes(PNG)
     (folder / "video.txt").write_text("https://youtu.be/abc", encoding="utf-8")
-    at = _page()
-    assert [e.label for e in at.expander] == ["More pictures and clips"]
+    at = _page()  # the big row shows the first picture until its loop exists; the video link is in the row
+    assert len(at.image) == 1 and not at.expander and "https://youtu.be/abc" in _html(at)
 
 
 def test_the_email_button_follows_the_public_fact(assets, db):

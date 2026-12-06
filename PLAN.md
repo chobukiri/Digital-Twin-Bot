@@ -234,6 +234,16 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-12-03, end of day)
 
+**Progress 2026-12-06 (built and pushed to twin-console, not merged to main):** part A without
+videos: the 3 big rows (`design.render_feature_row`, box left / right / left, box on top on phones), the bot's chat
+box that types itself (`site_content.BOT_GREETING` + `BOT_PREVIEW`, 3 hand-written pairs: owner to approve), the
+compact "More projects" cards (`render_compact_cards`, no cover until a picture exists), the filter for both.
+A box plays `loop.mp4`, else the local `loop-test.mp4` (`portfolio_media.Media.loop`, up to 3 MB, muted autoplay
+loop via `st.video`), else the first picture, else "Preview coming soon". "My part" for the 3 big projects from the
+owner's own words (tidied): `assets/projects/<name>/my_part.txt`. Tests: `tests/test_project_rows.py`; 1198 passed. Gaps widened on the owner's word (box-text 5.5rem, rows 7rem apart, box 1.25 : text 1). Pushed 2026-12-06.
+Still to do in part A: the test loops when the owner sends the raw videos (ffmpeg: ask first); pausing loops off
+screen (IntersectionObserver) and the reduced-motion play button come with the loops.
+
 **NEXT SESSION START HERE: build Milestone 4 part A** (see "Milestone 4", "Videos: test now, final later";
 updated 2026-12-06, the owner cleared the chat to come back for the build). In order, asking before each:
 1. **Owner:** the **raw test videos** for the AR car and Escape From Mutation: a folder path on the PC, or Google

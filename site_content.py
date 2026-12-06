@@ -87,6 +87,20 @@ PROJECTS = [
     },
 ]
 
+# Milestone 4 part A (owner, 2026-12-03): these projects get a big row each, in this order, the preview box
+# swapping sides; every other project is a compact card under "More projects". Names are PROJECTS' "media".
+FEATURED = ("ar-automotive", "digital-twin-bot", "fps-mutation")
+
+# The Digital Twin Bot's preview box: a small chat that types itself, (visitor's question, the bot's answer).
+# Written by hand from public facts, so the box never shows anything that isn't approved.
+BOT_GREETING = "Hi! I'm Gui's Digital Twin. Ask me about Gui's projects."
+BOT_PREVIEW = [
+    ("What is the AR car app?",
+     "An iOS app where you place a car in your room and swap its parts live, while a budget updates as you go."),
+    ("When can Gui start an internship?", "From April 2027, for 12 weeks or longer."),
+    ("Which engines does Gui use?", "Unity and Unreal Engine 5. Escape From Mutation was built in Unreal with Blueprints."),
+]
+
 # Public profile pages: the hero's buttons, and the buttons in the chat when a visitor asks. The bot answers
 # from the matching facts (topic contact), so a changed link must be changed in both places.
 PROFILE_LINKS = [

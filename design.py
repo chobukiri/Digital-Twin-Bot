@@ -420,37 +420,8 @@ def apply_styles():
             box-shadow: 0 10px 24px rgba(38, 28, 56, 0.07);
         }
 
-        /* ── 9. Project cards ────────────────────────────────────────────── */
-        .proj-card {
-            display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1rem 3rem;
-            border-radius: 20px; border: 1px solid rgba(24, 24, 27, 0.06); background: #F4F2F7;
-            padding: 2rem 2.2rem; margin-bottom: 1.1rem;
-            transition: box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-        .proj-card:hover { border-color: rgba(109, 74, 255, 0.22); box-shadow: 0 14px 36px rgba(38, 28, 56, 0.07); }
-        .proj-main, .proj-side { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-        .proj-side { justify-content: center; gap: 1.1rem; }
-        .proj-links { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-        .proj-link {
-            padding: 0.45rem 0.95rem; border-radius: 10px; font-size: 1rem; font-weight: 700;
-            color: #4F35C7 !important; background: #FFFFFF; border: 1.5px solid rgba(109, 74, 255, 0.35);
-            text-decoration: none !important; transition: border-color 0.15s ease;
-        }
-        .proj-link:hover { border-color: #6D4AFF; }
-        .proj-link:focus-visible, .hero-btn:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 2px; }
-        .proj-side-label { font-size: 0.85rem; font-weight: 700; color: #71717A; text-transform: uppercase; letter-spacing: 0.06em; }
-        @media (max-width: 860px) {
-            .proj-card { grid-template-columns: 1fr; padding: 1.5rem 1.4rem; }
-            .proj-side { justify-content: flex-start; }
-        }
-        .proj-title {
-            font-size: 1.55rem;
-            font-weight: 700;
-            letter-spacing: -0.025em;
-            color: #141416;
-            margin: 0.7rem 0 0.6rem 0;
-            line-height: 1.2;
-        }
+        /* ── 9. Project tags (big rows and compact cards) ──────────────────── */
+        .hero-btn:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 2px; }
         .proj-domain-tag {
             display: inline-block;
             font-size: 0.88rem;
@@ -458,28 +429,88 @@ def apply_styles():
             padding: 2px 10px;
             border-radius: 999px;
         }
-        .proj-summary {
-            font-size: 1.1rem;
-            color: #3F3F46;
-            line-height: 1.65;
-            margin-bottom: 0.4rem;
+        /* ── 9b. Big project rows (Milestone 4): a preview box beside the text, sides swapping ── */
+        [class*="st-key-feat_"] { margin: 1.6rem 0 7rem 0; }
+        [class*="st-key-feat_"] [data-testid="stHorizontalBlock"] { gap: 5.5rem; }
+        .feat-box, [class*="st-key-feat_"] video, [class*="st-key-feat_"] img {
+            width: 100%; aspect-ratio: 16 / 10; border-radius: 20px; overflow: hidden;
+            box-shadow: 0 22px 50px rgba(38, 28, 56, 0.12), 0 2px 6px rgba(38, 28, 56, 0.05);
+            border: 1px solid rgba(24, 24, 27, 0.06); background: #F4F1FA; object-fit: cover; display: block;
         }
-        .proj-part {
-            font-size: 1.02rem; color: #27272A; line-height: 1.55;
-            border-left: 3px solid rgba(109, 74, 255, 0.35);
-            padding-left: 0.8rem; margin: 0.6rem 0 0 0;
-            white-space: pre-line; overflow-wrap: anywhere;
+        .feat-empty {
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem;
+            background: linear-gradient(135deg, #EFE9FB 0%, #F7EEF4 55%, #F9F1F0 100%);
         }
-        /* A card's pictures: the same frame for every shape, nothing cut off. */
-        [class*="st-key-proj_cover_"] img {
-            width: 100%; aspect-ratio: 16 / 9; object-fit: contain;
-            background: #F4F1FA; border-radius: 14px;
+        .feat-play {
+            width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.85);
+            box-shadow: 0 8px 22px rgba(79, 53, 199, 0.16); position: relative;
         }
-        .proj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-        .proj-chip {
-            font-size: 0.95rem; font-weight: 600; color: #3F3F46;
-            background: #FFFFFF; border-radius: 8px; padding: 3px 9px;
+        .feat-play::after {
+            content: ""; position: absolute; left: 26px; top: 21px;
+            border-left: 17px solid #6D4AFF; border-top: 11px solid transparent; border-bottom: 11px solid transparent;
         }
+        .feat-soon { font-size: 0.95rem; font-weight: 600; color: #71717A; letter-spacing: 0.01em; }
+        .feat-text { display: flex; flex-direction: column; align-items: flex-start; }
+        .feat-title { font-size: clamp(1.8rem, 2.6vw, 2.35rem) !important; font-weight: 700 !important;
+                      letter-spacing: -0.03em; line-height: 1.15 !important; color: #18181B;
+                      margin: 0.8rem 0 0.6rem 0 !important; padding: 0 !important; }
+        .feat-summary { font-size: 1.12rem; color: #52525B; line-height: 1.6; margin: 0 0 1.1rem 0; }
+        .feat-row-item { width: 100%; padding: 0.95rem 0; border-top: 1px solid rgba(24, 24, 27, 0.09);
+                         display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 1rem; }
+        .feat-label { font-size: 0.82rem; font-weight: 700; color: #71717A; text-transform: uppercase;
+                      letter-spacing: 0.06em; padding-top: 0.2rem; }
+        .feat-part, .feat-tools { margin: 0; font-size: 1.02rem; color: #27272A; line-height: 1.6;
+                                  white-space: pre-line; overflow-wrap: anywhere; }
+        .feat-tools span { white-space: nowrap; }
+        .feat-links { width: 100%; display: flex; flex-wrap: wrap; gap: 1.4rem; padding-top: 1rem;
+                      border-top: 1px solid rgba(24, 24, 27, 0.09); }
+        .feat-link { font-size: 1.02rem; font-weight: 700; color: #4F35C7 !important; text-decoration: none !important; }
+        .feat-link:hover { text-decoration: underline !important; }
+        .feat-link:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 3px; border-radius: 4px; }
+        @media (max-width: 640px) {  /* phones: the box on top, the text under it, whichever side it had */
+            [class*="st-key-feat_flip_"] [data-testid="stColumn"]:last-child { order: -1; }
+            [class*="st-key-feat_"] [data-testid="stHorizontalBlock"] { gap: 1.4rem; }
+            [class*="st-key-feat_"] { margin-bottom: 3rem; }
+            .feat-row-item { grid-template-columns: 1fr; gap: 0.3rem; }
+        }
+
+        /* The Digital Twin Bot's box: a small chat that types itself */
+        .tw-box { background: linear-gradient(160deg, #F3EEFC 0%, #FAF3F7 100%); display: flex; flex-direction: column; }
+        .tw-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.9rem 1.2rem; font-weight: 700; font-size: 0.98rem;
+                   color: #18181B; background: rgba(255, 255, 255, 0.7); border-bottom: 1px solid rgba(24, 24, 27, 0.06); }
+        .tw-dot { width: 9px; height: 9px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18); }
+        .tw-sub { font-weight: 500; color: #71717A; font-size: 0.85rem; margin-left: auto; }
+        .tw-list { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.6rem;
+                   padding: 1.1rem 1.2rem 1.3rem 1.2rem; overflow: hidden; }
+        .tw-msg { max-width: 82%; padding: 0.6rem 0.9rem; border-radius: 16px; font-size: 0.98rem; line-height: 1.45; }
+        .tw-q { align-self: flex-end; background: #6D4AFF; color: #FFFFFF; border-bottom-right-radius: 5px; min-height: 2.6em; }
+        .tw-a { align-self: flex-start; background: #FFFFFF; color: #27272A; border-bottom-left-radius: 5px;
+                box-shadow: 0 2px 8px rgba(38, 28, 56, 0.06); }
+        .tw-in { animation: tw-in 0.35s ease both; }
+        @keyframes tw-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        .tw-typing { display: flex; gap: 5px; padding: 0.85rem 1rem; }
+        .tw-typing span { width: 7px; height: 7px; border-radius: 50%; background: #A1A1AA; animation: tw-blink 1.2s infinite; }
+        .tw-typing span:nth-child(2) { animation-delay: 0.2s; }
+        .tw-typing span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes tw-blink { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+        @media (max-width: 640px) { .tw-msg { font-size: 0.9rem; } .tw-sub { display: none; } }
+
+        /* "More projects": compact cards, three in a row */
+        .more-title { font-size: 1.7rem !important; font-weight: 700; letter-spacing: -0.02em; margin: 0.6rem 0 0.2rem 0 !important; padding: 0 !important; }
+        [class*="st-key-mini_"] {
+            border-radius: 18px; border: 1px solid rgba(24, 24, 27, 0.06); background: #F4F2F7; padding: 1.4rem 1.3rem 1.3rem 1.3rem;
+            gap: 0.8rem !important; transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        [class*="st-key-mini_"]:hover { border-color: rgba(109, 74, 255, 0.22); box-shadow: 0 14px 36px rgba(38, 28, 56, 0.07); }
+        [class*="st-key-mini_"] img { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; object-fit: cover; display: block; }
+        .mini-card { padding: 0; }
+        .mini-title { font-size: 1.2rem !important; font-weight: 700 !important; letter-spacing: -0.015em; line-height: 1.25 !important;
+                      color: #18181B; margin: 0.6rem 0 0.35rem 0 !important; padding: 0 !important; }
+        .mini-line { font-size: 0.98rem; color: #52525B; line-height: 1.5; margin: 0 0 0.6rem 0; }
+        .mini-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+        .mini-link { font-size: 0.95rem; font-weight: 700; color: #4F35C7 !important; text-decoration: none !important; }
+        .mini-link:hover { text-decoration: underline !important; }
+        .mini-link:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 3px; border-radius: 4px; }
 
         /* Resume cards: the project cards' look, the bottom rows level with each other */
         [class*="st-key-cvcard_"] {
@@ -1193,47 +1224,152 @@ def render_stat_row(repo_count: int, lang_count: int):
         f'<div class="stat-label">{html.escape(label)}</div></div>' for num, label in stats) + "</div>")
 
 
-def render_project_card(proj: dict) -> None:
+def _one_line(text: str) -> str:
+    """A compact card's line: the summary's first sentence."""
+    first = text.split(". ", 1)[0].strip()
+    return first if first.endswith(".") else first + "."
+
+
+def render_compact_cards(projects: list[dict]) -> None:
+    """The projects without a big row: small cards, three in a row (stacked on phones). A card shows its
+    first picture, if there is one; its links open GitHub or the video."""
+    for start in range(0, len(projects), 3):
+        group = projects[start:start + 3]
+        for column, proj in zip(st.columns(3, gap="medium"), group):
+            media = portfolio_media.for_project(proj.get("media", ""))
+            domain = proj.get("domain", "")
+            colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
+            tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
+            links = "".join(f'<a class="mini-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
+                            f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
+                            for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url)
+            with column, st.container(height="stretch", key=f"mini_{proj['media']}"):
+                if media.images:
+                    st.image(str(media.images[0]), width="stretch",
+                             alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
+                st.html(f'<div class="mini-card"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
+                        f'<h3 class="mini-title">{html.escape(proj["name"])}</h3>'
+                        f'<p class="mini-line">{html.escape(_one_line(proj["summary"]))}</p>'
+                        + (f'<div class="mini-links">{links}</div>' if links else "") + "</div>")
+
+
+def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
+    """The preview box of a big row: the project's silent loop, else its first picture, else a calm placeholder."""
+    if proj.get("media") == "digital-twin-bot":  # no video: a small chat that types itself
+        st.html(_bot_preview_html(), unsafe_allow_javascript=True)
+        return
+    loop = media.loop
+    if loop is not None:
+        st.video(str(loop), autoplay=True, muted=True, loop=True,
+                 alt=f"{proj['name']}: a short silent preview")
+        return
+    if media.images:  # a still picture until the loop exists
+        st.image(str(media.images[0]), width="stretch",
+                 alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
+        return
+    st.html(f'<div class="feat-box feat-empty" role="img" aria-label="{html.escape(proj["name"], quote=True)}: '
+            f'preview coming soon"><span class="feat-play" aria-hidden="true"></span>'
+            f'<span class="feat-soon">Preview coming soon</span></div>')
+
+
+def _bot_preview_html() -> str:
+    """The Digital Twin Bot's box: a visitor's question is typed, the bot "types", its answer appears, then
+    the next pair (site_content.BOT_PREVIEW). Slow and calm; it waits while off screen. With reduced motion,
+    or without scripts, every pair is simply shown. No "<" plus a letter in the script (st.html)."""
+    pairs = "".join(f'<div class="tw-msg tw-q">{html.escape(q)}</div><div class="tw-msg tw-a">{html.escape(a)}</div>'
+                    for q, a in site_content.BOT_PREVIEW)
+    return ("""<div class="feat-box tw-box" data-tw-box role="img" aria-label="A preview of the Digital Twin chat: """
+            + html.escape(" ".join(f"{q} {a}" for q, a in site_content.BOT_PREVIEW), quote=True) + """">
+      <div class="tw-head" aria-hidden="true"><span class="tw-dot"></span>Digital Twin<span class="tw-sub">answers from approved notes</span></div>
+      <div class="tw-list" aria-hidden="true"><div class="tw-msg tw-a">""" + html.escape(site_content.BOT_GREETING) + "</div>" + pairs + """</div>
+    </div>
+    <script>
+    (function () {
+      document.querySelectorAll('[data-tw-box]:not([data-ready])').forEach(function (box) {
+        box.setAttribute('data-ready', '1');
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const list = box.querySelector('.tw-list');
+        const pairs = [];
+        const items = Array.from(list.children);
+        const hello = items.shift().textContent;
+        while (items.length >= 2) pairs.push([items.shift().textContent, items.shift().textContent]);
+        let seen = false;
+        new IntersectionObserver(function (e) { seen = e[0].isIntersecting; }, { threshold: 0.3 }).observe(box);
+        function wait(ms) {  // counts only while the box is on screen
+          return new Promise(function (done) {
+            let left = ms;
+            const t = setInterval(function () {
+              if (!box.isConnected) { clearInterval(t); return; }
+              if (seen && !document.hidden) left -= 100;
+              if (left <= 0) { clearInterval(t); done(); }
+            }, 100);
+          });
+        }
+        function bubble(kind, text) {
+          const b = document.createElement('div');
+          b.className = 'tw-msg ' + kind + ' tw-in';
+          b.textContent = text;
+          list.appendChild(b);
+          return b;
+        }
+        async function play() {
+          for (;;) {
+            list.textContent = '';
+            bubble('tw-a', hello);
+            for (const pair of pairs) {
+              await wait(700);
+              const q = bubble('tw-q', '');
+              for (const ch of pair[0]) { q.textContent += ch; await wait(55); }
+              await wait(600);
+              const dots = bubble('tw-a tw-typing', '');
+              for (let k = 0; k !== 3; k++) dots.appendChild(document.createElement('span'));
+              await wait(1400);
+              dots.remove();
+              bubble('tw-a', pair[1]);
+              await wait(2600);
+              if (!box.isConnected) return;
+            }
+            await wait(3000);
+            if (!box.isConnected) return;
+          }
+        }
+        play();
+      });
+    })();
+    </script>""")
+
+
+def render_feature_row(proj: dict, flip: bool = False) -> None:
+    """One featured project (PLAN.md Milestone 4 part A): the preview box beside the text, the box on the
+    left, or on the right when flip. On phones the box is always on top."""
     media = portfolio_media.for_project(proj.get("media", ""))
-    if media.images:
-        with st.container(key=f"proj_cover_{proj['media']}"):
-            st.image(str(media.images[0]), width="stretch",
-                     alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
-    part = (f'<div class="proj-part"><b>My part:</b> {html.escape(media.my_part)}</div>' if media.my_part else "")
     domain = proj.get("domain", "")
     colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
-    accent, bg = colors["accent"], colors["bg"]
-    tag_style = f"background:{bg};color:{accent};border:1px solid {accent}33;"  # the colour names the area
-    chips = "".join(f'<span class="proj-chip">{html.escape(t.strip())}</span>'
-                    for t in proj["stack"].split(",") if t.strip())
-    links = "".join(f'<a class="proj-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
-                    f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
-                    for text, url in (("Open on GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url)
-    links = f'<div class="proj-links">{links}</div>' if links else ""
-    st.html(
-        f"""
-        <div class="proj-card">
-            <div class="proj-main">
-                <span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>
-                <div class="proj-title">{html.escape(proj['name'])}</div>
-                <div class="proj-summary">{html.escape(proj['summary'])}</div>
-                {part}
-            </div>
-            <div class="proj-side">
-                <div class="proj-side-label">Built with</div>
-                <div class="proj-chips">{chips}</div>
-                {links}
-            </div>
-        </div>
-        """
-    )
-    if len(media.images) > 1 or media.clips:
-        with st.expander("More pictures and clips"):  # not a popover: design pins those to the corner
-            for image in media.images[1:]:
-                text = portfolio_media.caption(image)
-                st.image(str(image), caption=text or None, width="stretch", alt=text or proj["name"])
-            for clip in media.clips:
-                st.video(str(clip), alt=portfolio_media.caption(clip) or proj["name"])
+    tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
+    rows = []
+    if media.my_part:
+        rows.append(("My part", f'<p class="feat-part">{html.escape(media.my_part)}</p>'))
+    tools = " · ".join(f"<span>{html.escape(t.strip())}</span>" for t in proj["stack"].split(",") if t.strip())
+    rows.append(("Built with", f'<p class="feat-tools">{tools}</p>'))
+    body = "".join(f'<div class="feat-row-item"><div class="feat-label">{label}</div>{value}</div>'
+                   for label, value in rows)
+    links = [(text, url) for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url]
+    link_html = "".join(f'<a class="feat-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
+                        f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
+                        for text, url in links)
+    text_html = (f'<div class="feat-text"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
+                 f'<h3 class="feat-title">{html.escape(proj["name"])}</h3>'
+                 f'<p class="feat-summary">{html.escape(proj["summary"])}</p>{body}'
+                 + (f'<div class="feat-links">{link_html}</div>' if link_html else "") + "</div>")
+    side = "flip" if flip else "plain"
+    with st.container(key=f"feat_{side}_{proj['media']}"):
+        box_col, text_col = st.columns([1.25, 1] if not flip else [1, 1.25], gap="large", vertical_alignment="center")
+        if flip:
+            box_col, text_col = text_col, box_col
+        with box_col:
+            _feature_box(proj, media)
+        with text_col:
+            st.html(text_html)
 
 
 def render_section(anchor: str, eyebrow: str, title: str, text: str = "") -> None:
