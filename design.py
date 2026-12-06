@@ -1434,7 +1434,7 @@ _LOOP_JS = """
 (function () {
   // The silent loops in the project boxes: no player buttons, playing only while on screen (saves the
   // visitor's data and battery); a click opens a bigger panel over the page (the page stays visible behind
-  // a light shade) with the player's buttons: play, pause, seek, sound, full screen. Esc, the close button
+  // a light shade) with the player's buttons: play, pause, seek, sound (no full-screen button). Esc, the close button
   // or a click on the shade closes it. With reduced motion the loops stay still, with the buttons.
   // Checked again every 1.5 s, as Streamlit redraws the page. A newer copy of this script replaces an
   // older one still running in an open tab (2026-12-06: an old copy kept running after an update).
@@ -1453,6 +1453,7 @@ _LOOP_JS = """
     ".loop-box{position:relative;background:#fff;border-radius:22px;padding:14px;box-shadow:0 24px 70px rgba(24,24,27,.28);" +
     "max-width:min(1100px,94vw);max-height:92vh;box-sizing:border-box;display:flex}" +
     ".loop-box video{display:block;max-width:100%;max-height:calc(92vh - 28px);border-radius:12px;background:#000}" +
+    ".loop-box video::-webkit-media-controls-fullscreen-button{display:none}" +
     ".loop-box.tall video{height:min(820px,calc(92vh - 28px));width:auto}" +
     ".loop-box.wide video{width:min(1072px,calc(94vw - 28px));height:auto}" +
     ".loop-close{position:absolute;top:-14px;right:-14px;width:36px;height:36px;border-radius:50%;border:1px solid #E4E4E7;" +
@@ -1500,6 +1501,8 @@ _LOOP_JS = """
     const big = document.createElement("video");
     big.src = v.currentSrc || v.src;
     big.controls = true; big.playsInline = true; big.loop = true; big.muted = true;
+    big.setAttribute("controlslist", "nofullscreen");  // the panel is the big view: no full-screen button (owner)
+    big.disablePictureInPicture = true;
     big.currentTime = v.currentTime || 0;
     const close = document.createElement("button");
     close.className = "loop-close";

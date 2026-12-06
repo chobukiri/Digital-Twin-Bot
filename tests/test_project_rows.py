@@ -164,5 +164,6 @@ def test_a_click_opens_the_loop_in_a_bigger_panel():
     script = design._LOOP_JS
     assert "requestFullscreen" not in script  # a panel over the page, not full screen (owner, 2026-12-06)
     assert "loop-shade" in script and "big.controls = true" in script  # the player's buttons in the panel
+    assert "nofullscreen" in script  # no full-screen button in the panel (owner, 2026-12-06)
     assert '"Escape"' in script and "closePanel" in script  # Esc, the close button or the shade closes it
     assert "const VERSION" in script and "window.__loopStop()" in script  # a newer copy replaces an old one in an open tab
