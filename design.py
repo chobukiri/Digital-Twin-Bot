@@ -1812,7 +1812,13 @@ def render_scroll_character_script():
         [data-testid="stPopoverButton"] [data-testid="stMarkdownContainer"] {
             position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
         }
-        [data-testid="stPopoverButton"] [data-testid="stIconMaterial"] { font-size: 2rem !important; color: #FFFFFF; }
+        /* The robot in the exact middle of the circle (owner, 2026-12-06): the hidden label and arrow beside it
+           still took room and pushed it off centre. */
+        [data-testid="stPopoverButton"] { position: relative !important; }
+        [data-testid="stPopoverButton"] [data-testid="stIconMaterial"] { font-size: 2rem !important; color: #FFFFFF;
+            position: absolute !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%);
+            width: 1em !important; height: 1em !important; line-height: 1 !important; margin: 0 !important;
+            display: flex !important; align-items: center; justify-content: center; }
         [data-testid="stPopoverButton"] > div > [aria-hidden="true"] { display: none !important; }  /* the arrow */
 
         /* ── The chat panel inside the 🤖 popover (app.py `_twin_panel`) ── */
