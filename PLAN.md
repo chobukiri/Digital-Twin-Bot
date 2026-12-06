@@ -232,9 +232,22 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-06, end of day; Showreel merged, hidden until items)
+## Next steps (as of 2026-12-06, end of day; Showreel merged, hidden until items; text trimmed)
 
-**NEXT SESSION START HERE.** All code is pushed and merged: `main` = `twin-console` (48ce384, late 2026-12-06).
+**NEXT SESSION START HERE.** All code is pushed and merged: `main` = `twin-console` (fc239ab, end of 2026-12-06).
+**Last of 2026-12-06 (pushed, merged, pinned guide refreshed):** the AR app has no Unity any more (title
+"AR Automotive Customizer (iOS)", with "(iOS)" joined to "Customizer" by a non-breaking space; no Unity in Built with
+or the summary); Escape From Mutation's summary is just "Single-player third-person shooter lab escape game."; the
+"My part" label is now **"Remark"** (the file is still `my_part.txt`); shorter text all over the page, same meaning
+(hero intro, section subtitles, four project summaries, resume cards and safety note, mini-game, footer note, email
+box; the chat's own messages unchanged); a long project title (over 22 characters, class `long`) stays on one line
+and shrinks with its column (`cqi`). **Showreel idle hint:** when the monitor is on screen (at least half of it, or
+half the window) showing the tiles and nobody scrolls, points, types or watches for 5 s, the glass drop glides to
+the next two folders and back with a purple "‹ Pick a folder ›" under the bar, again every 12 s; any action cuts it
+short; it never changes the folder and comes back whenever the visitor is idle again (a first version that stopped
+for good after a folder click looked broken to the owner). Checked in Chrome with Playwright (`playwright-core` in
+the scratchpad, driving the installed Chrome) at 1280x720, 900x800, 420x850. Possibly open: bot facts that still
+mention a Unity port of the AR app (the owner can check them in the dashboard). Tests: 1257 Python + 85 Deno.
 **Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
 Customizer, Digital Twin Bot, Escape From Mutation; box left / right / left; box on top on phones; roomy gaps), the
 bot's chat box that types itself, "My part" for the 3 big projects (owner's words), no filter bar, and "More
