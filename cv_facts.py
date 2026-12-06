@@ -54,7 +54,7 @@ CV_FACTS: tuple[CvFact, ...] = (
     CvFact("vr-driving", ("arvr",), "projects",
            "Gui built an immersive first-person VR driving simulation in Unity (C#) for the Meta Quest 2: at first it was "
            "driven entirely with the Quest controllers, then Gui reworked the controls for a Logitech G29 steering wheel "
-           "and pedals; it has no public repository yet.", target=19),
+           "and pedals; its code is on Gui's GitHub as VR-Racing-Simulation.", target=19),
     CvFact("dmt-showcase", ("arvr",), "experience",
            "Gui exhibited the VR driving simulation at the DMT Showcase 2025, running live demos and guiding visitors "
            "through hands-on trials with the Meta Quest 2 and the steering wheel."),

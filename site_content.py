@@ -71,7 +71,7 @@ PROJECTS = [
             "Driving simulation with a real steering wheel and pedals, vehicle handling "
             "and responsive camera feedback."
         ),
-        "repo": None,
+        "repo": "https://github.com/chobukiri/VR-Racing-Simulation",
     },
     {
         "name": "The Forest Promise (AR Storybook)",
