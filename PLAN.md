@@ -246,6 +246,12 @@ bar** any more; a **"More projects" card opens a panel over the page** (`st.dial
 title; X, Escape or a click outside closes it) laid out like a big row: the showcase (loop, else first picture,
 else placeholder) beside the full summary, My part, Built with and links, then the other pictures and clips; a
 click anywhere on a card opens it (an invisible button over the card, "See details →"; the links stay on top).
+**Fixed 2026-12-06 (owner's screenshot): the aquarium's bubbles jammed in the corners.** They were placed while the
+tank was still growing (too short), all squeezed at the top, and a pile pressed into a corner never moved again.
+Now `init` waits until the tank's size is steady for 6 frames, a resize moves the bubbles with it, and bubbles push
+each other softly apart before they touch (`ROOM`, 34 px), so they spread over the tank. Checked in Edge over
+DevTools: positions sampled every second, all moving and spread out. **The panel** is wider (up to 1,320 px), the
+showcase bigger (1.65 : 1), 4.5rem between showcase and text, each detail under its label, more room inside.
 Still to do in part A: the test loops when the owner sends the raw videos (ffmpeg: ask first); pausing loops off
 screen (IntersectionObserver) and the reduced-motion play button come with the loops.
 

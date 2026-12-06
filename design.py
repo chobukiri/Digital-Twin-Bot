@@ -522,8 +522,18 @@ def apply_styles():
         [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img {
             width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; object-fit: cover;
             box-shadow: 0 14px 34px rgba(38, 28, 56, 0.10); border: 1px solid rgba(24, 24, 27, 0.06); }
-        [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 3rem; }
-        div[role="dialog"]:has([class*="st-key-panel_"]) { width: min(1100px, 94vw); max-width: none; }
+        [class*="st-key-panel_"] { padding: 1.2rem 0.6rem 1.6rem 0.6rem; }
+        [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 4.5rem; }
+        [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img { border-radius: 20px; }
+        div[role="dialog"]:has([class*="st-key-panel_"]) { width: min(1320px, 95vw); max-width: none; }
+        /* In the panel, each detail sits under its label (like a list of short entries), roomier */
+        [class*="st-key-panel_"] .feat-summary { font-size: 1.15rem; line-height: 1.65; margin-bottom: 1.4rem; }
+        [class*="st-key-panel_"] .feat-row-item { grid-template-columns: 1fr; gap: 0.55rem; padding: 1.15rem 0; }
+        [class*="st-key-panel_"] .feat-links { padding-top: 1.2rem; }
+        @media (max-width: 640px) {
+            [class*="st-key-panel_"] { padding: 0.4rem 0 1rem 0; }
+            [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 1.6rem; }
+        }
         .mini-link:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 3px; border-radius: 4px; }
 
         /* Resume cards: the project cards' look, the bottom rows level with each other */
@@ -693,7 +703,11 @@ _BUBBLES_JS = """
   // who ask for reduced motion, and nothing moves while the box is off screen.
   function init(root) {
     if (root.dataset.ready) return;
-    if (root.clientHeight < 40 || root.clientWidth < 40) {  // styles not applied yet: try again
+    // Wait until the tank has its final size (it grows while the page settles): bubbles placed in a
+    // half-open tank all started squeezed at the top and stayed jammed in the corners (2026-12-06).
+    const size = root.clientWidth + "x" + root.clientHeight;
+    if (root.clientHeight < 120 || root.clientWidth < 120 || size !== root._size || (root._same = (root._same || 0) + 1) < 6) {
+      if (size !== root._size) { root._size = size; root._same = 0; }
       requestAnimationFrame(() => init(root));
       return;
     }
@@ -723,6 +737,7 @@ _BUBBLES_JS = """
                x: clamp(((i % cols) + 0.5) * W / cols, r, W - r),
                y: clamp((Math.floor(i / cols) + 0.5) * F / rows, r, F - r) };
     });
+    let lw = W, lf = F;  // the size the bubbles were spread over; a resize moves them with it
     const place = (b) => { b.el.style.transform = "translate(" + (b.x - b.r) + "px," + (b.y - b.r) + "px)"; };
 
     // The fish: a heading that turns slowly towards a target heading, mostly level.
@@ -940,6 +955,7 @@ _BUBBLES_JS = """
         root.classList.toggle("paused", !visible);  // the plants, rays and tails rest too
       }).observe(root);
     }
+    const ROOM = 34;  // the gap bubbles like to keep between them
     function step(now) {
       if (!root.isConnected) return;  // Streamlit replaced the hero: this loop ends
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -948,6 +964,10 @@ _BUBBLES_JS = """
       if (visible) {
         feed(dt, now);
         W = root.clientWidth; H = root.clientHeight; F = floorOf();
+        if ((W !== lw || F !== lf) && lw > 0 && lf > 0) {  // the tank changed size: keep the spread
+          for (const b of bs) if (!b.drag) { b.x *= W / lw; b.y *= F / lf; }
+          lw = W; lf = F;
+        }
         for (const b of bs) {
           if (b.drag) continue;
           b.x += b.vx * dt; b.y += b.vy * dt;
@@ -983,8 +1003,14 @@ _BUBBLES_JS = """
           for (let j = i + 1; j < bs.length; j++) {
             const a = bs[i], b = bs[j];
             const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.r + b.r + 3;
-            if (d >= min) continue;
+            if (d >= min + ROOM) continue;
             const nx = dx / d, ny = dy / d, overlap = min - d;
+            if (!reduce) {  // a soft push apart before they touch, so they spread out and never jam in a corner
+              const k = (min + ROOM - d) * 1.2 * dt;
+              if (!a.drag) { a.vx -= nx * k; a.vy -= ny * k; }
+              if (!b.drag) { b.vx += nx * k; b.vy += ny * k; }
+            }
+            if (overlap <= 0) continue;
             const wa = a.drag ? 0 : (b.drag ? 1 : 0.5), wb = b.drag ? 0 : (a.drag ? 1 : 0.5);
             a.x -= nx * overlap * wa; a.y -= ny * overlap * wa;
             b.x += nx * overlap * wb; b.y += ny * overlap * wb;
@@ -1412,7 +1438,7 @@ def _project_panel(media_name: str) -> None:
         return
     media = portfolio_media.for_project(media_name)
     with st.container(key=f"panel_{media_name}"):
-        box_col, text_col = st.columns([1.25, 1], gap="large", vertical_alignment="center")
+        box_col, text_col = st.columns([1.65, 1], gap="large", vertical_alignment="center")
         with box_col:
             _feature_box(proj, media)
         with text_col:
