@@ -234,7 +234,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-12-06, end of day)
 
-**NEXT SESSION START HERE.** All code is pushed to `twin-console` (late 2026-12-06: the AR test loop page work, not yet merged to `main`).
+**NEXT SESSION START HERE.** All code is pushed and merged: `main` = `twin-console` (48ce384, late 2026-12-06).
 **Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
 Customizer, Digital Twin Bot, Escape From Mutation; box left / right / left; box on top on phones; roomy gaps), the
 bot's chat box that types itself, "My part" for the 3 big projects (owner's words), no filter bar, and "More
