@@ -190,8 +190,8 @@ def test_past_three_cards_a_more_card_browses_the_others(assets, db, monkeypatch
     at = _run()
     keys = [b.key for b in at.button]
     assert "open_more" in keys and not any(f"open_{p['media']}" in keys for p in extra)  # no own card
-    card = _html(at).split('class="mini-card more-card"', 1)[1].split("</div>", 1)[0]
-    assert "More projects" in card and "+5" not in card and "Extra Project" not in card  # only the words (owner, 2026-12-06)
+    card = _html(at).split('class="mini-card more-card"', 1)[1].split("</h3>", 1)[0] + "</h3>"
+    assert "More projects" in card and "Browse them" in _html(at) and "+5" not in card and "Extra Project" not in card  # only the words (owner, 2026-12-06)
     at.button(key="open_more").click().run()
     assert not at.exception and "Extra Project 1" in _html(at) and "1 of 5" in _html(at)
     assert at.button(key="more_prev").disabled and not at.button(key="more_next").disabled
