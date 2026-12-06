@@ -66,8 +66,8 @@ CV_FACTS: tuple[CvFact, ...] = (
            "Animal Crossing-style mechanics, where Gui programmed custom character controllers and the camera tracking "
            "(X/Z movement and Y-axis elevation)."),
     CvFact("efm-part", ("game", "arvr"), "projects",
-           "In Escape From Mutation, Gui programmed core gameplay with Blueprints, including the gun mechanics, "
-           "boss encounters and keycard puzzles."),
+           "In Escape From Mutation, Gui took part in programming some of the core gameplay with Blueprints, including "
+           "the gun mechanics, boss encounters and keycard puzzles, and helped design the levels."),
     CvFact("efm-part-more", ("arvr",), "projects",
            "For Escape From Mutation, Gui also built button-triggered moving platforms and pause/resume sequences, "
            "set up Enhanced Input for player movement, and added randomized footstep sounds with Animation Notifies."),
