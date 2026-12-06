@@ -258,7 +258,7 @@ updated 2026-12-06, the owner cleared the chat to come back for the build). In o
    only, never pushed.
 2. **Claude, while waiting (only on the owner's yes):** the parts that need no video: the 3 big rows in the owner's
    order with placeholder boxes, the Digital Twin Bot chat box, the "More projects" cards; first a mock-up of the
-   first row (1366 px and a phone) for approval, then the rest. Before cutting loops: ffmpeg is NOT installed on the
+   first row (1366 px and a phone) for approval, then the rest. Before cutting loops: ffmpeg is installed (2026-12-06, `pip install imageio-ffmpeg`; use `imageio_ffmpeg.get_ffmpeg_exe()`, it is not on PATH); was: not installed on the
    PC (checked 2026-12-06); ask the owner, then `pip install imageio-ffmpeg` (a bundled ffmpeg, no system change) or
    `winget install Gyan.FFmpeg`.
 3. Test loops from the raw videos (local only), shown on http://localhost:8599/; tests and an Edge check;
