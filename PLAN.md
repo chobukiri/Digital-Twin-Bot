@@ -251,7 +251,7 @@ tank was still growing (too short), all squeezed at the top, and a pile pressed 
 Now `init` waits until the tank's size is steady for 6 frames, a resize moves the bubbles with it, and bubbles push
 each other softly apart before they touch (`ROOM`, 34 px), so they spread over the tank. Checked in Edge over
 DevTools: positions sampled every second, all moving and spread out. **The panel** is wider (up to 1,320 px), the
-showcase bigger (1.65 : 1), 4.5rem between showcase and text, each detail under its label, more room inside.
+showcase bigger (1.65 : 1), 4.5rem between showcase and text, each detail under its label, more room inside. Then (owner): the text starts level with the showcase's top (1.1rem below it), so the area label is in the same place in every panel, with 1.3rem under it. sql/27 run by the owner and checked live 2026-12-06: the host is saved every 15 s; a second computer name would be refused.
 Still to do in part A: the test loops when the owner sends the raw videos (ffmpeg: ask first); pausing loops off
 screen (IntersectionObserver) and the reduced-motion play button come with the loops.
 

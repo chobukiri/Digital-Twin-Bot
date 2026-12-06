@@ -527,12 +527,15 @@ def apply_styles():
         [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img { border-radius: 20px; }
         div[role="dialog"]:has([class*="st-key-panel_"]) { width: min(1320px, 95vw); max-width: none; }
         /* In the panel, each detail sits under its label (like a list of short entries), roomier */
+        [class*="st-key-panel_"] .feat-text { padding-top: 1.1rem; }  /* a little below the showcase's top edge */
+        [class*="st-key-panel_"] .proj-domain-tag { margin-bottom: 1.3rem; }
         [class*="st-key-panel_"] .feat-summary { font-size: 1.15rem; line-height: 1.65; margin-bottom: 1.4rem; }
         [class*="st-key-panel_"] .feat-row-item { grid-template-columns: 1fr; gap: 0.55rem; padding: 1.15rem 0; }
         [class*="st-key-panel_"] .feat-links { padding-top: 1.2rem; }
         @media (max-width: 640px) {
             [class*="st-key-panel_"] { padding: 0.4rem 0 1rem 0; }
             [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 1.6rem; }
+            [class*="st-key-panel_"] .feat-text { padding-top: 0; }
         }
         .mini-link:focus-visible { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 3px; border-radius: 4px; }
 
@@ -1438,7 +1441,8 @@ def _project_panel(media_name: str) -> None:
         return
     media = portfolio_media.for_project(media_name)
     with st.container(key=f"panel_{media_name}"):
-        box_col, text_col = st.columns([1.65, 1], gap="large", vertical_alignment="center")
+        # The text starts level with the showcase's top, so the area label is in the same place in every panel.
+        box_col, text_col = st.columns([1.65, 1], gap="large", vertical_alignment="top")
         with box_col:
             _feature_box(proj, media)
         with text_col:
