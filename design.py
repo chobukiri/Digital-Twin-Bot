@@ -1450,18 +1450,19 @@ _LOOP_JS = """
   style.textContent =
     ".loop-shade{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;" +
     "background:rgba(24,24,27,.42);padding:24px;box-sizing:border-box;animation:loop-in .18s ease-out}" +
-    ".loop-box{position:relative;background:#fff;border-radius:22px;padding:14px;box-shadow:0 24px 70px rgba(24,24,27,.28);" +
-    "max-width:min(1100px,94vw);max-height:92vh;box-sizing:border-box;display:flex}" +
-    ".loop-box video{display:block;max-width:100%;max-height:calc(92vh - 28px);border-radius:12px;background:#000}" +
+    ".loop-box{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(24,24,27,.32);" +
+    "max-width:min(1100px,94vw);max-height:92vh;display:flex;background:#000}" +
+    ".loop-box video{display:block;max-width:100%;max-height:92vh;background:#000}" +
     ".loop-box video::-webkit-media-controls-fullscreen-button{display:none}" +
-    ".loop-box.tall video{height:min(820px,calc(92vh - 28px));width:auto}" +
-    ".loop-box.wide video{width:min(1072px,calc(94vw - 28px));height:auto}" +
-    ".loop-close{position:absolute;top:-14px;right:-14px;width:36px;height:36px;border-radius:50%;border:1px solid #E4E4E7;" +
-    "background:#fff;color:#18181B;font:500 20px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(24,24,27,.18)}" +
-    ".loop-close:hover{background:#F4F1FF;color:#4F35C7}" +
-    ".loop-close:focus-visible{outline:2px solid #6D4AFF;outline-offset:2px}" +
+    ".loop-box.tall video{height:min(820px,92vh);width:auto}" +
+    ".loop-box.wide video{width:min(1100px,94vw);height:auto}" +
+    ".loop-close{position:absolute;top:12px;right:12px;z-index:1;width:34px;height:34px;border-radius:50%;" +
+    "border:1px solid rgba(255,255,255,.28);background:rgba(24,24,27,.55);color:#fff;font:400 20px/1 system-ui,sans-serif;" +
+    "cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}" +
+    ".loop-close:hover{background:rgba(24,24,27,.8)}" +
+    ".loop-close:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
     "@keyframes loop-in{from{opacity:0}to{opacity:1}}" +
-    "@media (max-width:640px){.loop-shade{padding:16px}.loop-close{top:-10px;right:-10px}}" +
+    "@media (max-width:640px){.loop-shade{padding:16px}}" +
     "@media (prefers-reduced-motion:reduce){.loop-shade{animation:none}}";
   document.head.appendChild(style);
   const io = new IntersectionObserver(function (entries) {

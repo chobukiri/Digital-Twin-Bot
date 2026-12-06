@@ -67,7 +67,7 @@ design.render_scroll_character_script()
 
 # --- PROJECTS ---
 design.render_section("projects", "Projects", "Things I've built",
-                      "Games, AR apps and mobile and web tools. Open a smaller project for its details.")
+                      "Games, AR apps and mobile and web tools.")
 # No filter bar (owner, 2026-12-06): the featured projects as big rows in the owner's order, the box swapping
 # sides (Milestone 4), then the others as compact cards that open a panel.
 big = [p for name in FEATURED for p in PROJECTS if p["media"] == name]
