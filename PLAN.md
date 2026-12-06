@@ -286,7 +286,7 @@ All of 2026-12-03 is pushed and `main` = `twin-console` (dba989b).
 2. **Owner content (the most useful thing now, interviewers see it first):** screenshots and "My part" per project (`assets/README.md`; FPS-Mutation first), each "My part" also saved as a public fact; **video links** (owner, 2026-12-01: will send them later; Google Drive "Anyone with the link", Viewer, or YouTube unlisted: one `video.txt` per project gives the **Watch the video** button, or one folder link for all; Claude checks each opens without signing in and shows the change before pushing. The bot gets no access to the Drive); **three CVs first** (the Resume section says "Coming soon" three times): `assets/cv/gui-shi-jun-game.pdf`, `...-ARVR.pdf` (the AR / VR card, was "Software development"), `...-general.pdf`, the website versions without phone number, address, IC number or referees, shown to Claude **before** they are pushed (public repository). The owner was also advised to put the site's address in the CVs' header and a line about the site under the Digital Twin project.
 3. **Owner actions** above (old keys; `main` is merged, 2026-12-01), and `python tools/post_discord_guide.py --post` to refresh the pinned guide (updated in place; last done 2026-12-02 late, with Feedback in message 2).
 4. **Milestone 3 goes on** (the small fixes are done): M3.4, M3.5, M3.6 in that order. All questions are answered ("Open questions: answered"). All built and live (2026-12-01). Still open: the owner content above.
-5. **Then:** ~~the cleanup~~, ~~the owner dashboard~~ (done 2026-12-01), ~~the redesign~~ (2026-12-02), ~~the hero aquarium~~ (live 2026-12-02), ~~three CVs~~, ~~Feedback~~ (2026-12-02); next: the owner's content (screenshots, "My part", videos), then **fish food** for the aquarium (see "Fish food", planned), then the recommendations in "Recommendations (2026-12-02)"; later the Pi 400 ("Later").
+5. **Then:** ~~the cleanup~~, ~~the owner dashboard~~ (done 2026-12-01), ~~the redesign~~ (2026-12-02), ~~the hero aquarium~~ (live 2026-12-02), ~~three CVs~~, ~~Feedback~~ (2026-12-02); next: the owner's content (screenshots, "My part", videos), then **fish food** for the aquarium (see "Fish food", planned), then the recommendations in "Recommendations (2026-12-02)"; later the bot on the old laptop ("Later"; was the Pi 400).
 6. **After every change:** `python -m pytest` (offline, includes the leak test), `npx --yes deno@2 test tests/deno/` if the edge function changed, then `python tools/run_question_list.py` (live: the 20 questions plus the security checks). After an edge function change: `python tools/build_power_switch.py`, the owner pastes `supabase/dashboard/power-switch.ts` and deploys (**the SQL first**), then `python tools/refresh_live_headers.py`.
 7. **Ways of checking that found real bugs** (worth repeating): run the SQL files in PGlite (`@electric-sql/pglite` in node, with `net.http_post` and `cron.schedule` stubbed); preview the real `app.py` on the test fakes (`tests/conftest.py`) with headless Edge over the DevTools protocol, measuring that only the chat scrolls at 390x844, 1366x768 and 1600x1000; read the cards back from Discord instead of trusting "updated".
 
@@ -581,7 +581,7 @@ Found on the way, not fixed: `--scroll-bob` and `--scroll-progress` always stay 
 - **Done (2026-12-03):** the game CV's links open https://jun-portfolio.streamlit.app/ and the LinkedIn page (checked in the PDF). The AR / VR CV was re-exported smaller (0.19 MB) with Maya and Blender in its skills. Was: **Game CV link:** check that the "CLICK HERE" button in `gui-shi-jun-game.pdf` opens https://jun-portfolio.streamlit.app/.
 - **Done (2026-12-03, built, not pushed):** a 22nd CV card `ar-app-blender` (cv_facts.py): Gui modelled the swappable car parts in Blender and merged them onto existing car models, not the car models themselves; `!cv` posts it. Test question `ar-parts`.
 - **Done (2026-12-03, built, not pushed):** "I specialize" in `site_content.ABOUT` (a non-breaking space): line 1 now ends at "media." on 1280-1920 px (checked in Edge), phones unchanged, same words. Was: **Hero line break:** the first line of the intro ends on a lone "I" on a laptop; "I specialize" could become "Specializing" or the sentences could be reordered if it bothers the owner.
-- **SQL re-runs:** running all `sql/` files twice in a row fails at sql/12 (a later file changed one of its functions' return types). Each file is still safe to re-run on its own in order; note it if a fresh database is ever needed (e.g. the Pi move).
+- **SQL re-runs:** running all `sql/` files twice in a row fails at sql/12 (a later file changed one of its functions' return types). Each file is still safe to re-run on its own in order; note it if a fresh database is ever needed.
 - **Live checks for Feedback:** press **Done**, **Reopen** and **Delete…** once on a real card, and send one from a phone.
 
 ### Ideas (proposed by Claude 2026-11-30, not decided)
@@ -946,15 +946,42 @@ Decisions confirmed by the owner: **option A**, a local-only dashboard.
 
 ## Later (after Milestone 2)
 
-- **Move the Discord bot to a Raspberry Pi 400 (decided by the owner 2026-12-01, when they have bought it).** The site stays on Streamlit; only the bot moves, so the laptop can be closed or taken out. Chosen: the Cytron Pi 400 kit, **UK layout and PSU** (4 GB RAM, 15 W supply, microSD, mouse, micro-HDMI cable, book; seen at RM422.40) plus a network cable to the router. No display needed: SSH from the laptop, the TV as a backup; Tailscale only if the terminal is needed from outside. The owner is new to the Pi and Linux: guide them step by step. Steps:
-  1. Raspberry Pi OS Lite (64-bit) with Raspberry Pi Imager (user, SSH on); wired to the router; update it; SSH keys only. No port forwarding: the bot only connects out.
-  2. Clone the repository, a virtual environment, `requirements.txt`. **Check first** that the pinned versions install on its Python (3.13 expected; the laptop has 3.15) and that all tests pass there. `.env` is copied by hand (scp), never through GitHub; file rights 600.
-  3. A systemd service: starts at boot (after the network is up), runs `python main_bot.py --foreground`, starts again after a crash. Decide what **Restart** and **Quit completely** do under it (today Restart starts a copy with `launcher.launch_background`, made for Windows; under systemd the program should exit and be started again, and Quit should stay off).
-  4. Already skipped outside Windows: `power_events` (sleep and shutdown notices) and the background start in `launcher.main`. The clock-jump check must not turn the bot off when the Pi sets its clock at boot (it has no clock battery): wait for time sync.
-  5. Words that say "the PC": `/bot` (edge function), panel, notices, the Discord guide. `bot.log` is rotated already (1 MB, 3 files), fine for an SD card.
-  6. Move: Quit on the laptop, copy `.env`, start on the Pi, check `/bot status`, a visitor question, the cards, Restart, pulling the plug. **Never both at once**: the single-instance lock only works per computer, so add a check in `bot_status` (refuse to start while another copy was seen in the last minute).
-  7. Updates: `git pull` and a service restart, by hand. Keep the laptop able to run it as a spare.
-  Turn off, `start bot` and `/bot start` work unchanged. Other options looked at: Pi 5 (RM635-725 with parts), a rented server (RM20-25 a month).
+- **Move the Discord bot to the owner's spare old laptop (owner, 2026-12-06; replaces the Raspberry Pi 400 plan of
+  2026-12-01, the Pi is not being bought).** Windows 10 / 11, 8 GB RAM, old. The site stays on Streamlit; only the
+  bot moves, so the main PC can be shut down or taken out. 8 GB is plenty: the bot uses about 100-200 MB.
+  **Roles (owner's choice):** the main PC stays where the work happens (Claude Code, edits, tests, commit and
+  push). The old laptop only **runs** the bot and keeps a copy of the code from GitHub by **pulling** it; it never
+  edits or pushes, so the two copies can't clash. GitHub is the backup of the code; Supabase already holds the data.
+  **Never on GitHub** (the repository is public and its history keeps everything): `.env`, `config.py`, the raw and
+  test videos (`_raw/`, `loop-test.*`), anything private. Back those up by hand (USB stick or private Google Drive),
+  not by git. An old disk can fail, so the laptop is never the only copy of anything.
+  **When (owner, 2026-12-06):** the laptop needs fixing first, so the move itself is the very last step. Until
+  then Claude builds the parts that need no laptop on the main PC (the "never both at once" check of step 6 and
+  `update_bot.bat` of step 7), tested here, so the move is only steps 1-6 by hand.
+  Because it is Windows, everything works as today: `start_bot.bat`, sleep and shutdown notices, Restart, Quit,
+  `/bot start`. Steps (Claude guides the owner one at a time, with screenshots):
+  1. **Prepare the laptop:** Windows updates; Settings > Power: never sleep while plugged in, closing the lid does
+     nothing; plugged in all the time (look at the battery: a swollen battery must come out; use the maker's
+     charge limit if it has one); Wi-Fi or a cable to the router. Remove programs it doesn't need (faster start).
+  2. **Install:** Python (the same version as the main PC, 3.15; check that `requirements.txt` installs) and Git for
+     Windows. Cloning and pulling a public repository needs no GitHub login.
+  3. **Get the code:** `git clone https://github.com/chobukiri/Digital-Twin-Bot` and use the `main` branch (the
+     tested one); `pip install -r requirements.txt`; `python -m pytest` must pass there too.
+  4. **`.env` by USB stick** (never GitHub, chat or email); delete it from the stick afterwards.
+  5. **Start by itself:** Task Scheduler, "At log on" runs `start_bot.bat`, and Windows signs in by itself after a
+     restart (so a Windows Update restart brings the bot back). Check that the clock-jump check does not turn the bot
+     off after a restart or a long sleep.
+  6. **Move:** Quit on the main PC first, then start on the laptop; check `/bot status`, a visitor question, the
+     cards, Restart, and pulling the power plug (it should come back). **Never both at once:** the single-instance lock
+     (`launcher.py`, a local port) only works per computer, so add a check: refuse to start while another copy was
+     seen online in the last minute (status in Supabase), and say where it runs.
+  7. **Updates:** on the main PC "commit and push" (and merge to main); on the laptop `git pull`, then Restart in
+     Discord. Claude can add `update_bot.bat` (pull + restart in one double-click).
+  8. **Words:** the notices, the panel, `/bot` and the Discord guide say "the PC"; still true (a laptop is a PC),
+     maybe name it ("the bot laptop") so the owner knows which one.
+  9. The owner dashboard (`start_dashboard.bat`) can run on either computer; it needs `.env` (admin key), so only
+     where `.env` is.
+  Earlier options: Raspberry Pi 400 (dropped 2026-12-06), Pi 5, a rented server (RM20-25 a month).
 
 - Backup and export (`!export`)
 - Fact history (`!history <id>`)
