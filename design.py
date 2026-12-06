@@ -450,11 +450,31 @@ def apply_styles():
             background: #0B0B0F !important; border-radius: 34px !important; border: 7px solid #18181B !important;
             box-shadow: 0 24px 54px rgba(38, 28, 56, 0.20), 0 2px 6px rgba(38, 28, 56, 0.08) !important;
         }
+        /* Phone screenshots (owner, 2026-12-06): in a project's showcase, one at a time with < > (.phone-car), each whole
+           in a thin dark phone frame on the soft background; a card shows none of them. */
+        /* Taller than the usual 16:10 box, so the screen is big enough to read (owner, 2026-12-06) */
+        .phone-car, [class*="st-key-panel_"] .phone-car { aspect-ratio: auto !important; height: min(680px, 74vh); }
+        @media (max-width: 640px) { .phone-car, [class*="st-key-panel_"] .phone-car { height: min(560px, 68vh); } }
+        .phone-car { position: relative; display: flex !important; align-items: center; justify-content: center;
+            padding: 22px 0 44px 0; box-sizing: border-box; background: linear-gradient(135deg, #EFE9FB 0%, #F7EEF4 55%, #F9F1F0 100%) !important; }
+        .phone-car .car-view { height: 100%; display: flex; justify-content: center; }
+        .phone-car .car-shot, [class*="st-key-panel_"] .phone-car .car-shot, [class*="st-key-feat_"] .phone-car .car-shot {
+            height: 100% !important; width: auto !important; aspect-ratio: auto !important; object-fit: contain !important;
+            border-radius: 16px !important; border: 3px solid #18181B !important; background: #fff; display: block;
+            box-shadow: 0 12px 28px rgba(38, 28, 56, 0.18) !important; padding: 0 !important; }
+        .phone-car .car-shot[hidden] { display: none !important; }
+        .car-nav { position: absolute; top: 46%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%;
+            border: 1px solid rgba(24, 24, 27, 0.08); background: rgba(255, 255, 255, 0.92); color: #4F35C7; font-size: 26px;
+            line-height: 1; cursor: pointer; box-shadow: 0 6px 16px rgba(38, 28, 56, 0.14); display: grid; place-items: center; padding: 0 0 3px 0; }
+        .car-nav:hover:not(:disabled) { background: #fff; color: #6D4AFF; }
+        .car-nav:disabled { opacity: 0.35; cursor: default; }
+        .car-nav:focus-visible { outline: 2px solid #6D4AFF; outline-offset: 2px; }
+        .car-prev { left: 6%; } .car-next { right: 6%; }
+        .car-count { position: absolute; bottom: 3%; left: 0; right: 0; text-align: center; font-size: 0.9rem; font-weight: 600; color: #52525B; }
         /* A wide recording fills its box edge to edge: no light frame around it (owner, 2026-12-06) */
         [class*="st-key-wideloop_"] video { object-fit: cover !important; padding: 0 !important; background: #0B0B0F !important; }
         [class*="st-key-panel_"] [class*="st-key-phoneloop_"] video { height: min(520px, 62vh) !important; }
         @media (max-width: 640px) { [class*="st-key-phoneloop_"] video { height: min(480px, 62vh) !important; border-radius: 28px !important; } }
-        [class*="st-key-feat_"] video, [class*="st-key-panel_"] video { cursor: zoom-in; }
         video:fullscreen { object-fit: contain !important; border: 0 !important; border-radius: 0 !important; padding: 0 !important; background: #000 !important; cursor: auto; }
         .feat-empty {
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem;
@@ -1339,7 +1359,8 @@ def render_compact_cards(projects: list[dict]) -> None:
                         f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
                         for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url)
         with column, st.container(height="stretch", key=f"mini_{proj['media']}"):
-            if media.images:
+            # Phone screenshots give the card no cover (owner, 2026-12-06): they show in its panel, one at a time.
+            if media.images and not portfolio_media.picture_is_tall(media.images[0]):
                 st.image(str(media.images[0]), width="stretch",
                          alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
             st.html(f'<div class="mini-card"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
@@ -1390,7 +1411,10 @@ def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
         tall = portfolio_media.is_tall(loop)  # a phone recording: a phone-shaped box that it fills
         with st.container(key=f"{'phone' if tall else 'wide'}loop_{proj['media']}"):
             st.video(str(loop), autoplay=True, muted=True, loop=True,
-                     alt=f"{proj['name']}: a short silent preview. Click to watch it full screen.")
+                     alt=f"{proj['name']}: a short silent preview.")
+        return
+    if media.images and portfolio_media.picture_is_tall(media.images[0]):  # phone screens: one at a time, < >
+        st.html(_phone_carousel(proj, media.images), unsafe_allow_javascript=True)
         return
     if media.images:  # a still picture until the loop exists
         st.image(str(media.images[0]), width="stretch",
@@ -1399,6 +1423,55 @@ def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
     st.html(f'<div class="feat-box feat-empty" role="img" aria-label="{html.escape(proj["name"], quote=True)}: '
             f'preview coming soon"><span class="feat-play" aria-hidden="true"></span>'
             f'<span class="feat-soon">Preview coming soon</span></div>')
+
+
+def _phone_carousel(proj: dict, images: list[Path]) -> str:
+    """A project's phone screens one at a time in a showcase box (owner, 2026-12-06): < and > (also a swipe or
+    the arrow keys once a button has the focus) and "2 / 9" under the screen. Without scripts only the first
+    shows. No "<" plus a letter in the script (st.html)."""
+    shots = []
+    for i, p in enumerate(images):
+        uri = portfolio_media.thumb_uri(p, 900)
+        if uri:
+            alt = html.escape(f"{proj['name']}: {portfolio_media.caption(p) or 'app screen'} ({i + 1} of {len(images)})", quote=True)
+            shots.append(f'<img class="car-shot" src="{uri}" alt="{alt}"{"" if not shots else " hidden"}>')
+    many = len(shots) > 1
+    nav = ('<button type="button" class="car-nav car-prev" aria-label="Previous screen" disabled>&#8249;</button>'
+           '<button type="button" class="car-nav car-next" aria-label="Next screen">&#8250;</button>'
+           f'<div class="car-count" aria-live="polite">1 / {len(shots)}</div>') if many else ""
+    return (f'<div class="feat-box phone-car" data-car role="group" aria-label="{html.escape(proj["name"], quote=True)}: app screens">'
+            f'<div class="car-view">{"".join(shots)}</div>{nav}</div>' + _CAROUSEL_JS)
+
+
+_CAROUSEL_JS = """<script>
+(function () {
+  document.querySelectorAll('[data-car]:not([data-ready])').forEach(function (box) {
+    box.setAttribute('data-ready', '1');
+    const shots = box.querySelectorAll('.car-shot'), prev = box.querySelector('.car-prev'),
+          next = box.querySelector('.car-next'), count = box.querySelector('.car-count');
+    if (!prev || shots.length === 0) return;
+    let at = 0;
+    function show(i) {
+      at = Math.max(0, Math.min(shots.length - 1, i));
+      shots.forEach(function (s, k) { s.hidden = k !== at; });
+      prev.disabled = at === 0; next.disabled = at === shots.length - 1;
+      count.textContent = (at + 1) + ' / ' + shots.length;
+    }
+    prev.addEventListener('click', function () { show(at - 1); });
+    next.addEventListener('click', function () { show(at + 1); });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); show(at - 1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); show(at + 1); }
+    });
+    let sx = null;
+    box.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') sx = e.clientX; });
+    box.addEventListener('pointerup', function (e) {
+      if (sx === null) return; const dx = e.clientX - sx; sx = null;
+      if (Math.abs(dx) > 40) show(at + (dx > 0 ? -1 : 1));
+    });
+  });
+})();
+</script>"""
 
 
 def _bot_preview_html() -> str:
@@ -1495,41 +1568,20 @@ _LOOP_JS = """
 <script>
 (function () {
   // The silent loops in the project boxes: no player buttons, playing only while on screen (saves the
-  // visitor's data and battery); a click opens a bigger panel over the page (the page stays visible behind
-  // a light shade) with the player's buttons: play, pause, seek, sound (no full-screen button). Esc, the close button
-  // or a click on the shade closes it. With reduced motion the loops stay still, with the buttons.
-  // Checked again every 1.5 s, as Streamlit redraws the page. A newer copy of this script replaces an
-  // older one still running in an open tab (2026-12-06: an old copy kept running after an update).
-  const VERSION = 3;
+  // visitor's data and battery). A click does nothing (owner, 2026-12-06: the bigger panel opened by
+  // accident; it may come back in the Showreel; the panel is in git history, VERSION 3). With reduced
+  // motion the loops stay still, with the buttons. Checked again every 1.5 s, as Streamlit redraws the
+  // page. A newer copy of this script replaces an older one still running in an open tab.
+  const VERSION = 4;
   if (window.__loopWatch === VERSION) return;
   if (typeof window.__loopStop === "function") window.__loopStop();
   window.__loopWatch = VERSION;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PICK = '[class*="st-key-feat_"] video, [class*="st-key-panel_"] video';
   const seen = new WeakSet();
-  let open = null;  // the panel now shown: { shade, source, back }
-  const style = document.createElement("style");
-  style.textContent =
-    ".loop-shade{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;" +
-    "background:rgba(24,24,27,.42);padding:24px;box-sizing:border-box;animation:loop-in .18s ease-out}" +
-    ".loop-box{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 24px 70px rgba(24,24,27,.32);" +
-    "max-width:min(1100px,94vw);max-height:92vh;display:flex;background:#000}" +
-    ".loop-box video{display:block;max-width:100%;max-height:92vh;background:#000}" +
-    ".loop-box video::-webkit-media-controls-fullscreen-button{display:none}" +
-    ".loop-box.tall video{height:min(820px,92vh);width:auto}" +
-    ".loop-box.wide video{width:min(1100px,94vw);height:auto}" +
-    ".loop-close{position:absolute;top:12px;right:12px;z-index:1;width:34px;height:34px;border-radius:50%;" +
-    "border:1px solid rgba(255,255,255,.28);background:rgba(24,24,27,.55);color:#fff;font:400 20px/1 system-ui,sans-serif;" +
-    "cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}" +
-    ".loop-close:hover{background:rgba(24,24,27,.8)}" +
-    ".loop-close:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
-    "@keyframes loop-in{from{opacity:0}to{opacity:1}}" +
-    "@media (max-width:640px){.loop-shade{padding:16px}}" +
-    "@media (prefers-reduced-motion:reduce){.loop-shade{animation:none}}";
-  document.head.appendChild(style);
   const io = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
-      if (reduce || (open && open.source === e.target)) return;
+      if (reduce) return;
       if (e.isIntersecting) e.target.play().catch(function () {}); else e.target.pause();
     });
   }, { threshold: 0.25 });
@@ -1537,69 +1589,17 @@ _LOOP_JS = """
     document.querySelectorAll(PICK).forEach(function (v) {
       v.muted = true; v.playsInline = true; v.loop = true;
       v.controls = reduce;
-      v.title = "Click to watch it bigger";
+      v.disablePictureInPicture = true;
+      v.removeAttribute("title");
       if (seen.has(v)) return;
       seen.add(v);
       if (reduce) { v.autoplay = false; v.pause(); }
       io.observe(v);
     });
   }
-  function closePanel() {
-    if (!open) return;
-    const o = open;
-    open = null;
-    o.big.pause();
-    o.shade.remove();
-    if (!reduce && o.source.isConnected) o.source.play().catch(function () {});
-    if (o.back && o.back.focus) o.back.focus({ preventScroll: true });
-  }
-  function openPanel(v) {
-    const shade = document.createElement("div");
-    shade.className = "loop-shade";
-    shade.setAttribute("role", "dialog");
-    shade.setAttribute("aria-modal", "true");
-    shade.setAttribute("aria-label", "Project video");
-    const box = document.createElement("div");
-    box.className = "loop-box " + (v.videoHeight > v.videoWidth ? "tall" : "wide");
-    const big = document.createElement("video");
-    big.src = v.currentSrc || v.src;
-    big.controls = true; big.playsInline = true; big.loop = true; big.muted = true;
-    big.setAttribute("controlslist", "nofullscreen");  // the panel is the big view: no full-screen button (owner)
-    big.disablePictureInPicture = true;
-    big.currentTime = v.currentTime || 0;
-    const close = document.createElement("button");
-    close.className = "loop-close";
-    close.type = "button";
-    close.setAttribute("aria-label", "Close");
-    close.textContent = "×";
-    close.addEventListener("click", closePanel);
-    shade.addEventListener("click", function (e) { if (e.target === shade) closePanel(); });
-    box.appendChild(big); box.appendChild(close); shade.appendChild(box);
-    document.body.appendChild(shade);
-    v.pause();
-    open = { shade: shade, source: v, big: big, back: v };
-    if (!reduce) big.play().catch(function () {});
-    close.focus({ preventScroll: true });
-  }
-  function onClick(e) {  // one listener for the whole page, so a redrawn video still opens
-    const v = e.target && e.target.closest ? e.target.closest(PICK) : null;
-    if (!v || open) return;
-    e.preventDefault();
-    openPanel(v);
-  }
-  function onKey(e) { if (open && e.key === "Escape") { e.preventDefault(); closePanel(); } }
-  document.addEventListener("click", onClick, true);
-  document.addEventListener("keydown", onKey, true);
   scan();
   const timer = setInterval(scan, 1500);
-  window.__loopStop = function () {
-    clearInterval(timer);
-    io.disconnect();
-    closePanel();
-    style.remove();
-    document.removeEventListener("click", onClick, true);
-    document.removeEventListener("keydown", onKey, true);
-  };
+  window.__loopStop = function () { clearInterval(timer); io.disconnect(); };
 })();
 </script>"""
 
@@ -1649,9 +1649,14 @@ def _project_panel(media_name: str, title: bool = False) -> None:
             _feature_box(proj, media)
         with text_col:
             st.html(_project_text_html(proj, media, title=title))
-        for image in media.images[1:]:
-            text = portfolio_media.caption(image)
-            st.image(str(image), caption=text or None, width="stretch", alt=text or proj["name"])
+        tall = bool(media.images) and portfolio_media.picture_is_tall(media.images[0])
+        if tall:  # phone screens: all in the showcase, one at a time (owner, 2026-12-06: a grid was too messy)
+            if media.loop:
+                st.html(_phone_carousel(proj, media.images), unsafe_allow_javascript=True)
+        else:
+            for image in media.images[1:]:
+                text = portfolio_media.caption(image)
+                st.image(str(image), caption=text or None, width="stretch", alt=text or proj["name"])
         for clip in media.clips:
             st.video(str(clip), alt=portfolio_media.caption(clip) or proj["name"])
 

@@ -13,6 +13,9 @@ slow the page down. How to name and size them: assets/README.md.
 """
 from __future__ import annotations
 
+import base64
+import functools
+import io
 import logging
 import re
 from dataclasses import dataclass, field
@@ -31,7 +34,7 @@ MAX_CLIP_BYTES = 12 * 1024 * 1024
 MAX_LOOP_BYTES = 3 * 1024 * 1024
 LOOP_NAMES = ("loop", "loop-test")  # in this order: the pushed loop wins over the local test one
 MAX_CV_BYTES = 5 * 1024 * 1024
-MAX_IMAGES = 8
+MAX_IMAGES = 12  # was 8; phone screens are small (owner's 9 Expenses Tracker screens, 2026-12-06)
 MAX_PART_CHARS = 600
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 
@@ -109,6 +112,39 @@ def is_tall(path: Path) -> bool:
     """A phone recording held upright: taller than wide."""
     found = video_size(path)
     return bool(found) and found[1] > found[0]
+
+
+def picture_is_tall(path: Path) -> bool:
+    """A phone screenshot held upright: clearly taller than wide (reads only the file's header)."""
+    try:
+        from PIL import Image  # comes with Streamlit
+        with Image.open(path) as im:
+            width, height = im.size
+    except Exception:  # noqa: BLE001 - an unreadable picture is simply not "tall"
+        return False
+    return height > width * 1.3
+
+
+@functools.lru_cache(maxsize=128)
+def _thumb(path_text: str, mtime: float, height: int) -> str:
+    from PIL import Image
+    with Image.open(path_text) as im:
+        im = im.convert("RGB")
+        if im.height > height:
+            im = im.resize((max(1, round(im.width * height / im.height)), height), Image.LANCZOS)
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=86, optimize=True, progressive=True)
+    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+
+
+def thumb_uri(path: Path, height: int) -> str:
+    """A picture made at most `height` px high, as a data: address to put straight in the page (the phone
+    screens of a project, shown side by side in st.html). "" if it can't be read."""
+    try:
+        return _thumb(str(path), path.stat().st_mtime, height)
+    except Exception:  # noqa: BLE001
+        logger.warning("%s could not be read as a picture; not shown.", path.name)
+        return ""
 
 
 def cvs() -> dict[str, Path | None]:

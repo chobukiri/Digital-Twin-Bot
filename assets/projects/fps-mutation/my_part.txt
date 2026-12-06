@@ -1,1 +1,1 @@
-A team of five. I helped program the core gameplay mechanics in Blueprints and design the levels.
+A team of five. I programmed some parts of the core gameplay in Blueprints and helped design the levels.

@@ -1,5 +1,6 @@
 """Milestone 4 part A: the featured projects as big rows, the bot's chat box, the compact cards and the loops."""
 import re
+from pathlib import Path
 
 import pytest
 
@@ -160,12 +161,11 @@ def test_a_tall_loop_gets_the_phone_shaped_box(assets, db, monkeypatch, width, h
     assert f"{kind}_ar-automotive" in seen
 
 
-def test_a_click_opens_the_loop_in_a_bigger_panel():
+def test_a_click_on_a_loop_does_nothing():
+    """Owner, 2026-12-06: the bigger panel opened by accident, so a click no longer opens anything."""
     script = design._LOOP_JS
-    assert "requestFullscreen" not in script  # a panel over the page, not full screen (owner, 2026-12-06)
-    assert "loop-shade" in script and "big.controls = true" in script  # the player's buttons in the panel
-    assert "nofullscreen" in script  # no full-screen button in the panel (owner, 2026-12-06)
-    assert '"Escape"' in script and "closePanel" in script  # Esc, the close button or the shade closes it
+    assert "requestFullscreen" not in script and "loop-shade" not in script and "addEventListener(\"click\"" not in script
+    assert "zoom-in" not in Path(design.__file__).read_text(encoding="utf-8")  # no "click to enlarge" cursor
     assert "const VERSION" in script and "window.__loopStop()" in script  # a newer copy replaces an old one in an open tab
 
 
