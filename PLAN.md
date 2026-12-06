@@ -277,6 +277,12 @@ screen the buttons hide again. Checked in Edge (a click asks for full screen; he
    1366x768 and 390x844 with sample items (local `_preview.py` + `static/showreel/sample-*`, both in
    `.git/info/exclude`). **Next (owner):** look at it, then upload the main videos to YouTube (unlisted) and send
    5-10 items with title, folder and label (gameplay = "3D Games", a map only = "Environment").
+   **Committed, pushed and merged to main 2026-12-06 (623c384)**; still hidden (empty list). Same day, also live:
+   the same gap above every section (216 px desktop, 128 px phone; script-only blocks give back their gap, design.JS_ONLY),
+   the "more projects" card shows only a stacked-cards mark, "More projects" and "Browse them" in the middle (no
+   count, no names), its panel's < > beside "1 of 2" in the middle, the chat button's robot centred, and the bot's
+   chat box says "answers from notes approved by Gui". The local preview `_preview.py` also adds two made-up
+   projects (Demo Test Project, Two) to see the 4th card; they are never on the real site.
 6. **At the very end:** move the bot to the old Windows laptop once it is fixed ("Later", steps 1-6 by hand).
 How to preview: a scratch `preview_app.py` that imports `tests/conftest.py` (fakes) and runs app.py on port 8599;
 screenshots with headless Edge over DevTools. Loops: `imageio_ffmpeg.get_ffmpeg_exe()`, H.264 yuv420p tv range,
