@@ -1278,7 +1278,7 @@ def render_hero(email: str | None = None, showreel: bool = False):
           <div class="hero-center">
             <div class="status-pill"><span class="status-dot" aria-hidden="true"></span>{html.escape(site_content.STATUS_LINE)}</div>
             <h1 class="main-header">Gui Shi Jun</h1>
-            <p class="sub-header">Interactive Game Development · AR/VR · Full-Stack · Video Editing &amp; After Effects</p>
+            <p class="sub-header">Interactive Game Development · AR/VR · Full-Stack · Video Editing</p>
             <p class="hero-desc">{html.escape(site_content.ABOUT)}</p>
             <div class="hero-links">
               {profiles}
