@@ -254,13 +254,13 @@ read from its "tkhd" header, `portfolio_media.video_size` / `is_tall`; container
 `wideloop_<name>`): 9 : 19.5, rounded 34 px, a thin dark frame, up to 560 px high; and **a click on any loop opens it
 full screen** with the player's buttons (`requestFullscreen`, `webkitEnterFullscreen` on iPhone); back from full
 screen the buttons hide again. Checked in Edge (a click asks for full screen; headless Edge itself refuses it). Owner: the click did nothing in a tab opened before the update: an old copy of the script (guard `window.__loopWatch`) kept running and blocked the new one. Now `VERSION` replaces an older copy (`window.__loopStop`), and one click listener on the page catches clicks on redrawn videos; checked with an old copy simulated. **Changed (owner, 2026-12-06):** no full screen any more: a click opens the loop in a **bigger panel over the page** (page visible behind a light shade) with the player's buttons (play, pause, seek, sound; no full-screen button, owner's wish); Esc, the × or a click on the shade closes it (`_LOOP_JS` VERSION 3).
+**More projects past three cards (owner, 2026-12-06):** the card row keeps three cards; from the fourth extra project on, a fourth card "+N more projects" (dashed, lists up to three names) opens one panel, "More projects", that goes through only the extra projects with ‹ › and "2 of 5" (`design._more_panel`, laid out like a card's panel). Today there are exactly three cards, so it does not show yet. To add a project: a new entry in `site_content.PROJECTS` (name, media, domain, stack, summary, repo) and its folder `assets/projects/<media>/`.
+**Video links (owner, 2026-12-06):** main videos go on YouTube (unlisted), one per project, linked as "Watch the video" (`assets/projects/<name>/video.txt`); no Google Drive links on the site.
 **Next, in order, asking before each (updated 2026-12-06, late):**
 **Owner's rule (2026-12-06):** all the project videos are checked on the local site (http://localhost:8599/) only; none goes to the public site until **every** video is final, then they are all pushed together in one update.
-1. **Owner first:** on http://localhost:8599/ (Ctrl + F5), click the AR car's loop: does it open in the bigger panel (Esc, × or a click outside closes it)?
-   It was not confirmed before the chat was cleared. If not: ask which browser, test in a visible window only with
-   the owner's OK (a visible Edge window pops up on their screen).
+1. ~~Owner: check the bigger panel~~ **done 2026-12-06** (owner saw it; then no white frame, × inside the video).
 2. **Owner:** is the AR loop (garage, grey to Ocean Blue) good as the **final** one? If yes, Claude copies it to
-   `loop.mp4` (pushed, live; under 3 MB, it is 113 KB) or cuts a new one from the edited video; the raw video is in
+   `loop.mp4` (kept local until every video is final, see the rule above; it is 113 KB) or cuts a new one from the edited video; the raw video is in
    `_raw/ar-automotive/raw.mp4` (git-ignored).
 3. **Owner:** the edited Escape From Mutation video (path or Drive link) -> a wide 6-10 s test loop the same way
    (it keeps the wide box, the page reads the video's shape).

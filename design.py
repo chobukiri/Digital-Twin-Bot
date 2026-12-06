@@ -533,6 +533,22 @@ def apply_styles():
         [class*="st-key-mini_"]:has(button:focus-visible) { outline: 3px solid rgba(109, 74, 255, 0.45); outline-offset: 3px; }
         .mini-link { position: relative; z-index: 2; }
         .mini-more { font-size: 0.95rem; font-weight: 700; color: #6D4AFF; }
+        /* The fourth card, "+N more projects" (only past three cards): opens the panel with < > */
+        [class*="st-key-mini_more"] { background: #FFFFFF; border: 1px dashed rgba(109, 74, 255, 0.32); }
+        .more-count { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: #6D4AFF; }
+        .more-card .mini-title { margin-top: 0.35rem !important; }
+        .more-names { list-style: none; margin: 0 0 0.7rem 0 !important; padding: 0 !important; color: #52525B; font-size: 0.95rem; line-height: 1.6; }
+        .more-names li { margin: 0 !important; padding: 0 !important; }
+        .more-names li::before { content: "·"; margin-right: 0.45rem; color: #A1A1AA; }
+        /* The < > row on top of the "more projects" panel */
+        .st-key-morenav { gap: 1.1rem !important; margin-bottom: 0.4rem; }
+        .st-key-morenav button { width: 44px; height: 44px; min-height: 44px; border-radius: 50%; padding: 0;
+            border: 1px solid #E4E4E7; background: #FFFFFF; color: #18181B; font-size: 1.5rem; line-height: 1; }
+        .st-key-morenav button:hover:not(:disabled) { border-color: #6D4AFF; color: #4F35C7; background: #F4F1FF; }
+        .st-key-morenav button p { font-size: 1.7rem !important; line-height: 1 !important; margin: -3px 0 0 0 !important; }
+        .st-key-morenav button:disabled { opacity: 0.35; }
+        .more-step { font-size: 0.95rem; font-weight: 600; color: #52525B; min-width: 4.5rem; text-align: center; }
+        div[role="dialog"]:has(.st-key-morenav) { width: min(1320px, 95vw); max-width: none; }
         /* The panel of a "More projects" card: the showcase on top, the details under it */
         [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img {
             width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; object-fit: cover;
@@ -1289,33 +1305,63 @@ def _one_line(text: str) -> str:
 
 
 def render_compact_cards(projects: list[dict]) -> None:
-    """The projects without a big row: small cards, three in a row (stacked on phones). A card shows its
-    first picture, if there is one. A click on a card opens its panel over the page (_project_panel);
-    its links open GitHub or the video."""
+    """The projects without a big row: small cards in one row (stacked on phones). A card shows its first
+    picture, if there is one. A click on a card opens its panel over the page (_project_panel); its links
+    open GitHub or the video. Past three cards (owner, 2026-12-06), the row keeps three and a fourth card,
+    "+N more projects", opens one panel that goes through the others with its < > buttons, so new projects
+    take no more room on the page."""
+    shown, extra = (projects, []) if len(projects) <= 3 else (projects[:3], projects[3:])
     opened = None
-    for start in range(0, len(projects), 3):
-        group = projects[start:start + 3]
-        for column, proj in zip(st.columns(3, gap="medium"), group):
-            media = portfolio_media.for_project(proj.get("media", ""))
-            domain = proj.get("domain", "")
-            colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
-            tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
-            links = "".join(f'<a class="mini-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
-                            f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
-                            for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url)
-            with column, st.container(height="stretch", key=f"mini_{proj['media']}"):
-                if media.images:
-                    st.image(str(media.images[0]), width="stretch",
-                             alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
-                st.html(f'<div class="mini-card"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
-                        f'<h3 class="mini-title">{html.escape(proj["name"])}</h3>'
-                        f'<p class="mini-line">{html.escape(_one_line(proj["summary"]))}</p>'
-                        f'<div class="mini-links"><span class="mini-more" aria-hidden="true">See details →</span>{links}</div></div>')
-                # Over the whole card, so a click anywhere opens the panel; the links stay on top of it.
-                if st.button(f"See details: {proj['name']}", key=f"open_{proj['media']}", type="tertiary"):
-                    opened = proj
+    columns = st.columns(4 if extra else 3, gap="medium")
+    for column, proj in zip(columns, shown):
+        media = portfolio_media.for_project(proj.get("media", ""))
+        domain = proj.get("domain", "")
+        colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
+        tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
+        links = "".join(f'<a class="mini-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
+                        f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
+                        for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url)
+        with column, st.container(height="stretch", key=f"mini_{proj['media']}"):
+            if media.images:
+                st.image(str(media.images[0]), width="stretch",
+                         alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
+            st.html(f'<div class="mini-card"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
+                    f'<h3 class="mini-title">{html.escape(proj["name"])}</h3>'
+                    f'<p class="mini-line">{html.escape(_one_line(proj["summary"]))}</p>'
+                    f'<div class="mini-links"><span class="mini-more" aria-hidden="true">See details →</span>{links}</div></div>')
+            # Over the whole card, so a click anywhere opens the panel; the links stay on top of it.
+            if st.button(f"See details: {proj['name']}", key=f"open_{proj['media']}", type="tertiary"):
+                opened = proj
+    browse = False
+    if extra:
+        with columns[3], st.container(height="stretch", key="mini_more"):
+            names = "".join(f"<li>{html.escape(p['name'])}</li>" for p in extra[:3])
+            rest = f"<li>and {len(extra) - 3} more</li>" if len(extra) > 3 else ""
+            st.html(f'<div class="mini-card more-card"><div class="more-count">+{len(extra)}</div>'
+                    f'<h3 class="mini-title">more project{"s" if len(extra) > 1 else ""}</h3>'
+                    f'<ul class="more-names">{names}{rest}</ul>'
+                    f'<div class="mini-links"><span class="mini-more" aria-hidden="true">Browse them →</span></div></div>')
+            browse = st.button(f"Browse {len(extra)} more projects", key="open_more", type="tertiary")
     if opened is not None:  # outside the cards, so the panel takes none of a card's styling
         _open_project_panel(opened)
+    elif browse:
+        st.session_state["more_at"] = 0
+        st.dialog("More projects", width="large")(_more_panel)(tuple(p["media"] for p in extra))
+
+
+def _more_panel(names: tuple) -> None:
+    """The "+N more projects" card opened: one project at a time, laid out like a card's panel, with
+    < and > buttons and "2 of 5" to go through them. The buttons rerun only the panel."""
+    at = min(max(st.session_state.get("more_at", 0), 0), len(names) - 1)
+
+    def step(by: int) -> None:  # before the panel redraws, so both buttons show the new place
+        st.session_state["more_at"] = at + by
+
+    with st.container(key="morenav", horizontal=True, vertical_alignment="center", horizontal_alignment="center"):
+        st.button("‹", key="more_prev", help="Previous project", disabled=at == 0, on_click=step, args=(-1,))
+        st.html(f'<div class="more-step">{at + 1} of {len(names)}</div>')
+        st.button("›", key="more_next", help="Next project", disabled=at == len(names) - 1, on_click=step, args=(1,))
+    _project_panel(names[at], title=True)
 
 
 def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
@@ -1567,7 +1613,7 @@ def _open_project_panel(proj: dict) -> None:
     st.dialog(proj["name"], width="large")(_project_panel)(proj["media"])
 
 
-def _project_panel(media_name: str) -> None:
+def _project_panel(media_name: str, title: bool = False) -> None:
     """A "More projects" card opened: a panel over the page (closed with X, Escape or a click outside) with
     the showcase on top (loop, else the first picture, else the placeholder), the details under it, then the
     project's other pictures and clips."""
@@ -1581,7 +1627,7 @@ def _project_panel(media_name: str) -> None:
         with box_col:
             _feature_box(proj, media)
         with text_col:
-            st.html(_project_text_html(proj, media, title=False))
+            st.html(_project_text_html(proj, media, title=title))
         for image in media.images[1:]:
             text = portfolio_media.caption(image)
             st.image(str(image), caption=text or None, width="stretch", alt=text or proj["name"])

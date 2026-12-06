@@ -167,3 +167,52 @@ def test_a_click_opens_the_loop_in_a_bigger_panel():
     assert "nofullscreen" in script  # no full-screen button in the panel (owner, 2026-12-06)
     assert '"Escape"' in script and "closePanel" in script  # Esc, the close button or the shade closes it
     assert "const VERSION" in script and "window.__loopStop()" in script  # a newer copy replaces an old one in an open tab
+
+
+def _extra(assets, monkeypatch, count):
+    """count made-up projects past the three cards (the page has exactly three today)."""
+    extra = [{"name": f"Extra Project {i}", "media": f"extra-{i}", "domain": "Game Dev & VR", "stack": "Unity, C#",
+              "summary": f"Made-up project number {i}. Second sentence.", "repo": None} for i in range(1, count + 1)]
+    for p in extra:
+        (assets / "projects" / p["media"]).mkdir(parents=True)
+    monkeypatch.setattr(site_content, "PROJECTS", site_content.PROJECTS + extra)
+    return extra
+
+
+def test_three_cards_and_no_more_card_today(assets, db):
+    at = _run()
+    keys = [b.key for b in at.button]
+    assert "open_more" not in keys and sum(k.startswith("open_") for k in keys if k) == 3
+
+
+def test_past_three_cards_a_more_card_browses_the_others(assets, db, monkeypatch):
+    extra = _extra(assets, monkeypatch, 5)
+    at = _run()
+    keys = [b.key for b in at.button]
+    assert "open_more" in keys and not any(f"open_{p['media']}" in keys for p in extra)  # no own card
+    assert "+5" in _html(at) and "and 2 more" in _html(at)
+    at.button(key="open_more").click().run()
+    assert not at.exception and "Extra Project 1" in _html(at) and "1 of 5" in _html(at)
+    assert at.button(key="more_prev").disabled and not at.button(key="more_next").disabled
+
+
+def _panel_app(names):
+    import design
+    import streamlit as st
+    st.session_state.setdefault("more_at", 0)
+    design._more_panel(names)
+
+
+def test_the_more_panel_steps_with_its_buttons(assets, db, monkeypatch):
+    # In a browser a click inside the panel reruns only the panel; AppTest reruns the whole page, which
+    # closes it, so the panel's own steps are checked here on their own.
+    from streamlit.testing.v1 import AppTest
+    extra = _extra(assets, monkeypatch, 5)
+    at = AppTest.from_function(_panel_app, args=(tuple(p["media"] for p in extra),), default_timeout=30).run()
+    assert not at.exception and "1 of 5" in _html(at) and "Extra Project 1" in _html(at)
+    for i in range(2, 6):
+        at.button(key="more_next").click().run()
+        assert not at.exception and f"Extra Project {i}" in _html(at) and f"{i} of 5" in _html(at)
+    assert at.button(key="more_next").disabled and not at.button(key="more_prev").disabled
+    at.button(key="more_prev").click().run()
+    assert "4 of 5" in _html(at) and "Extra Project 4" in _html(at)
