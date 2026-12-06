@@ -539,6 +539,10 @@ def apply_styles():
         [class*="st-key-mini_more"] { background: #FFFFFF; border: 1px dashed rgba(109, 74, 255, 0.32); }
         .more-count { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: #6D4AFF; }
         .more-card .mini-title { margin-top: 0.35rem !important; }
+        /* The "+N more projects" card: its words in the middle of the card, across and down (owner, 2026-12-06). */
+        [class*="st-key-mini_more"] { justify-content: center; }
+        .more-card { text-align: center; }
+        .more-card .mini-links { justify-content: center; }
         .more-names { list-style: none; margin: 0 0 0.7rem 0 !important; padding: 0 !important; color: #52525B; font-size: 0.95rem; line-height: 1.6; }
         .more-names li { margin: 0 !important; padding: 0 !important; }
         .more-names li::before { content: "·"; margin-right: 0.45rem; color: #A1A1AA; }
@@ -1397,7 +1401,7 @@ def _bot_preview_html() -> str:
                     for q, a in site_content.BOT_PREVIEW)
     return ("""<div class="feat-box tw-box" data-tw-box role="img" aria-label="A preview of the Digital Twin chat: """
             + html.escape(" ".join(f"{q} {a}" for q, a in site_content.BOT_PREVIEW), quote=True) + """">
-      <div class="tw-head" aria-hidden="true"><span class="tw-dot"></span>Digital Twin<span class="tw-sub">answers from approved notes</span></div>
+      <div class="tw-head" aria-hidden="true"><span class="tw-dot"></span>Digital Twin<span class="tw-sub">answers from notes approved by Gui</span></div>
       <div class="tw-list" aria-hidden="true"><div class="tw-msg tw-a">""" + html.escape(site_content.BOT_GREETING) + "</div>" + pairs + """</div>
     </div>
     <script>
