@@ -155,6 +155,7 @@ HTML = """
         <div class="stage">
           <div class="grid" role="tabpanel"></div>
           <div class="glassbar"><div class="chips" role="tablist" aria-label="Folders"><div class="pill" aria-hidden="true"><div class="blob"></div></div></div></div>
+          <div class="hint" aria-hidden="true">&#8249; Pick a folder &#8250;</div>
         </div>
       </div>
       <div class="viewer" role="dialog" aria-modal="false" hidden>
@@ -226,6 +227,11 @@ CSS = """
   transition: transform .35s cubic-bezier(.3,1.6,.5,1), background .25s; }
 .pill.drag .blob { transform: scale(1.14, 1.22); background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(237,231,255,.25));
   box-shadow: 0 10px 26px rgba(79,53,199,.22), inset 0 1px 1px rgba(255,255,255,1), inset 0 -3px 6px rgba(109,74,255,.12); }
+/* The idle hint under the folder bar: shown while the drop glides along the folders by itself. */
+.hint { position: absolute; top: 52px; left: 50%; transform: translate(-50%, -4px); z-index: 2; pointer-events: none;
+  padding: 3px 12px; border-radius: 999px; background: rgba(79,53,199,.92); color: #fff; font: 600 12px/1.4 "Source Sans 3", system-ui, sans-serif;
+  white-space: nowrap; opacity: 0; transition: opacity .35s, transform .35s; box-shadow: 0 6px 16px rgba(79,53,199,.25); }
+.hint.show { opacity: 1; transform: translate(-50%, 0); }
 /* The tiles. */
 .grid { position: absolute; inset: 0; overflow-y: auto; padding: 78px 20px 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 14px; align-content: start; }
 .tile { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -319,7 +325,7 @@ export default function (component) {
   const chipEls = folders.map((f) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = f;
     b.setAttribute("role", "tab");
-    b.onclick = () => { if (suppress) { suppress = false; return; } choose(f, true); };
+    b.onclick = () => { if (suppress) { suppress = false; return; } learned(); choose(f, true); };
     chipsEl.appendChild(b); return b;
   });
   function place(el, animate) {
@@ -345,7 +351,7 @@ export default function (component) {
   chipsEl.onpointerdown = (e) => {  // hold the chosen folder to drag the drop
     const held = e.target.closest && e.target.closest(".chip");
     if (!held || held !== chipEls[folders.indexOf(current)]) return;
-    e.preventDefault(); chipsEl.setPointerCapture(e.pointerId); pill.classList.add("drag"); chipsEl.classList.add("dragging");
+    learned(); e.preventDefault(); chipsEl.setPointerCapture(e.pointerId); pill.classList.add("drag"); chipsEl.classList.add("dragging");
     const start = e.clientX, x0 = pillX, max = chipsEl.scrollWidth - pill.offsetWidth; let moved = false;
     chipsEl.onpointermove = (ev) => {
       const dx = ev.clientX - start; if (Math.abs(dx) > 3) moved = true;
@@ -362,8 +368,43 @@ export default function (component) {
   };
   chipsEl.onkeydown = (e) => {
     const i = folders.indexOf(current), j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -1;
-    if (j >= 0 && j < folders.length) { e.preventDefault(); choose(folders[j], true); chipEls[j].focus(); }
+    if (j >= 0 && j < folders.length) { e.preventDefault(); learned(); choose(folders[j], true); chipEls[j].focus(); }
   };
+
+  // The idle hint (owner, 2026-12-06): while the monitor is on screen, showing the tiles, and nobody scrolls,
+  // points, types or watches for a few seconds, the drop glides along the next folders and back by itself,
+  // with a small "Pick a folder" under the bar. It never changes the folder; any action cuts it short, and
+  // it comes back whenever the visitor is idle again (owner: not "once", 2026-12-06).
+  const hint = $(".hint"), IDLE_MS = 5000, AGAIN_MS = 12000;
+  let onScreen = false, hintTimer = null, hintRun = 0;
+  function learned() { cancelHint(); }
+  function cancelHint() {
+    clearTimeout(hintTimer); hint.classList.remove("show");
+    if (hintRun) { hintRun = 0; const el = chipEls[folders.indexOf(current)]; chipEls.forEach((c) => c.classList.toggle("on", c === el)); place(el, false); }
+  }
+  function armHint(ms) { clearTimeout(hintTimer); if (folders.length > 1) hintTimer = setTimeout(runHint, ms || IDLE_MS); }
+  function activity() { cancelHint(); armHint(); }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function runHint() {
+    if (!onScreen || home.hidden || document.hidden) { armHint(); return; }
+    const run = hintRun = Date.now(), i = folders.indexOf(current);
+    const path = [i + 1, i + 2].filter((k) => k < folders.length);
+    if (!path.length) path.push(i - 1);  // the last folder is chosen: peek to the left instead
+    hint.classList.add("show");
+    for (const k of path.concat([i])) {
+      await wait(reduce ? 900 : 650); if (hintRun !== run) return;
+      const el = chipEls[k]; chipEls.forEach((c) => c.classList.toggle("on", c === el)); place(el, !reduce);
+      chipsEl.scrollTo({ left: el.offsetLeft - (chipsEl.clientWidth - el.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
+    }
+    await wait(1600); if (hintRun !== run) return;
+    hintRun = 0; hint.classList.remove("show"); armHint(AGAIN_MS);
+  }
+  const seen = new IntersectionObserver((es) => { const e = es[es.length - 1]; onScreen = e.isIntersecting && e.intersectionRect.height >= Math.min(e.boundingClientRect.height, window.innerHeight) * .5; if (onScreen) armHint(); else cancelHint(); },
+                                        { threshold: [0, .25, .5, .75, 1] });
+  seen.observe($(".monitor"));
+  ["pointerdown", "pointermove", "wheel", "keydown"].forEach((t) => parentElement.addEventListener(t, activity, { passive: true }));
+  grid.addEventListener("scroll", activity, { passive: true });
+  window.addEventListener("scroll", activity, { passive: true });
 
   function drawGrid() {
     grid.replaceChildren(...items.filter((i) => current === "All" || i.folder === current).map((i) => {
@@ -499,7 +540,9 @@ export default function (component) {
   }
   document.addEventListener("keydown", onKey, true);
   const stop = () => { clearInterval(timer); clearTimeout(startCheck); clearTimeout(idle); if (yt) { try { yt.destroy(); } catch (e) {} yt = null; }
-    document.removeEventListener("keydown", onKey, true); };
+    document.removeEventListener("keydown", onKey, true);
+    hintRun = 0; clearTimeout(hintTimer); seen.disconnect(); window.removeEventListener("scroll", activity);
+    ["pointerdown", "pointermove", "wheel", "keydown"].forEach((t) => parentElement.removeEventListener(t, activity)); };
   parentElement.__srStop = stop;
   viewer.hidden = true; player.hidden = true; home.hidden = false;
   drawGrid(); requestAnimationFrame(() => choose(current, false));
@@ -518,7 +561,7 @@ def render(shown: list[dict]) -> None:
     if not shown:
         return
     design.render_section("showreel", "Showreel", "Work on screen",
-                          "Videos and pictures from games, AR and VR, 3D and design. Pick a folder.")
+                          "Games, AR and VR, 3D and design. Pick a folder.")
     _COMPONENT(data={"items": shown, "folders": list(FOLDERS)}, key="showreel")
 
 

@@ -12,22 +12,21 @@ LENGTH = "12+ weeks"
 CORE_LANGUAGES = ["C#", "C++", "Python", "Swift", "SQL"]
 # "I specialize": a space that never breaks, so a line never ends on a lone "I" (laptops, 2026-12-03).
 ABOUT = (
-    "A final-year Digital Media Technology student at Xiamen University Malaysia, focusing on game "
-    "development and interactive media. I specialize in building immersive digital experiences with "
-    "Unity and Unreal Engine, and have developed interactive 3D environments and AR mobile applications. "
-    "Curious how something was built? My Digital Twin (bottom right) is happy to walk you through "
-    "any of my projects."
+    "Final-year Digital Media Technology student at Xiamen University Malaysia, focused on game "
+    "development and interactive media. I build immersive experiences in Unity and Unreal Engine, "
+    "from interactive 3D environments to AR mobile apps. Curious how something was built? "
+    "Ask my Digital Twin (bottom right) about any project."
 )
 
 PROJECTS = [
     {
-        "name": "AR Automotive Customizer (iOS & Unity)",
+        "name": "AR Automotive Customizer (iOS)",  # a space that never breaks: "(iOS)" stays beside "Customizer"
         "media": "ar-automotive",  # its folder in assets/projects
         "domain": "AR & Spatial",
-        "stack": "Swift, SwiftUI, ARKit, RealityKit, Blender USDZ / Unity",
+        "stack": "Swift, SwiftUI, ARKit, RealityKit, Blender USDZ",
         "summary": (
             "Interactive car customization app with real-time part swaps, live budget calculation "
-            "and technical glossaries. A cross-platform Unity port was explored as well."
+            "and technical glossaries."
         ),
         "repo": "https://github.com/chobukiri/AR-iOS-Automotive-Application",
     },
@@ -37,7 +36,7 @@ PROJECTS = [
         "domain": "Game Dev & VR",
         "stack": "Unreal Engine 5, Blueprints, Combat & Boss Mechanics",
         "summary": (
-            "Three-level single-player third-person shooter lab-escape game with gun and knife combat, built with a five-person team."
+            "Single-player third-person shooter lab escape game."
         ),
         "repo": "https://github.com/chobukiri/FPS-Mutation",
     },
@@ -47,8 +46,8 @@ PROJECTS = [
         "domain": "Mobile & Full-Stack",
         "stack": "Flutter, Dart, SQLite (sqflite), flutter_map / OpenStreetMap",
         "summary": (
-            "Cross-platform expense tracker with local SQLite persistence, monthly/category "
-            "filtering, OpenStreetMap location picking, and audio feedback."
+            "Cross-platform expense tracker with local SQLite storage, month and category filters, "
+            "OpenStreetMap location picking and sound cues."
         ),
         "repo": "https://github.com/chobukiri/Expenses-Tracker-",
     },
@@ -58,8 +57,8 @@ PROJECTS = [
         "domain": "Mobile & Full-Stack",
         "stack": "Python, Streamlit, Discord.py, Supabase",
         "summary": (
-            "Portfolio assistant that answers visitors from approved notes, with a Discord console for "
-            "managing facts, chats and job scopes, backed by Supabase."
+            "Portfolio assistant that answers visitors from approved notes, run from a Discord console "
+            "and backed by Supabase."
         ),
         "repo": "https://github.com/chobukiri/Digital-Twin-Bot",
     },
@@ -69,8 +68,8 @@ PROJECTS = [
         "domain": "Game Dev & VR",
         "stack": "Unity, C#, Logitech G29 Steering Wheel",
         "summary": (
-            "Driving simulation integrating physical steering wheel and pedal input with "
-            "vehicle handling and responsive camera feedback."
+            "Driving simulation with a real steering wheel and pedals, vehicle handling "
+            "and responsive camera feedback."
         ),
         "repo": None,
     },
@@ -80,8 +79,8 @@ PROJECTS = [
         "domain": "AR & Spatial",
         "stack": "Unity, AR",
         "summary": (
-            "AR storybook made by a team of three. Scan a card and the story plays; an interaction "
-            "menu lets you play a mini-game or go to the next page."
+            "AR storybook by a team of three. Scan a card to play the story, then pick a mini-game "
+            "or the next page."
         ),
         "repo": None,
     },
@@ -112,12 +111,12 @@ PROFILE_LINKS = [
 # key is in its file name, any case (gui-shi-jun-ARVR.pdf -> arvr); any other PDF counts as "general".
 # (key, small label above, card title, one line under it)
 CV_KINDS = [
-    ("game", "For game studios", "Game development", "Unity, Unreal Engine 5, multiplayer and the games I have built."),
-    ("arvr", "For AR / VR teams", "AR / VR development", "ARKit, RealityKit, Vuforia and Meta Quest, and the immersive projects I have built."),
-    ("general", "For any company", "General", "Education, projects and skills in a classic layout."),
+    ("game", "For game studios", "Game development", "Unity, Unreal Engine 5, multiplayer and my games."),
+    ("arvr", "For AR / VR teams", "AR / VR development", "ARKit, RealityKit, Vuforia, Meta Quest and my immersive projects."),
+    ("general", "For any company", "General", "Education, projects and skills, classic layout."),
 ]
 # Shown under the resume cards and under the chat's resume buttons.
-CV_SAFE_NOTE = "Safe to download: each resume is just a PDF file, nothing else."
+CV_SAFE_NOTE = "Safe to download: just a PDF file."
 
 # Chip label -> the question it asks. Phrased as full questions so they reach the right facts.
 QUICK_PROMPTS = {

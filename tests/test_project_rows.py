@@ -60,12 +60,12 @@ def test_a_card_opens_its_panel_with_the_full_details(assets, db):
     (assets / "projects" / "forest-promise" / "my_part.txt").write_text("I drew the pages.", encoding="utf-8")
     (assets / "projects" / "forest-promise" / "01-cover.png").write_bytes(PNG)
     at = _run()
-    assert "Scan a card and the story plays" not in _html(at)  # a card shows only the first sentence
+    assert "Scan a card to play the story" not in _html(at)  # a card shows only the first sentence
     assert "I drew the pages." not in _html(at)
     at.button(key="open_forest-promise").click().run()
     assert not at.exception
     text = _html(at)
-    assert "Scan a card and the story plays" in text and "I drew the pages." in text
+    assert "Scan a card to play the story" in text and "I drew the pages." in text
     assert len(at.image) == 2  # the card's cover and the panel's showcase
 
 

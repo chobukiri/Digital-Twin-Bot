@@ -467,10 +467,12 @@ def apply_styles():
             border-left: 17px solid #6D4AFF; border-top: 11px solid transparent; border-bottom: 11px solid transparent;
         }
         .feat-soon { font-size: 0.95rem; font-weight: 600; color: #71717A; letter-spacing: 0.01em; }
-        .feat-text { display: flex; flex-direction: column; align-items: flex-start; }
+        .feat-text { display: flex; flex-direction: column; align-items: flex-start; container-type: inline-size; }
         .feat-title { font-size: clamp(1.8rem, 2.6vw, 2.35rem) !important; font-weight: 700 !important;
                       letter-spacing: -0.03em; line-height: 1.15 !important; color: #18181B;
                       margin: 0.8rem 0 0.6rem 0 !important; padding: 0 !important; }
+        /* A long title stays on one line (owner, 2026-12-06): it shrinks with its column (cqi) instead of wrapping. */
+        .feat-title.long { white-space: nowrap; font-size: min(clamp(1.8rem, 2.6vw, 2.35rem), 7.3cqi) !important; }
         .feat-summary { font-size: 1.12rem; color: #52525B; line-height: 1.6; margin: 0 0 1.1rem 0; }
         .feat-row-item { width: 100%; padding: 0.95rem 0; border-top: 1px solid rgba(24, 24, 27, 0.09);
                          display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 1rem; }
@@ -1207,7 +1209,7 @@ def _email_box(email: str) -> str:
         <dialog class="email-box" aria-label="Email Gui">
           <div class="email-head"><b>Email Gui</b>
             <button type="button" class="email-close" data-email-close aria-label="Close">✕</button></div>
-          <p class="email-note">Thank you for getting in touch! Gui will be glad to hear from you.</p>
+          <p class="email-note">Thanks for getting in touch!</p>
           <div class="email-row">
             <input class="email-text" type="text" readonly value="{safe}" aria-label="Gui's email address">
             <button type="button" class="email-copy" data-email-copy>Copy</button>
@@ -1305,7 +1307,7 @@ def render_hero(email: str | None = None, showreel: bool = False):
 
 def render_stat_row(repo_count: int, lang_count: int):
     stats = [(str(repo_count), "GitHub repos"), (str(lang_count), "Core languages"),
-             (site_content.AVAILABLE_FROM, "Internship available from"), (site_content.LENGTH, "Internship length")]
+             (site_content.AVAILABLE_FROM, "Available from"), (site_content.LENGTH, "Internship length")]
     st.html('<div class="stat-row">' + "".join(
         f'<div class="stat-card"><div class="stat-number">{html.escape(num)}</div>'
         f'<div class="stat-label">{html.escape(label)}</div></div>' for num, label in stats) + "</div>")
@@ -1466,13 +1468,13 @@ def _bot_preview_html() -> str:
 
 def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = True) -> str:
     """The text of a big row or a project panel: the area, the name (not in a panel, which has it on top),
-    the summary, My part and Built with between hairlines, then the links."""
+    the summary, Remark and Built with between hairlines, then the links."""
     domain = proj.get("domain", "")
     colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
     tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
     rows = []
     if media.my_part:
-        rows.append(("My part", f'<p class="feat-part">{html.escape(media.my_part)}</p>'))
+        rows.append(("Remark", f'<p class="feat-part">{html.escape(media.my_part)}</p>'))
     tools = " · ".join(f"<span>{html.escape(t.strip())}</span>" for t in proj["stack"].split(",") if t.strip())
     rows.append(("Built with", f'<p class="feat-tools">{tools}</p>'))
     body = "".join(f'<div class="feat-row-item"><div class="feat-label">{label}</div>{value}</div>'
@@ -1481,7 +1483,7 @@ def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = T
     link_html = "".join(f'<a class="feat-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
                         f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
                         for text, url in links)
-    heading = f'<h3 class="feat-title">{html.escape(proj["name"])}</h3>' if title else ""
+    heading = f'<h3 class="feat-title{" long" if len(proj["name"]) > 22 else ""}">{html.escape(proj["name"])}</h3>' if title else ""
     return (f'<div class="feat-text"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
             f'{heading}<p class="feat-summary">{html.escape(proj["summary"])}</p>{body}'
             + (f'<div class="feat-links">{link_html}</div>' if link_html else "") + "</div>")
@@ -1671,7 +1673,7 @@ def render_resume(cvs: dict[str, Path | None]) -> None:
     """The resume section: one card per kind of resume (site_content.CV_KINDS), side by side, each with
     a download button for its PDF in assets/cv, or "Coming soon" until there is one."""
     render_section("resume", "Resume", "My resume",
-                   "Three versions. Pick the one closest to the role.")
+                   "Three versions. Pick the closest to the role.")
     for column, (kind, label, title, text) in zip(st.columns(len(site_content.CV_KINDS), gap="medium"),
                                                   site_content.CV_KINDS):
         cv = cvs.get(kind)
@@ -1716,7 +1718,7 @@ def render_chat_cvs(cvs: dict[str, Path | None], best: str | None = None) -> Non
 
 def render_in_progress() -> None:
     st.html('<div class="in-progress"><span class="badge">In progress</span>'
-            '<p>The game isn\'t ready yet. When it is, it will be playable right here.</p></div>')
+            '<p>Not ready yet. It will be playable right here.</p></div>')
 
 
 def render_footer(email: bool = False, showreel: bool = False) -> None:
@@ -1745,8 +1747,8 @@ def render_footer(email: bool = False, showreel: bool = False) -> None:
         <div class="site-foot" role="contentinfo">
           <div class="foot-brand">Gui Shi Jun</div>
           <div class="foot-cols">{cols}</div>
-          <p class="foot-note">The Digital Twin answers only from notes Gui has approved as public. Gui can read the chats,
-          to improve the answers. Questions it can't answer are passed on to Gui.</p>
+          <p class="foot-note">The Digital Twin answers only from notes Gui approved as public. Gui reads the chats to
+          improve answers and gets any question it can't answer.</p>
           <p class="foot-copy">© {datetime.now().year} Gui Shi Jun. Built with Streamlit, Supabase and Gemini.</p>
         </div>
         <script>

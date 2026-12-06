@@ -69,7 +69,7 @@ design.render_scroll_character_script()
 
 # --- PROJECTS ---
 design.render_section("projects", "Projects", "Things I've built",
-                      "Games, AR apps and mobile and web tools.")
+                      "Games, AR, mobile and web.")
 # No filter bar (owner, 2026-12-06): the featured projects as big rows in the owner's order, the box swapping
 # sides (Milestone 4), then the others as compact cards that open a panel.
 big = [p for name in FEATURED for p in PROJECTS if p["media"] == name]
@@ -86,7 +86,7 @@ showreel.render(reel)
 
 # --- SKILLS ---
 design.render_section("skills", "Skills", "Tools I work with",
-                      "The engines and languages I build with, and the applications around them.")
+                      "Engines, languages and the apps I use.")
 col1, col2 = st.columns(2, gap="large")
 with col1:
     design.render_stack_list("Development stack", [
@@ -109,7 +109,7 @@ design.render_resume(portfolio_media.cvs())
 
 # --- MINI-GAME ---
 design.render_section("play", "Mini-game", "A small game, in progress",
-                      "A playable corner of this site is being built. Until then, browse the projects above.")
+                      "Being built. Until then, browse the projects above.")
 design.render_in_progress()
 
 

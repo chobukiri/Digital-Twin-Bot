@@ -332,6 +332,6 @@ def test_accented_words_match_their_plain_spelling(db):
 
 
 def test_the_hero_intro_never_ends_a_line_on_a_lone_i():
-    """Laptops broke the line after "I" (2026-12-03): a non-breaking space keeps "I specialize" together."""
+    """Laptops broke the line after "I" (2026-12-03): a non-breaking space keeps "I build" together."""
     import site_content
-    assert "I\u00a0specialize" in site_content.ABOUT and "I specialize" not in site_content.ABOUT
+    assert "I\u00a0build" in site_content.ABOUT and "I build" not in site_content.ABOUT

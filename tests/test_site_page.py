@@ -29,13 +29,13 @@ def html(at):
 def test_big_rows_first_in_the_owners_order_then_the_compact_cards(page):
     # A phone shows the columns under each other, so the order in the page is the order there.
     text = html(page)
-    big = [t.replace("&amp;", "&") for t in re.findall(r'class="feat-title">([^<]+)<', text)]
+    big = [t.replace("&amp;", "&") for t in re.findall(r'class="feat-title(?: long)?">([^<]+)<', text)]
     small = [t.replace("&amp;", "&") for t in re.findall(r'class="mini-title">([^<]+)<', text)]
     by_media = {p["media"]: p["name"] for p in site_content.PROJECTS}
     assert big == [by_media[m] for m in site_content.FEATURED]
     assert big[0].startswith("AR Automotive") and big[2] == "Escape From Mutation"  # the owner's name, not the repository's
     assert small == [p["name"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
-    assert text.index('class="feat-title"') < text.index("More projects") < text.index('class="mini-title"')
+    assert text.index('class="feat-title') < text.index("More projects") < text.index('class="mini-title"')
 
 
 def test_the_links_are_in_the_cards_and_the_hero(page):
