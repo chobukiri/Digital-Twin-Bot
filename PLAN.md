@@ -232,7 +232,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-06, end of day)
+## Next steps (as of 2026-12-06, end of day; Showreel merged, hidden until items)
 
 **NEXT SESSION START HERE.** All code is pushed and merged: `main` = `twin-console` (48ce384, late 2026-12-06).
 **Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
@@ -283,6 +283,9 @@ screen the buttons hide again. Checked in Edge (a click asks for full screen; he
    count, no names), its panel's < > beside "1 of 2" in the middle, the chat button's robot centred, and the bot's
    chat box says "answers from notes approved by Gui". The local preview `_preview.py` also adds two made-up
    projects (Demo Test Project, Two) to see the 4th card; they are never on the real site.
+   Later the same day (pushed): the hero subtitle ends "Video Editing" (no After Effects; it stays under Skills),
+   and the project text (description and My part) is justified; the small cards stay left-aligned (narrow, gappy).
+   Tests: 1257 Python + 85 Deno.
 6. **At the very end:** move the bot to the old Windows laptop once it is fixed ("Later", steps 1-6 by hand).
 How to preview: a scratch `preview_app.py` that imports `tests/conftest.py` (fakes) and runs app.py on port 8599;
 screenshots with headless Edge over DevTools. Loops: `imageio_ffmpeg.get_ffmpeg_exe()`, H.264 yuv420p tv range,
