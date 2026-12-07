@@ -6,5 +6,11 @@
   {"title": "Forest Environment (Unity)", "folder": "3D Games & Environment", "label": "Environment",
    "youtube": "https://youtu.be/Yz7ECtQAbd0"},
   {"title": "Mine Universe (2D Animation)", "folder": "Animation", "label": "2D Animation",
-   "youtube": "https://youtu.be/8AMX2qK8QeM"}
+   "youtube": "https://youtu.be/8AMX2qK8QeM"},
+  {"title": "Kitchen Appliances (Maya)", "folder": "3D Models", "label": "3D Model",
+   "pictures": "kitchen-appliances"},
+  {"title": "Tower (Maya)", "folder": "3D Models", "label": "3D Model",
+   "pictures": "tower"},
+  {"title": "3D Character Design (Maya)", "folder": "3D Models", "label": "3D Model",
+   "pictures": "character-design"}
 ]
