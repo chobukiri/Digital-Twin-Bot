@@ -16,5 +16,7 @@
   {"title": "Tower (Maya)", "folder": "3D Models", "label": "3D Model",
    "pictures": "tower"},
   {"title": "3D Character Design (Maya)", "folder": "3D Models", "label": "3D Model",
-   "pictures": "character-design"}
+   "pictures": "character-design"},
+  {"title": "AI Job Market Dashboard (Tableau)", "folder": "Data Visualization", "label": "Tableau",
+   "pictures": "ai-job-market"}
 ]

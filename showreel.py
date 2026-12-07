@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 SHOWREEL = ROOT / "static" / "showreel"
 URL_BASE = "app/static/showreel/"  # how Streamlit serves the static folder (relative: works under any base path)
 # The folder bar's folders, in this order; a folder without items is not shown.
-FOLDERS = ("AR, VR", "3D Games & Environment", "Animation", "3D Models", "Website Design", "App Design")
+FOLDERS = ("AR, VR", "3D Games & Environment", "Animation", "3D Models", "Data Visualization", "Website Design", "App Design")
 MAX_ITEMS = 40
 MAX_PICTURES = 12
 MAX_TITLE = 80
@@ -249,10 +249,10 @@ CSS = """
 .frame { flex: none; width: 100%; height: 100%; display: grid; place-items: center; }
 .frame img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; }
 .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
-  border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.18); color: #fff; font-size: 28px; line-height: 1; padding-bottom: 4px;
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .2s, opacity .2s; }
-.nav:hover:not(:disabled) { background: rgba(255,255,255,.32); }
-.nav:disabled { opacity: .25; cursor: default; }
+  /* dark glass with a light ring: shows on white charts and on dark renders alike */
+  border: 1.5px solid rgba(255,255,255,.7); background: rgba(24,24,27,.58); color: #fff; font-size: 28px; line-height: 1; padding-bottom: 4px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .2s; }
+.nav:hover { background: rgba(109,74,255,.85); }
 .prev { left: 14px; } .next { right: 14px; }
 .vfoot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 22px 16px 12px;
   background: linear-gradient(transparent, rgba(0,0,0,.6)); color: #fff; font-size: 13px; }
