@@ -232,30 +232,57 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-07, late night; Showreel live with 7 items)
+## Next steps (as of 2026-12-08; Showreel live with 10 items, Tableau card live)
 
-**NEXT SESSION START HERE.** Everything is pushed and merged: `main` = `twin-console` (2026-12-07, late night);
-nothing local is waiting. Pinned guide refreshed.
-**Showreel today (`static/showreel/items.json`, 7 items, 5 folders):**
+**NEXT SESSION START HERE.** Everything is pushed and merged: `main` = `twin-console` (2026-12-08);
+nothing local is waiting.
+**Showreel today (`static/showreel/items.json`, 10 items, 6 folders):**
 | Title | Folder | What |
 |---|---|---|
 | AR Automotive Customizer (iOS) | AR, VR | YouTube `5onoFsCAG7A` (also `assets/projects/ar-automotive/video.txt`) |
+| AR Interactive Card (Android, Unity) | AR, VR | YouTube `g0c5OXhVcfg` (Showreel only, no project card; a small AR game) |
 | Unity VR Racing Simulation | AR, VR | YouTube `uQV42qwMGmw` (also `vr-racing/video.txt`) |
+| FPS Player Mechanics Prototype (Unity) | 3D Games & Environment | YouTube `PRrn5k7_OCE` (label "Game"; Showreel only) |
 | Forest Environment (Unity) | 3D Games & Environment | YouTube `Yz7ECtQAbd0` (Showreel only, no project card) |
 | Mine Universe (2D Animation) | Animation | YouTube `8AMX2qK8QeM` (also `mine-universe/video.txt`; song claim possible, plays fine) |
 | Kitchen Appliances (Maya) | 3D Models | 11 pictures `static/showreel/kitchen-appliances/` (grey Arnold renders with a faint "arnold" watermark) |
 | Tower (Maya) | 3D Models | 12 of 15 pictures `static/showreel/tower/` (left out 4, 12, 15: near-copies of 3, 1, 14) |
 | 3D Character Design (Maya) | 3D Models | 3 pictures `static/showreel/character-design/` (front, side, back) |
-Originals: `_raw/3d-models/<name>/` (git-ignored). Pictures made with ffmpeg: `scale='min(1600,iw)':-2`, `-q:v 3`,
-named `01-angle-name.jpg` (the name is the angle's caption; the first is the cover).
+| AI Job Market Dashboard (Tableau) | Data Visualization (new) | 7 pictures `static/showreel/ai-job-market/`: the charts cropped out of the Tableau window (dashboard first), the data table left out |
+Originals: `_raw/3d-models/<name>/` and `_raw/tableau/1.png`-`8.png` (git-ignored). Pictures made with ffmpeg:
+`scale='min(1600,iw)':-2`, `-q:v 3`, named `01-angle-name.jpg` (the name is the angle's caption; the first is the
+cover). Folders (`showreel.FOLDERS`): AR, VR · 3D Games & Environment · Animation · 3D Models · Data Visualization ·
+Website Design · App Design (a folder without items is hidden; the owner skipped App Design: the Expenses Tracker
+screens are already in its panel).
+**2026-12-08 (all pushed, merged):**
+- Showreel pictures **loop**: › on the last goes to the first, ‹ on the first to the last (buttons, keys, swipes).
+  Its ‹ › are dark glass with a white ring (the white glass vanished on white charts), purple under the pointer.
+- **New project "AI Job Market Dashboard (Tableau)"** (`tableau-ai-jobs`, tag **Data & Analytics**, teal `#ECFEFF` /
+  `#0E7490`), behind the fourth "More projects" card (first of two, before The Forest Promise). Built with "Tableau,
+  CSV dataset"; Remark: "My own work. I downloaded a public dataset online, then built every chart and the dashboard
+  myself in Tableau." Its pictures are the owner's **8 full Tableau window screenshots** (proof of own work: shelves,
+  Marks card, data source with 15,000 rows); the dataset's source page is not known. Bot fact **#99** (public).
+- **Picture boxes** (`design._phone_carousel(wide=True)`, `_wide_pictures`): a project with several wide pictures
+  and no loop shows them all in its box, one at a time; ‹, the caption with "3 / 8" and › in a bar **above** the
+  picture (owner). Nothing is stacked under the panel any more. One wide picture stays a still. Panel pictures keep
+  their own shape (were cut to 16:10).
+- **Tap to enlarge** (owner): a click / tap / Enter on a picture in a box (wide or phone) shows it large on a dark
+  background with ‹ ›, keys and swipes; X, Escape or a click beside it closes it, back on the same picture. The large
+  view is put **inside** the open panel: Streamlit's panel blocks a click outside itself and takes it as "close".
+  Videos still do nothing on a click.
+- Escape From Mutation: Built with is "Unreal Engine 5, Blueprints" (no "Combat & Boss Mechanics").
+- Advice given: music in videos only from the YouTube Audio Library (no popular songs: Content ID can block the
+  embed); no how-to videos of the Unity environments needed, at most 3-4 editor screenshots or a short time-lapse.
+- Checks in headless Chrome over the DevTools protocol (scripts in the session scratchpad, not in the repo):
+  `window.__showreel.openVideo(n)` / `openImages(n)` / `next()` / `at()` / `state()`.
 **Rules from today (owner):** no button leads off the site to YouTube: "Watch full video ▶" (big rows and panels
 only, not on small cards, where it wrapped) plays the video in the Showreel; it shows only when that YouTube video
 is in the Showreel. Videos on YouTube are **Unlisted** with embedding allowed. The Showreel player turns captions
 off (`unloadModule("captions")` on play). Before adding a YouTube link, check it with
 `https://www.youtube.com/oembed?url=<link>&format=json` and test real playback in Chrome (`window.__showreel`).
 **Next, in order (owner):**
-1. More Showreel items when ready (videos still being edited; Website / App Design pictures possible). Maybe
-   re-render the kitchen without the Arnold watermark.
+1. More Showreel items when ready (the owner is posting most videos now; Website Design pictures possible). Maybe
+   re-render the kitchen without the Arnold watermark; maybe 3-4 Unity editor screenshots of the forest.
 2. **Checked 2026-12-07: the margins are the same.** Both run Streamlit 1.67.0. Headless Chrome at 1376, 1920 and
    420 px: the page column, its padding and the position of every heading match to the pixel (local vs
    `jun-portfolio.streamlit.app/~/+/`). A difference seen by eye comes from the browser: Chrome keeps a zoom level per
