@@ -256,9 +256,11 @@ off (`unloadModule("captions")` on play). Before adding a YouTube link, check it
 **Next, in order (owner):**
 1. More Showreel items when ready (videos still being edited; Website / App Design pictures possible). Maybe
    re-render the kitchen without the Arnold watermark.
-2. **Open question:** different margins on the local site (Streamlit 1.67) and the live site; not checked yet. First:
-   same window width, 100% zoom, reload after the deploy; then compare the Streamlit version the live site installs
-   (`requirements.txt`) with the local one, and screenshots of the same spot.
+2. **Checked 2026-12-07: the margins are the same.** Both run Streamlit 1.67.0. Headless Chrome at 1376, 1920 and
+   420 px: the page column, its padding and the position of every heading match to the pixel (local vs
+   `jun-portfolio.streamlit.app/~/+/`). A difference seen by eye comes from the browser: Chrome keeps a zoom level per
+   site (localhost and streamlit.app separately), a different window width, or a page caught while still loading.
+   If it shows again: a screenshot of both at the same spot and the zoom (Ctrl+0 resets it).
 3. **Last:** the bot on the owner's old Windows laptop ("Later").
 **Showreel live 2026-12-07 (night):** first item, the AR video on YouTube (unlisted, `5onoFsCAG7A`, 4:25) in
 `static/showreel/items.json` and `assets/projects/ar-automotive/video.txt`. **No link off the site (owner):**
