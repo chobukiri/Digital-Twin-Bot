@@ -177,7 +177,9 @@ def test_a_click_on_a_loop_does_nothing():
     """Owner, 2026-12-06: the bigger panel opened by accident, so a click no longer opens anything."""
     script = design._LOOP_JS
     assert "requestFullscreen" not in script and "loop-shade" not in script and "addEventListener(\"click\"" not in script
-    assert "zoom-in" not in Path(design.__file__).read_text(encoding="utf-8")  # no "click to enlarge" cursor
+    # no "click to enlarge" cursor on a video; only pictures in a box enlarge (owner, 2026-12-08)
+    source = Path(design.__file__).read_text(encoding="utf-8")
+    assert source.count("zoom-in") == 1 and ".car-zoom { cursor: zoom-in; }" in source
     assert "const VERSION" in script and "window.__loopStop()" in script  # a newer copy replaces an old one in an open tab
 
 

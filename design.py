@@ -474,9 +474,9 @@ def apply_styles():
         .car-prev { left: 6%; } .car-next { right: 6%; }
         .car-count { position: absolute; bottom: 3%; left: 0; right: 0; text-align: center; font-size: 0.9rem; font-weight: 600; color: #52525B; }
         /* Wide pictures (owner, 2026-12-08): the 16:10 box, each picture whole and as wide as the box, < > in the
-           bar under it on both sides of the caption, so they never cover the picture */
+           bar above it on both sides of the caption (owner: the bar on top), so they never cover the picture */
         .wide-car, [class*="st-key-panel_"] .wide-car { position: relative; aspect-ratio: 16 / 10; display: flex !important;
-            flex-direction: column; padding: 12px 12px 60px 12px; box-sizing: border-box;
+            flex-direction: column; padding: 60px 12px 12px 12px; box-sizing: border-box;
             background: linear-gradient(135deg, #EFE9FB 0%, #F7EEF4 55%, #F9F1F0 100%) !important; }
         .wide-car .car-view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
         .wide-car .car-shot, [class*="st-key-panel_"] .wide-car .car-shot, [class*="st-key-feat_"] .wide-car .car-shot {
@@ -484,11 +484,33 @@ def apply_styles():
             aspect-ratio: auto !important; object-fit: contain !important; border-radius: 10px !important; display: block;
             border: 1px solid rgba(24, 24, 27, 0.10) !important; box-shadow: 0 10px 24px rgba(38, 28, 56, 0.16) !important; }
         .wide-car .car-shot[hidden] { display: none !important; }
-        .wide-car .car-nav { top: auto; bottom: 9px; transform: none; width: 40px; height: 40px; font-size: 24px; }
+        .wide-car .car-nav { top: 9px; bottom: auto; transform: none; width: 40px; height: 40px; font-size: 24px; }
         .wide-car .car-prev { left: 12px; } .wide-car .car-next { right: 12px; }
-        .wide-car .car-count { bottom: 19px; left: 60px; right: 60px; }
-        @media (max-width: 640px) { .wide-car, [class*="st-key-panel_"] .wide-car { padding: 8px 8px 52px 8px; }
-            .wide-car .car-nav { width: 36px; height: 36px; font-size: 22px; bottom: 7px; } .wide-car .car-count { font-size: 0.8rem; bottom: 16px; } }
+        .wide-car .car-count { top: 19px; bottom: auto; left: 60px; right: 60px; }
+        /* Tap to enlarge (owner, 2026-12-08): a picture of a box, big over the page on a dark background */
+        .car-zoom { cursor: zoom-in; }
+        .car-zoom:focus-visible { outline: 3px solid #6D4AFF !important; outline-offset: 3px; }
+        .car-big { position: fixed; inset: 0; z-index: 2147483000; background: rgba(12, 10, 18, 0.93);
+            display: flex; align-items: center; justify-content: center; padding: 60px 84px 28px 84px; box-sizing: border-box; }
+        .car-big img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; display: block;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); background: #fff; }
+        .car-big-cap { position: absolute; top: 20px; left: 84px; right: 84px; text-align: center; color: #fff;
+            font-size: 0.95rem; font-weight: 600; }
+        .car-big button { position: absolute; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; color: #fff;
+            border: 1.5px solid rgba(255, 255, 255, 0.7); background: rgba(24, 24, 27, 0.6); font-size: 28px; line-height: 1;
+            display: grid; place-items: center; padding: 0 0 3px 0; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+        .car-big button:hover:not(:disabled) { background: rgba(109, 74, 255, 0.9); }
+        .car-big button:disabled { opacity: 0.3; cursor: default; }
+        .car-big button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+        .car-big-prev { left: 18px; top: 50%; transform: translateY(-50%); }
+        .car-big-next { right: 18px; top: 50%; transform: translateY(-50%); }
+        .car-big-close { right: 18px; top: 10px; width: 42px !important; height: 42px !important; font-size: 26px !important; }
+        @media (max-width: 640px) {  /* phones: the picture uses the whole width, < > under it */
+            .car-big { padding: 56px 8px 76px 8px; } .car-big-cap { left: 12px; right: 60px; text-align: left; top: 22px; }
+            .car-big-prev, .car-big-next { top: auto; bottom: 14px; transform: none; }
+            .car-big-prev { left: calc(50% - 60px); } .car-big-next { right: calc(50% - 60px); } }
+        @media (max-width: 640px) { .wide-car, [class*="st-key-panel_"] .wide-car { padding: 52px 8px 8px 8px; }
+            .wide-car .car-nav { width: 36px; height: 36px; font-size: 22px; top: 7px; } .wide-car .car-count { font-size: 0.8rem; top: 16px; } }
         /* A wide recording fills its box edge to edge: no light frame around it (owner, 2026-12-06) */
         [class*="st-key-wideloop_"] video { object-fit: cover !important; padding: 0 !important; background: #0B0B0F !important; }
         [class*="st-key-panel_"] [class*="st-key-phoneloop_"] video { height: min(520px, 62vh) !important; }
@@ -1509,11 +1531,61 @@ _CAROUSEL_JS = """<script>
       if (e.key === 'ArrowLeft') { e.preventDefault(); show(at - 1); }
       if (e.key === 'ArrowRight') { e.preventDefault(); show(at + 1); }
     });
-    let sx = null;
-    box.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') sx = e.clientX; });
+    let sx = null, swiped = false;
+    box.addEventListener('pointerdown', function (e) { swiped = false; if (e.pointerType !== 'mouse') sx = e.clientX; });
     box.addEventListener('pointerup', function (e) {
       if (sx === null) return; const dx = e.clientX - sx; sx = null;
-      if (Math.abs(dx) > 40) show(at + (dx > 0 ? -1 : 1));
+      if (Math.abs(dx) > 40) { swiped = true; show(at + (dx > 0 ? -1 : 1)); }
+    });
+    // Tap to enlarge (owner, 2026-12-08): the picture big over the page, < > and the arrow keys there too;
+    // X, Escape or a click beside the picture closes it, back on the same picture in the box.
+    function big(i) {
+      const ov = document.createElement('div'), img = document.createElement('img'), cap = document.createElement('div');
+      function button(cls, label, text) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = cls;
+        b.setAttribute('aria-label', label); b.textContent = text; return b;
+      }
+      const p = button('car-big-nav car-big-prev', 'Previous picture', '\\u2039'),
+            n = button('car-big-nav car-big-next', 'Next picture', '\\u203a'),
+            x = button('car-big-close', 'Close', '\\u00d7');
+      ov.className = 'car-big'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+      ov.setAttribute('aria-label', (box.getAttribute('aria-label') || 'Picture') + ', large');
+      cap.className = 'car-big-cap'; cap.setAttribute('aria-live', 'polite');
+      ov.append(img, cap, p, n, x);
+      let j = i;
+      function draw(k) {
+        j = Math.max(0, Math.min(shots.length - 1, k));
+        img.src = shots[j].src; img.alt = shots[j].alt;
+        const c = shots[j].getAttribute('data-cap');
+        cap.textContent = (c ? c + ' \\u00b7 ' : '') + (j + 1) + ' / ' + shots.length;
+        p.disabled = j === 0; n.disabled = j === shots.length - 1;
+      }
+      function close() { window.removeEventListener('keydown', key, true); ov.remove(); show(j); next.focus({ preventScroll: true }); }
+      function key(e) {  // first, so the panel under it does not close on Escape
+        const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+        else if (step) { e.preventDefault(); e.stopPropagation(); draw(j + step); }
+        else if (e.key === 'Tab') { e.preventDefault(); x.focus(); }
+      }
+      p.addEventListener('click', function (e) { e.stopPropagation(); draw(j - 1); });
+      n.addEventListener('click', function (e) { e.stopPropagation(); draw(j + 1); });
+      x.addEventListener('click', function (e) { e.stopPropagation(); close(); });
+      ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+      let bx = null;
+      ov.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') bx = e.clientX; });
+      ov.addEventListener('pointerup', function (e) {
+        if (bx === null) return; const dx = e.clientX - bx; bx = null;
+        if (Math.abs(dx) > 40) draw(j + (dx > 0 ? -1 : 1));
+      });
+      window.addEventListener('keydown', key, true);
+      // Inside the open panel, if any: the panel takes a click outside it as "close" and blocks that click.
+      (box.closest('[role="dialog"]') || document.body).appendChild(ov); draw(i); x.focus({ preventScroll: true });
+    }
+    shots.forEach(function (s, k) {
+      s.classList.add('car-zoom'); s.title = 'Click to enlarge';
+      s.addEventListener('click', function () { if (!swiped) big(k); });
+      s.tabIndex = 0; s.setAttribute('role', 'button');
+      s.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); big(k); } });
     });
   });
 })();
