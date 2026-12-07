@@ -503,13 +503,12 @@ export default function (component) {
   });
 
   // The pictures: one item's pictures (e.g. a model's angles) side by side, sliding with < > (buttons,
-  // the arrow keys or a swipe), dots to jump, X or Escape back to the tiles.
+  // the arrow keys or a swipe; past the last picture comes the first again), dots to jump, X or Escape back.
   const viewer = $(".viewer"), frames = $(".frames"), dots = $(".dots");
   let pics = [], at = 0;
   function showPic(i) {
-    at = Math.max(0, Math.min(pics.length - 1, i));
+    at = ((i % pics.length) + pics.length) % pics.length;  // loops: next after the last is the first, and back
     frames.style.transform = "translateX(" + (-100 * at) + "%)";
-    $(".prev").disabled = at === 0; $(".next").disabled = at === pics.length - 1;
     $(".vcount").textContent = pics.length > 1 ? (at + 1) + " / " + pics.length : ""; $(".vcap").textContent = pics[at].name;
     [...dots.children].forEach((d, k) => { d.classList.toggle("on", k === at); d.setAttribute("aria-current", k === at); });
     [...frames.children].forEach((f, k) => f.setAttribute("aria-hidden", k !== at));
