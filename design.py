@@ -15,6 +15,7 @@ DOMAIN_COLORS = {
     "AR & Spatial":        {"bg": "#EEF0FF", "accent": "#4F46E5"},
     "Game Dev & VR":       {"bg": "#FFF0F7", "accent": "#B3266F"},
     "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#15803D"},
+    "Animation & Video":   {"bg": "#FFF7ED", "accent": "#B45309"},
 }
 
 def apply_styles():
@@ -581,15 +582,19 @@ def apply_styles():
         .st-key-morenav button p { font-size: 1.7rem !important; line-height: 1 !important; margin: -3px 0 0 0 !important; }
         .st-key-morenav button:disabled { opacity: 0.35; }
         .more-step { font-size: 0.95rem; font-weight: 600; color: #52525B; min-width: 4.5rem; text-align: center; }
-        div[role="dialog"]:has(.st-key-morenav) { width: min(1320px, 95vw); max-width: none; }
+        div:has(> [role="dialog"] .st-key-morenav) { width: min(1440px, calc(100vw - 4rem)) !important; max-width: none !important; }  /* the panel's frame (owner, 2026-12-07: a bit bigger) */
+        [role="dialog"]:has(.st-key-morenav) { width: 100%; max-width: none; }
         /* The panel of a "More projects" card: the showcase on top, the details under it */
         [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img {
             width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; object-fit: cover;
             box-shadow: 0 14px 34px rgba(38, 28, 56, 0.10); border: 1px solid rgba(24, 24, 27, 0.06); }
-        [class*="st-key-panel_"] { padding: 1.2rem 0.6rem 1.6rem 0.6rem; }
-        [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 4.5rem; }
+        [class*="st-key-panel_"] { padding: 1.2rem 2rem 1.6rem 0.6rem; }  /* more room on the right (owner, 2026-12-07) */
+        [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 4rem; }
         [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img { border-radius: 20px; }
-        div[role="dialog"]:has([class*="st-key-panel_"]) { width: min(1320px, 95vw); max-width: none; }
+        div:has(> [role="dialog"] [class*="st-key-panel_"]) { width: min(1440px, calc(100vw - 4rem)) !important; max-width: none !important; }  /* the panel's frame (owner, 2026-12-07: a bit bigger) */
+        [role="dialog"]:has([class*="st-key-panel_"]) { width: 100%; max-width: none; }
+        /* A long name in the panel wraps instead of running to the panel's edge (owner, 2026-12-07) */
+        [class*="st-key-panel_"] .feat-title.long { white-space: normal; font-size: clamp(1.6rem, 2.2vw, 2.1rem) !important; }
         /* In the panel, each detail sits under its label (like a list of short entries), roomier */
         [class*="st-key-panel_"] .feat-text { padding-top: 1.1rem; }  /* a little below the showcase's top edge */
         [class*="st-key-panel_"] .proj-domain-tag { margin-bottom: 1.3rem; }
@@ -597,6 +602,8 @@ def apply_styles():
         [class*="st-key-panel_"] .feat-row-item { grid-template-columns: 1fr; gap: 0.55rem; padding: 1.15rem 0; }
         [class*="st-key-panel_"] .feat-links { padding-top: 1.2rem; }
         @media (max-width: 640px) {
+            div:has(> [role="dialog"] .st-key-morenav), div:has(> [role="dialog"] [class*="st-key-panel_"]) {
+                width: calc(100vw - 1rem) !important; }
             [class*="st-key-panel_"] { padding: 0.4rem 0 1rem 0; }
             [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 1.6rem; }
             [class*="st-key-panel_"] .feat-text { padding-top: 0; }

@@ -76,6 +76,16 @@ PROJECTS = [
         "repo": "https://github.com/chobukiri/VR-Racing-Simulation",
     },
     {
+        "name": "Mine Universe (2D Animation)",
+        "media": "mine-universe",
+        "domain": "Animation & Video",
+        "stack": "Adobe Animate, Adobe After Effects, Procreate",
+        "summary": (
+            "2D animation with a music video theme."
+        ),
+        "repo": None,
+    },
+    {
         "name": "The Forest Promise (AR Storybook)",
         "media": "forest-promise",
         "domain": "AR & Spatial",

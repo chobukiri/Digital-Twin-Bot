@@ -257,6 +257,21 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
   keeps the teammates' algorithm part for the bot.
 - Next, unchanged: the owner's media below (say when the loops are final; Forest Promise media; YouTube links;
   Showreel items). Offered: The Forest Promise on GitHub the same way as VR, if its Unity project is found.
+**Later 2026-12-07 (pushed, merged):**
+- VR card: a **Supported controls** row (optional `controls` in `site_content.PROJECTS`): Keyboard, Meta Quest
+  Controllers, Logitech G29 Steering Wheel; Built with is now "Unity, C#".
+- **New project "Mine Universe (2D Animation)"** (`mine-universe`), tag **Animation & Video** (amber
+  `#FFF7ED` / `#B45309`), summary "2D animation with a music video theme.", Built with Adobe Animate, Adobe After
+  Effects, Procreate; Remark (owner's words): a team of five, edited the video, put the characters together in
+  Adobe Animate, drew some parts in Procreate. Placed before The Forest Promise, which (no media) is now behind
+  the fourth "More projects" card. Bot fact **#98**. The owner's video (Drive, 3:30, the song "My Universe") is in
+  `_raw/animation/raw.mp4`; local test loop `assets/projects/mine-universe/loop-test.mp4` = 1:03-1:22 (19 s: rain,
+  scarred eye, bath, food, sofa), `crop=1728:1080:96:0`, 960x600, 24 fps, two-pass 1000 kb/s, 2.3 MB; goes live
+  with the other loops. A YouTube upload may get a copyright claim for the song.
+- **Bigger panels:** the width rules never matched (Streamlit 1.67's panel is a `section`, its frame a `div` fixed
+  at 1280 px with overflow hidden; nested `:has()` is invalid CSS). Now the frame:
+  `div:has(> [role="dialog"] .st-key-morenav)` / `... [class*="st-key-panel_"]` = `min(1440px, calc(100vw - 4rem))`
+  (phones `100vw - 1rem`); more right padding; a long name wraps in the panel. Checked in Chrome at 1376, 1920, 420.
 **End of 2026-12-06:** `main` = `twin-console` (fc239ab).
 **Last of 2026-12-06 (pushed, merged, pinned guide refreshed):** the AR app has no Unity any more (title
 "AR Automotive Customizer (iOS)", with "(iOS)" joined to "Customizer" by a non-breaking space; no Unity in Built with

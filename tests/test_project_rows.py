@@ -57,7 +57,10 @@ def test_no_filter_bar(assets, db):
     assert "project_filter" not in [w.key for w in at.get("button_group")]
 
 
-def test_a_card_opens_its_panel_with_the_full_details(assets, db):
+def test_a_card_opens_its_panel_with_the_full_details(assets, db, monkeypatch):
+    # The Forest Promise has two sentences; put it first among the cards so it has its own card here.
+    fp = next(p for p in site_content.PROJECTS if p["media"] == "forest-promise")
+    monkeypatch.setattr(site_content, "PROJECTS", [fp] + [p for p in site_content.PROJECTS if p is not fp])
     (assets / "projects" / "forest-promise" / "my_part.txt").write_text("I drew the pages.", encoding="utf-8")
     (assets / "projects" / "forest-promise" / "01-cover.png").write_bytes(PNG)
     at = _run()
@@ -70,7 +73,7 @@ def test_a_card_opens_its_panel_with_the_full_details(assets, db):
     assert len(at.image) == 2  # the card's cover and the panel's showcase
 
 
-@pytest.mark.parametrize("media", [p["media"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED])
+@pytest.mark.parametrize("media", [p["media"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED][:3])
 def test_every_card_has_a_button_with_a_name(assets, db, media):
     at = _run()
     button = at.button(key=f"open_{media}")
@@ -188,21 +191,33 @@ def _extra(assets, monkeypatch, count):
     return extra
 
 
-def test_three_cards_and_no_more_card_today(assets, db):
+def test_the_real_page_has_three_cards_and_the_more_card_only_past_three(assets, db):
+    rest = [p["media"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
     at = _run()
-    keys = [b.key for b in at.button]
-    assert "open_more" not in keys and sum(k.startswith("open_") for k in keys if k) == 3
+    keys = [b.key for b in at.button if b.key]
+    assert [k for k in keys if k.startswith("open_") and k != "open_more"] == [f"open_{m}" for m in rest[:3]]
+    assert ("open_more" in keys) == (len(rest) > 3)
+
+
+def test_mine_universe_has_a_card_and_forest_promise_is_behind_more(assets, db):
+    # Owner, 2026-12-07: the animation has a loop, The Forest Promise has no media, so the animation gets the card.
+    rest = [p["media"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
+    assert "mine-universe" in rest[:3] and rest[3:] == ["forest-promise"]
 
 
 def test_past_three_cards_a_more_card_browses_the_others(assets, db, monkeypatch):
+    behind = len([p for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]) - 3  # on the real page
     extra = _extra(assets, monkeypatch, 5)
+    total = behind + 5
     at = _run()
     keys = [b.key for b in at.button]
     assert "open_more" in keys and not any(f"open_{p['media']}" in keys for p in extra)  # no own card
     card = _html(at).split('class="mini-card more-card"', 1)[1].split("</h3>", 1)[0] + "</h3>"
-    assert "More projects" in card and "Browse them" in _html(at) and "+5" not in card and "Extra Project" not in card  # only the words (owner, 2026-12-06)
+    assert "More projects" in card and "Browse them" in _html(at) and f"+{total}" not in card and "Extra Project" not in card  # only the words (owner, 2026-12-06)
     at.button(key="open_more").click().run()
-    assert not at.exception and "Extra Project 1" in _html(at) and "1 of 5" in _html(at)
+    assert not at.exception and f"1 of {total}" in _html(at)
+    if not behind:
+        assert "Extra Project 1" in _html(at)
     assert at.button(key="more_prev").disabled and not at.button(key="more_next").disabled
 
 

@@ -209,12 +209,18 @@ def test_fish_food_bowl_sits_outside_the_tank_and_stays_calm():
 
 
 def test_projects_come_first_and_every_project_is_shown():
-    # No filter bar since 2026-12-06 (owner): every project is on the page, big row or card.
+    # No filter bar since 2026-12-06 (owner): every project is on the page, big row or card; past three
+    # cards the others are one click away, behind the "More projects" card.
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     page = _site_html(at)
     assert page.index('id="projects"') < page.index('id="skills"') < page.index('id="play"')
-    assert all(p["name"].replace("&", "&amp;") in page for p in site_content.PROJECTS)
+    rest = [p for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
+    shown = [p for p in site_content.PROJECTS if p not in rest[3:]]
+    assert all(p["name"].replace("&", "&amp;") in page for p in shown)
+    if rest[3:]:
+        at.button(key="open_more").click().run()
+        assert rest[3]["name"].replace("&", "&amp;") in _site_html(at)
 
 
 # --- profiles (2026-11-30): LinkedIn and JobStreet links, public, offered when asked ----------------

@@ -34,7 +34,8 @@ def test_big_rows_first_in_the_owners_order_then_the_compact_cards(page):
     by_media = {p["media"]: p["name"] for p in site_content.PROJECTS}
     assert big == [by_media[m] for m in site_content.FEATURED]
     assert big[0].startswith("AR Automotive") and big[2] == "Escape From Mutation"  # the owner's name, not the repository's
-    assert small == [p["name"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
+    assert small[:3] == [p["name"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED][:3]
+    assert small[3:] in ([], ["More projects"])  # past three cards, a fourth card opens the others
     assert text.index('class="feat-title') < text.index("More projects") < text.index('class="mini-title"')
 
 

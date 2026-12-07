@@ -292,7 +292,7 @@ def test_the_background_limits_are_kept(bot, db, llm, settings, why):
 def test_the_sites_text_is_what_the_page_shows(monkeypatch):
     monkeypatch.undo()
     parts = dict(freshness.site_parts())
-    assert "April 2027" in parts["top of the page"] and len(parts) == 7
+    assert "April 2027" in parts["top of the page"] and len(parts) == 1 + len(site_content.PROJECTS)
     assert any("Gui's part" in t for t in parts.values())
 
 
