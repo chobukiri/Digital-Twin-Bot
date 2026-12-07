@@ -232,9 +232,22 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-06, end of day; Showreel merged, hidden until items; text trimmed)
+## Next steps (as of 2026-12-07, end of day; all media live; Showreel hidden until items)
 
-**NEXT SESSION START HERE.** All code is pushed and merged: `main` = `twin-console` (9be6080, 2026-12-07).
+**NEXT SESSION START HERE.** Everything is pushed and merged: `main` = `twin-console` (e34700f, 2026-12-07,
+end of day); nothing local is waiting (no untracked media any more). Pinned guide refreshed.
+**Next, in order (owner):**
+1. **YouTube links (unlisted)** for the main videos -> "Watch the video" on each project
+   (`assets/projects/<name>/video.txt`); 5-10 Showreel items (title, folder, label) -> `static/showreel/items.json`
+   turns the Showreel section on. Mine Universe's song ("My Universe") may get a copyright claim on YouTube.
+2. **Open question:** the owner sees different margins on the local site (Streamlit 1.67) and the live site; not
+   checked yet (the check was stopped). First: same window width, 100% zoom, reload after the deploy; then compare
+   the Streamlit version the live site installs (`requirements.txt`) with the local one, and screenshots of the
+   same spot.
+3. **Last:** the bot on the owner's old Windows laptop ("Later").
+Also 2026-12-07: the footer note is one sentence ("The Digital Twin answers only from notes Gui approved as public,
+and Gui reads the chats to improve its answers and gets any question it can't answer."). The Forest Promise has no
+media or files (owner): its card stays text only, behind the fourth "More projects" card.
 **2026-12-07 (pushed, merged, pinned guide refreshed):**
 - **New repo `chobukiri/VR-Racing-Simulation`** (public). The Unity project (2022.3.21f1, 50 GB) is on the owner's
   external drive `E:\DMT Showcase EXE File\DMT Showcase` (exFAT: git needed `safe.directory` for it). Its
@@ -255,8 +268,7 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
   "took part in programming some of the core gameplay with Blueprints, including the gun mechanics, boss encounters
   and keycard puzzles, and helped design the levels" (same wording in `cv_facts.py`). Fact #54 (Forest Promise)
   keeps the teammates' algorithm part for the bot.
-- Next, unchanged: the owner's media below (say when the loops are final; Forest Promise media; YouTube links;
-  Showreel items). Offered: The Forest Promise on GitHub the same way as VR, if its Unity project is found.
+- (Done later the same day: the loops went live; The Forest Promise has no files, so no repo.)
 **Media live 2026-12-07 (owner: "the videos are final, push them all"):** each `loop-test.mp4` copied to
 `loop.mp4` (AR 0.33 MB, Escape From Mutation 2.76 MB, VR Racing 2.50 MB, Mine Universe 2.29 MB) and pushed together
 with the 9 Expenses Tracker screenshots in one commit. The git-ignored `loop-test.mp4` copies stay as they are; a
