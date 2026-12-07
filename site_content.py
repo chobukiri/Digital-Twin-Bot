@@ -86,6 +86,17 @@ PROJECTS = [
         "repo": None,
     },
     {
+        "name": "AI Job Market Dashboard (Tableau)",
+        "media": "tableau-ai-jobs",
+        "domain": "Data & Analytics",
+        "stack": "Tableau, CSV dataset",
+        "summary": (
+            "Interactive dashboard of 15,000 AI job postings: hiring hotspots, top roles, salaries, "
+            "remote work, education and industry demand."
+        ),
+        "repo": None,
+    },
+    {
         "name": "The Forest Promise (AR Storybook)",
         "media": "forest-promise",
         "domain": "AR & Spatial",

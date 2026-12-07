@@ -16,6 +16,7 @@ DOMAIN_COLORS = {
     "Game Dev & VR":       {"bg": "#FFF0F7", "accent": "#B3266F"},
     "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#15803D"},
     "Animation & Video":   {"bg": "#FFF7ED", "accent": "#B45309"},
+    "Data & Analytics":    {"bg": "#ECFEFF", "accent": "#0E7490"},
 }
 
 def apply_styles():
@@ -588,6 +589,8 @@ def apply_styles():
         [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img {
             width: 100%; aspect-ratio: 16 / 10; border-radius: 16px; object-fit: cover;
             box-shadow: 0 14px 34px rgba(38, 28, 56, 0.10); border: 1px solid rgba(24, 24, 27, 0.06); }
+        /* Pictures keep their own shape, never cut (2026-12-08: the Tableau charts lost their edges in 16:10) */
+        [class*="st-key-panel_"] img { aspect-ratio: auto; height: auto; object-fit: contain; }
         [class*="st-key-panel_"] { padding: 1.2rem 2rem 1.6rem 0.6rem; }  /* more room on the right (owner, 2026-12-07) */
         [class*="st-key-panel_"] [data-testid="stHorizontalBlock"] { gap: 4rem; }
         [class*="st-key-panel_"] .feat-box, [class*="st-key-panel_"] video, [class*="st-key-panel_"] img { border-radius: 20px; }

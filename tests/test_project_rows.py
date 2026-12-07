@@ -202,7 +202,8 @@ def test_the_real_page_has_three_cards_and_the_more_card_only_past_three(assets,
 def test_mine_universe_has_a_card_and_forest_promise_is_behind_more(assets, db):
     # Owner, 2026-12-07: the animation has a loop, The Forest Promise has no media, so the animation gets the card.
     rest = [p["media"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
-    assert "mine-universe" in rest[:3] and rest[3:] == ["forest-promise"]
+    # 2026-12-08: the Tableau dashboard comes after the animation, behind "More projects" as well.
+    assert "mine-universe" in rest[:3] and rest[3:] == ["tableau-ai-jobs", "forest-promise"]
 
 
 def test_past_three_cards_a_more_card_browses_the_others(assets, db, monkeypatch):
