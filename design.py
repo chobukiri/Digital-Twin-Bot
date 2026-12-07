@@ -1543,15 +1543,21 @@ def _bot_preview_html() -> str:
 
 def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = True) -> str:
     """The text of a big row or a project panel: the area, the name (not in a panel, which has it on top),
-    the summary, Remark and Built with between hairlines, then the links."""
+    the summary, Remark, Built with and (if the project lists them) Supported controls between hairlines,
+    then the links."""
     domain = proj.get("domain", "")
     colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
     tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
     rows = []
     if media.my_part:
         rows.append(("Remark", f'<p class="feat-part">{html.escape(media.my_part)}</p>'))
-    tools = " · ".join(f"<span>{html.escape(t.strip())}</span>" for t in proj["stack"].split(",") if t.strip())
-    rows.append(("Built with", f'<p class="feat-tools">{tools}</p>'))
+
+    def dotted(items: str) -> str:
+        return " · ".join(f"<span>{html.escape(t.strip())}</span>" for t in items.split(",") if t.strip())
+
+    rows.append(("Built with", f'<p class="feat-tools">{dotted(proj["stack"])}</p>'))
+    if proj.get("controls"):
+        rows.append(("Supported controls", f'<p class="feat-tools">{dotted(proj["controls"])}</p>'))
     body = "".join(f'<div class="feat-row-item"><div class="feat-label">{label}</div>{value}</div>'
                    for label, value in rows)
     links = [(text, url) for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url]

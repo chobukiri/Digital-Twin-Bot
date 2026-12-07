@@ -105,6 +105,15 @@ def test_my_part_and_a_missing_one(assets, db):
     assert text.count("Built with") >= 3
 
 
+def test_supported_controls_only_where_listed(assets):
+    by_media = {p["media"]: p for p in site_content.PROJECTS}
+    vr = design._project_text_html(by_media["vr-racing"], portfolio_media.for_project("vr-racing"))
+    assert "Supported controls" in vr and "<span>Meta Quest Controllers</span>" in vr
+    assert vr.index("Built with") < vr.index("Supported controls")
+    other = design._project_text_html(by_media["fps-mutation"], portfolio_media.for_project("fps-mutation"))
+    assert "Supported controls" not in other
+
+
 def test_the_chat_box_script_survives_st_html_and_is_escaped(monkeypatch):
     monkeypatch.setattr(site_content, "BOT_PREVIEW", [("<b>Q</b> & co?", 'A "quote" <i>x</i>')])
     box = design._bot_preview_html()

@@ -298,7 +298,7 @@ programming some of the core gameplay in Blueprints and helped design the levels
   (`crop=1600:1000:160:40`, 960x600, 24 fps, two-pass 900 kb/s, 2.6 MB); plays in the card's panel.
 - AR and Escape From Mutation: full-length `loop-test.mp4` (above).
 - To go live: copy each `loop-test.mp4` to `loop.mp4`, `git add` the loops and the Expenses Tracker pictures, push once.
-- Still without media: The Forest Promise. Next for the owner: YouTube links (unlisted) for "Watch the video", Showreel items.
+- The Forest Promise: the owner has no media or project files (2026-12-07); its card stays text only, no repo. Next for the owner: YouTube links (unlisted) for "Watch the video", Showreel items.
 **Done and live 2026-12-06 (Milestone 4 part A without videos):** the Projects section is 3 big rows (AR Automotive
 Customizer, Digital Twin Bot, Escape From Mutation; box left / right / left; box on top on phones; roomy gaps), the
 bot's chat box that types itself, "My part" for the 3 big projects (owner's words), no filter bar, and "More

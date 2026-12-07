@@ -66,7 +66,9 @@ PROJECTS = [
         "name": "Unity VR Racing Simulation",
         "media": "vr-racing",
         "domain": "Game Dev & VR",
-        "stack": "Unity, C#, Logitech G29 Steering Wheel",
+        "stack": "Unity, C#",
+        # optional row "Supported controls" (owner, 2026-12-07); only projects that list them show it
+        "controls": "Keyboard, Meta Quest Controllers, Logitech G29 Steering Wheel",
         "summary": (
             "Driving simulation with a real steering wheel and pedals, vehicle handling "
             "and responsive camera feedback."
