@@ -471,6 +471,9 @@ export default function (component) {
           startCheck = setTimeout(() => { if (yt && yt.getPlayerState && [-1, 5].includes(yt.getPlayerState())) { yt.mute(); yt.playVideo(); } }, 1200);
         },
         onError: () => showError(item),
+        // No captions, not even YouTube's automatic ones for a viewer who set "always show" (owner, 2026-12-07):
+        // the captions part of the player loads once a video plays, so it is switched off then.
+        onStateChange: (ev) => { if (ev.data === 1) { try { yt.unloadModule("captions"); yt.unloadModule("cc"); } catch (e) {} } },
       } });
     clearInterval(timer); timer = setInterval(tick, 250);
   }
