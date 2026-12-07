@@ -1365,10 +1365,7 @@ def render_compact_cards(projects: list[dict]) -> None:
         name_attr = html.escape(proj["name"], quote=True)
         links = (f'<a class="mini-link" href="{html.escape(proj["repo"], quote=True)}" target="_blank" rel="noopener" '
                  f'aria-label="{name_attr}: GitHub">GitHub ↗</a>' if proj.get("repo") else "")
-        reel_id = _reel_video(media.video_url)
-        if reel_id:  # plays in the Showreel on this page, never on YouTube (owner, 2026-12-07)
-            links += (f'<a class="mini-link" href="#showreel" data-reel="{reel_id}" '
-                      f'aria-label="{name_attr}: watch the video">Watch the video ▶</a>')
+        # No video link on a small card: it wrapped onto a second line (owner, 2026-12-07); it is in the panel.
         with column, st.container(height="stretch", key=f"mini_{proj['media']}"):
             # Phone screenshots give the card no cover (owner, 2026-12-06): they show in its panel, one at a time.
             if media.images and not portfolio_media.picture_is_tall(media.images[0]):
@@ -1589,7 +1586,7 @@ def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = T
     reel_id = _reel_video(media.video_url)
     if reel_id:  # plays in the Showreel on this page; visitors never leave for YouTube (owner, 2026-12-07)
         link_html += (f'<a class="feat-link" href="#showreel" data-reel="{reel_id}" '
-                      f'aria-label="{name_attr}: watch the video">Watch the video ▶</a>')
+                      f'aria-label="{name_attr}: watch the full video">Watch full video ▶</a>')
     heading = f'<h3 class="feat-title{" long" if len(proj["name"]) > 22 else ""}">{html.escape(proj["name"])}</h3>' if title else ""
     return (f'<div class="feat-text"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
             f'{heading}<p class="feat-summary">{html.escape(proj["summary"])}</p>{body}'
