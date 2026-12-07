@@ -257,6 +257,11 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
   keeps the teammates' algorithm part for the bot.
 - Next, unchanged: the owner's media below (say when the loops are final; Forest Promise media; YouTube links;
   Showreel items). Offered: The Forest Promise on GitHub the same way as VR, if its Unity project is found.
+**Media live 2026-12-07 (owner: "the videos are final, push them all"):** each `loop-test.mp4` copied to
+`loop.mp4` (AR 0.33 MB, Escape From Mutation 2.76 MB, VR Racing 2.50 MB, Mine Universe 2.29 MB) and pushed together
+with the 9 Expenses Tracker screenshots in one commit. The git-ignored `loop-test.mp4` copies stay as they are; a
+new or changed video from now on: make `loop-test.mp4`, check it locally, then copy to `loop.mp4` on the owner's word.
+Still to come: YouTube links (unlisted) for "Watch the video" and the Showreel items.
 **Later 2026-12-07 (pushed, merged):**
 - VR card: a **Supported controls** row (optional `controls` in `site_content.PROJECTS`): Keyboard, Meta Quest
   Controllers, Logitech G29 Steering Wheel; Built with is now "Unity, C#".
