@@ -1767,8 +1767,8 @@ def render_footer(email: bool = False, showreel: bool = False) -> None:
         <div class="site-foot" role="contentinfo">
           <div class="foot-brand">Gui Shi Jun</div>
           <div class="foot-cols">{cols}</div>
-          <p class="foot-note">The Digital Twin answers only from notes Gui approved as public. Gui reads the chats to
-          improve answers and gets any question it can't answer.</p>
+          <p class="foot-note">The Digital Twin answers only from notes Gui approved as public, and Gui reads the chats
+          to improve its answers and gets any question it can't answer.</p>
           <p class="foot-copy">© {datetime.now().year} Gui Shi Jun. Built with Streamlit, Supabase and Gemini.</p>
         </div>
         <script>
