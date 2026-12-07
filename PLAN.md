@@ -232,18 +232,33 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-07, end of day; all media live; Showreel hidden until items)
+## Next steps (as of 2026-12-07, late night; Showreel live with 7 items)
 
-**NEXT SESSION START HERE.** Everything is pushed and merged: `main` = `twin-console` (e34700f, 2026-12-07,
-end of day); nothing local is waiting (no untracked media any more). Pinned guide refreshed.
+**NEXT SESSION START HERE.** Everything is pushed and merged: `main` = `twin-console` (2026-12-07, late night);
+nothing local is waiting. Pinned guide refreshed.
+**Showreel today (`static/showreel/items.json`, 7 items, 5 folders):**
+| Title | Folder | What |
+|---|---|---|
+| AR Automotive Customizer (iOS) | AR, VR | YouTube `5onoFsCAG7A` (also `assets/projects/ar-automotive/video.txt`) |
+| Unity VR Racing Simulation | AR, VR | YouTube `uQV42qwMGmw` (also `vr-racing/video.txt`) |
+| Forest Environment (Unity) | 3D Games & Environment | YouTube `Yz7ECtQAbd0` (Showreel only, no project card) |
+| Mine Universe (2D Animation) | Animation | YouTube `8AMX2qK8QeM` (also `mine-universe/video.txt`; song claim possible, plays fine) |
+| Kitchen Appliances (Maya) | 3D Models | 11 pictures `static/showreel/kitchen-appliances/` (grey Arnold renders with a faint "arnold" watermark) |
+| Tower (Maya) | 3D Models | 12 of 15 pictures `static/showreel/tower/` (left out 4, 12, 15: near-copies of 3, 1, 14) |
+| 3D Character Design (Maya) | 3D Models | 3 pictures `static/showreel/character-design/` (front, side, back) |
+Originals: `_raw/3d-models/<name>/` (git-ignored). Pictures made with ffmpeg: `scale='min(1600,iw)':-2`, `-q:v 3`,
+named `01-angle-name.jpg` (the name is the angle's caption; the first is the cover).
+**Rules from today (owner):** no button leads off the site to YouTube: "Watch full video ▶" (big rows and panels
+only, not on small cards, where it wrapped) plays the video in the Showreel; it shows only when that YouTube video
+is in the Showreel. Videos on YouTube are **Unlisted** with embedding allowed. The Showreel player turns captions
+off (`unloadModule("captions")` on play). Before adding a YouTube link, check it with
+`https://www.youtube.com/oembed?url=<link>&format=json` and test real playback in Chrome (`window.__showreel`).
 **Next, in order (owner):**
-1. **YouTube links (unlisted)** for the main videos -> "Watch the video" on each project
-   (`assets/projects/<name>/video.txt`); 5-10 Showreel items (title, folder, label) -> `static/showreel/items.json`
-   turns the Showreel section on. Mine Universe's song ("My Universe") may get a copyright claim on YouTube.
-2. **Open question:** the owner sees different margins on the local site (Streamlit 1.67) and the live site; not
-   checked yet (the check was stopped). First: same window width, 100% zoom, reload after the deploy; then compare
-   the Streamlit version the live site installs (`requirements.txt`) with the local one, and screenshots of the
-   same spot.
+1. More Showreel items when ready (videos still being edited; Website / App Design pictures possible). Maybe
+   re-render the kitchen without the Arnold watermark.
+2. **Open question:** different margins on the local site (Streamlit 1.67) and the live site; not checked yet. First:
+   same window width, 100% zoom, reload after the deploy; then compare the Streamlit version the live site installs
+   (`requirements.txt`) with the local one, and screenshots of the same spot.
 3. **Last:** the bot on the owner's old Windows laptop ("Later").
 **Showreel live 2026-12-07 (night):** first item, the AR video on YouTube (unlisted, `5onoFsCAG7A`, 4:25) in
 `static/showreel/items.json` and `assets/projects/ar-automotive/video.txt`. **No link off the site (owner):**
