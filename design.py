@@ -1548,6 +1548,16 @@ def _bot_preview_html() -> str:
     </script>""")
 
 
+def _reel_video(url: str | None) -> str | None:
+    """The YouTube id of a project's video.txt link, but only when the Showreel has that video: "Watch the video"
+    then plays it there. Any other link shows nothing, so no button leads off the site (owner, 2026-12-07)."""
+    if not url:
+        return None
+    import showreel  # here, not at the top: showreel imports this module
+    vid = showreel.youtube_id(url)
+    return vid if vid and any(i.get("video") == vid for i in showreel.items()) else None
+
+
 def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = True) -> str:
     """The text of a big row or a project panel: the area, the name (not in a panel, which has it on top),
     the summary, Remark, Built with and (if the project lists them) Supported controls between hairlines,
@@ -1567,10 +1577,15 @@ def _project_text_html(proj: dict, media: portfolio_media.Media, title: bool = T
         rows.append(("Supported controls", f'<p class="feat-tools">{dotted(proj["controls"])}</p>'))
     body = "".join(f'<div class="feat-row-item"><div class="feat-label">{label}</div>{value}</div>'
                    for label, value in rows)
-    links = [(text, url) for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url]
-    link_html = "".join(f'<a class="feat-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
-                        f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
-                        for text, url in links)
+    name_attr = html.escape(proj["name"], quote=True)
+    link_html = ""
+    if proj.get("repo"):
+        link_html += (f'<a class="feat-link" href="{html.escape(proj["repo"], quote=True)}" target="_blank" rel="noopener" '
+                      f'aria-label="{name_attr}: GitHub">GitHub ↗</a>')
+    reel_id = _reel_video(media.video_url)
+    if reel_id:  # plays in the Showreel on this page; visitors never leave for YouTube (owner, 2026-12-07)
+        link_html += (f'<a class="feat-link" href="#showreel" data-reel="{reel_id}" '
+                      f'aria-label="{name_attr}: watch the video">Watch the video ▶</a>')
     heading = f'<h3 class="feat-title{" long" if len(proj["name"]) > 22 else ""}">{html.escape(proj["name"])}</h3>' if title else ""
     return (f'<div class="feat-text"><span class="proj-domain-tag" style="{tag_style}">{html.escape(domain)}</span>'
             f'{heading}<p class="feat-summary">{html.escape(proj["summary"])}</p>{body}'

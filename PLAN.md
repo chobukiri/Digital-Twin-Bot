@@ -245,6 +245,13 @@ end of day); nothing local is waiting (no untracked media any more). Pinned guid
    the Streamlit version the live site installs (`requirements.txt`) with the local one, and screenshots of the
    same spot.
 3. **Last:** the bot on the owner's old Windows laptop ("Later").
+**Showreel live 2026-12-07 (night):** first item, the AR video on YouTube (unlisted, `5onoFsCAG7A`, 4:25) in
+`static/showreel/items.json` and `assets/projects/ar-automotive/video.txt`. **No link off the site (owner):**
+"Watch the video ▶" (`href="#showreel" data-reel=<id>`, `design._reel_video`) shows only when that YouTube video
+is in the Showreel and opens it in the monitor (`onWatch` in `showreel.JS`); any other link shows nothing; the
+"Watch it on YouTube" fallback is gone. The video buttons no longer fade under the pointer (3 s idle, `overUi`).
+The "Ask my Digital Twin" bubble can cover the volume control at some sizes: owner sees no issue, left as is.
+Next: more Showreel items (photos first, videos when edited).
 Also 2026-12-07: the footer note is one sentence ("The Digital Twin answers only from notes Gui approved as public,
 and Gui reads the chats to improve its answers and gets any question it can't answer."). The Forest Promise has no
 media or files (owner): its card stays text only, behind the fourth "More projects" card.

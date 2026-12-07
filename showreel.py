@@ -169,7 +169,7 @@ HTML = """
         <div class="yt"></div>
         <div class="shade"></div>
         <div class="cover-pause"><span>&#9654;</span></div>
-        <div class="yt-error" hidden><p>This video can't play here.</p><a target="_blank" rel="noopener">Watch it on YouTube &#8599;</a></div>
+        <div class="yt-error" hidden><p>This video can't play here.</p></div>
         <button class="close pclose" type="button" aria-label="Back to the showreel">&times;</button>
         <div class="controls">
           <div class="track" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="fill"></div><div class="knob"></div></div>
@@ -276,6 +276,8 @@ CSS = """
 .controls { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 10px; background: linear-gradient(transparent, rgba(0,0,0,.7)); transition: opacity .3s; }
 .player.idle .controls, .player.idle .pclose { opacity: 0; }
 .player.paused .controls, .player.paused .pclose { opacity: 1; }
+/* The buttons never fade under the pointer (owner, 2026-12-07: they hid while the mouse was on them) */
+.player.idle .controls:hover, .player.idle .pclose:hover, .player.idle .controls:focus-within { opacity: 1; }
 .track { position: relative; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); cursor: pointer; margin-bottom: 8px; touch-action: none; }
 .track:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #8B6BFF; border-radius: 3px; }
@@ -436,7 +438,9 @@ export default function (component) {
     });
     return window.__ytReady;
   }
-  function wake() { player.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => player.classList.add("idle"), 2500); }
+  // The controls fade 3 s after the last move, but never while the pointer rests on them (owner, 2026-12-07).
+  let overUi = false;
+  function wake() { player.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => { if (!overUi) player.classList.add("idle"); }, 3000); }
   function tick() {
     if (!yt || !yt.getDuration) return;
     const d = yt.getDuration() || 0, t = yt.getCurrentTime() || 0, p = d ? (t / d) * 100 : 0, state = yt.getPlayerState();
@@ -449,10 +453,7 @@ export default function (component) {
     $(".mute").innerHTML = muted ? "&#128263;" : "&#128266;"; $(".mute").setAttribute("aria-label", muted ? "Turn the sound on" : "Mute");
   }
   function toggle() { if (!yt || !yt.getPlayerState) return; yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo(); wake(); }
-  function showError(item) {
-    const box = $(".yt-error"); box.hidden = false;
-    box.querySelector("a").href = "https://www.youtube.com/watch?v=" + encodeURIComponent(item.video);
-  }
+  function showError() { $(".yt-error").hidden = false; }  // no link to YouTube (owner, 2026-12-07)
   async function openVideo(item) {
     back = document.activeElement;
     home.hidden = true; player.hidden = false; $(".yt-error").hidden = true; player.classList.remove("paused");
@@ -493,6 +494,10 @@ export default function (component) {
     if (step) { e.preventDefault(); e.stopPropagation(); yt.seekTo(Math.max(0, yt.getCurrentTime() + step), true); wake(); }
   };
   player.onpointermove = wake; player.onfocusin = wake;
+  [$(".controls"), $(".pclose")].forEach((el) => {
+    el.onpointerenter = () => { overUi = true; wake(); };
+    el.onpointerleave = () => { overUi = false; wake(); };
+  });
 
   // The pictures: one item's pictures (e.g. a model's angles) side by side, sliding with < > (buttons,
   // the arrow keys or a swipe), dots to jump, X or Escape back to the tiles.
@@ -539,8 +544,21 @@ export default function (component) {
     }
   }
   document.addEventListener("keydown", onKey, true);
+  // "Watch the video" under a project (a[data-reel]): play that video here in the monitor (owner, 2026-12-07).
+  function onWatch(e) {
+    const a = e.target && e.target.closest ? e.target.closest("a[data-reel]") : null;
+    if (!a) return;
+    const item = items.find((i) => i.kind === "video" && i.video === a.dataset.reel);
+    if (!item) return;
+    e.preventDefault();
+    if (!viewer.hidden) closeImages();
+    if (!player.hidden) closeVideo();
+    if (current !== "All" && item.folder !== current) choose("All", false);
+    openVideo(item);
+  }
+  document.addEventListener("click", onWatch);
   const stop = () => { clearInterval(timer); clearTimeout(startCheck); clearTimeout(idle); if (yt) { try { yt.destroy(); } catch (e) {} yt = null; }
-    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("keydown", onKey, true); document.removeEventListener("click", onWatch);
     hintRun = 0; clearTimeout(hintTimer); seen.disconnect(); window.removeEventListener("scroll", activity);
     ["pointerdown", "pointermove", "wheel", "keydown"].forEach((t) => parentElement.removeEventListener(t, activity)); };
   parentElement.__srStop = stop;

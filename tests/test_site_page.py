@@ -41,7 +41,9 @@ def test_big_rows_first_in_the_owners_order_then_the_compact_cards(page):
 
 def test_the_links_are_in_the_cards_and_the_hero(page):
     text = html(page)
-    assert text.count('class="feat-link"') + text.count('class="mini-link"') == sum(bool(p["repo"]) for p in site_content.PROJECTS)
+    # GitHub links, plus "Watch the video" in a big row when the Showreel has that video (cards: GitHub only)
+    videos = sum(bool(design._reel_video(portfolio_media.for_project(m).video_url)) for m in site_content.FEATURED)
+    assert text.count('class="feat-link"') + text.count('class="mini-link"') == sum(bool(p["repo"]) for p in site_content.PROJECTS) + videos
     assert "No public repository" not in text + " ".join(c.value for c in page.caption)
     for label, url in site_content.PROFILE_LINKS:
         assert f'href="{url}"' in text and label in text
@@ -53,7 +55,31 @@ def test_the_video_link_is_in_the_card_and_escaped(tmp_path, monkeypatch, db):
     (tmp_path / "projects" / "fps-mutation").mkdir(parents=True)
     (tmp_path / "projects" / "fps-mutation" / "video.txt").write_text("https://x.example/?a=1&b=2", encoding="utf-8")
     text = html(AppTest.from_file("../app.py", default_timeout=30).run())
-    assert "Watch the video" in text and "https://x.example/?a=1&amp;b=2" in text
+    assert "x.example" not in text  # not a YouTube video in the Showreel: no link off the site
+
+
+def test_watch_the_video_plays_in_the_showreel_never_on_youtube(tmp_path, monkeypatch, db):
+    # Owner, 2026-12-07: visitors stay on the site; the link opens the video in the Showreel's monitor.
+    import showreel
+    from streamlit.testing.v1 import AppTest
+    vid = "5onoFsCAG7A"
+    monkeypatch.setattr(portfolio_media, "ASSETS", tmp_path)
+    (tmp_path / "projects" / "fps-mutation").mkdir(parents=True)
+    (tmp_path / "projects" / "fps-mutation" / "video.txt").write_text(f"https://youtu.be/{vid}", encoding="utf-8")
+    monkeypatch.setattr(showreel, "items", lambda: [{"title": "T", "folder": "AR, VR", "label": "AR", "kind": "video",
+                                                     "video": vid, "length": "", "cover": ""}])
+    text = html(AppTest.from_file("../app.py", default_timeout=30).run())
+    link = re.search(r'<a class="feat-link"[^>]*data-reel="[^"]+"[^>]*>', text).group(0)
+    assert f'data-reel="{vid}"' in link and 'href="#showreel"' in link and "target=" not in link
+    assert "youtu" not in link
+    monkeypatch.setattr(showreel, "items", lambda: [])  # the video is not in the Showreel: no link
+    assert "data-reel" not in html(AppTest.from_file("../app.py", default_timeout=30).run())
+
+
+def test_the_showreel_never_links_to_youtube():
+    import showreel
+    assert "Watch it on YouTube" not in showreel.HTML and "youtube.com/watch" not in showreel.JS
+    assert 'closest("a[data-reel]")' in showreel.JS and 'removeEventListener("click", onWatch)' in showreel.JS
 
 
 @pytest.mark.parametrize("names, count", [(["A", "README.md", "b.MD", "C"], 2), ([], 0), (None, None)])
