@@ -551,10 +551,16 @@ export default function (component) {
     const item = items.find((i) => i.kind === "video" && i.video === a.dataset.reel);
     if (!item) return;
     e.preventDefault();
-    if (!viewer.hidden) closeImages();
-    if (!player.hidden) closeVideo();
-    if (current !== "All" && item.folder !== current) choose("All", false);
-    openVideo(item);
+    // From a project's panel (a "More projects" card): close the panel first, then play in the monitor.
+    const panel = a.closest('[role="dialog"]');
+    const shut = panel && panel.querySelector('button[aria-label="Close"]');
+    if (shut) shut.click();
+    setTimeout(() => {
+      if (!viewer.hidden) closeImages();
+      if (!player.hidden) closeVideo();
+      if (current !== "All" && item.folder !== current) choose("All", false);
+      openVideo(item);
+    }, shut ? 350 : 0);
   }
   document.addEventListener("click", onWatch);
   const stop = () => { clearInterval(timer); clearTimeout(startCheck); clearTimeout(idle); if (yt) { try { yt.destroy(); } catch (e) {} yt = null; }

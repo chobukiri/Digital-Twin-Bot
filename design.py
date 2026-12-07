@@ -1362,9 +1362,13 @@ def render_compact_cards(projects: list[dict]) -> None:
         domain = proj.get("domain", "")
         colors = DOMAIN_COLORS.get(domain, {"bg": "#F4F4F4", "accent": "#6D4AFF"})
         tag_style = f"background:{colors['bg']};color:{colors['accent']};border:1px solid {colors['accent']}33;"
-        links = "".join(f'<a class="mini-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
-                        f'aria-label="{html.escape(proj["name"], quote=True)}: {text}">{text} ↗</a>'
-                        for text, url in (("GitHub", proj.get("repo")), ("Watch the video", media.video_url)) if url)
+        name_attr = html.escape(proj["name"], quote=True)
+        links = (f'<a class="mini-link" href="{html.escape(proj["repo"], quote=True)}" target="_blank" rel="noopener" '
+                 f'aria-label="{name_attr}: GitHub">GitHub ↗</a>' if proj.get("repo") else "")
+        reel_id = _reel_video(media.video_url)
+        if reel_id:  # plays in the Showreel on this page, never on YouTube (owner, 2026-12-07)
+            links += (f'<a class="mini-link" href="#showreel" data-reel="{reel_id}" '
+                      f'aria-label="{name_attr}: watch the video">Watch the video ▶</a>')
         with column, st.container(height="stretch", key=f"mini_{proj['media']}"):
             # Phone screenshots give the card no cover (owner, 2026-12-06): they show in its panel, one at a time.
             if media.images and not portfolio_media.picture_is_tall(media.images[0]):

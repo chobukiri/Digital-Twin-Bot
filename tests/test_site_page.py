@@ -41,8 +41,11 @@ def test_big_rows_first_in_the_owners_order_then_the_compact_cards(page):
 
 def test_the_links_are_in_the_cards_and_the_hero(page):
     text = html(page)
-    # GitHub links, plus "Watch the video" in a big row when the Showreel has that video (cards: GitHub only)
-    videos = sum(bool(design._reel_video(portfolio_media.for_project(m).video_url)) for m in site_content.FEATURED)
+    # GitHub links, plus "Watch the video" (big rows and the shown cards) when the Showreel has that video
+    rest = [p["media"] for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
+    on_page = list(site_content.FEATURED) + (rest if len(rest) <= 3 else rest[:3])
+    videos = sum(bool(design._reel_video(portfolio_media.for_project(m).video_url)) for m in on_page)
+    assert "youtu" not in " ".join(re.findall(r'<a [^>]*href="[^"]*"', text))  # no link off the site to YouTube
     assert text.count('class="feat-link"') + text.count('class="mini-link"') == sum(bool(p["repo"]) for p in site_content.PROJECTS) + videos
     assert "No public repository" not in text + " ".join(c.value for c in page.caption)
     for label, url in site_content.PROFILE_LINKS:
