@@ -34,7 +34,7 @@ PROJECTS = [
         "name": "Escape From Mutation",  # the owner's name for it; the repository is still called FPS-Mutation
         "media": "fps-mutation",
         "domain": "Game Dev & VR",
-        "stack": "Unreal Engine 5, Blueprints, Combat & Boss Mechanics",
+        "stack": "Unreal Engine 5, Blueprints",
         "summary": (
             "Single-player third-person shooter lab escape game."
         ),

@@ -71,8 +71,16 @@ def test_pictures_and_video_show_on_the_page(assets, db):
     for name in ("01-boss.png", "02-lab.png"):
         (folder / name).write_bytes(PNG)
     (folder / "video.txt").write_text("https://youtu.be/abc", encoding="utf-8")
-    at = _page()  # the big row shows the first picture until its loop exists; no link off the site
-    assert len(at.image) == 1 and not at.expander and "https://youtu.be/abc" not in _html(at)
+    at = _page()  # until its loop exists, the big row shows its pictures one at a time (< >); no link off the site
+    page = _html(at)
+    assert not at.image and not at.expander and "https://youtu.be/abc" not in page
+    assert 'class="feat-box wide-car"' in page and page.count('class="car-shot"') == 2 and "Boss · 1 / 2" in page
+
+
+def test_one_wide_picture_is_a_still(assets, db):
+    (assets / "projects" / "fps-mutation" / "01-boss.png").write_bytes(PNG)
+    at = _page()
+    assert len(at.image) == 1 and 'class="feat-box wide-car"' not in _html(at)
 
 
 def test_the_email_button_follows_the_public_fact(assets, db):

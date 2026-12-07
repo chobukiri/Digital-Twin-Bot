@@ -473,6 +473,22 @@ def apply_styles():
         .car-nav:focus-visible { outline: 2px solid #6D4AFF; outline-offset: 2px; }
         .car-prev { left: 6%; } .car-next { right: 6%; }
         .car-count { position: absolute; bottom: 3%; left: 0; right: 0; text-align: center; font-size: 0.9rem; font-weight: 600; color: #52525B; }
+        /* Wide pictures (owner, 2026-12-08): the 16:10 box, each picture whole and as wide as the box, < > in the
+           bar under it on both sides of the caption, so they never cover the picture */
+        .wide-car, [class*="st-key-panel_"] .wide-car { position: relative; aspect-ratio: 16 / 10; display: flex !important;
+            flex-direction: column; padding: 12px 12px 60px 12px; box-sizing: border-box;
+            background: linear-gradient(135deg, #EFE9FB 0%, #F7EEF4 55%, #F9F1F0 100%) !important; }
+        .wide-car .car-view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+        .wide-car .car-shot, [class*="st-key-panel_"] .wide-car .car-shot, [class*="st-key-feat_"] .wide-car .car-shot {
+            max-width: 100% !important; max-height: 100% !important; width: auto !important; height: auto !important;
+            aspect-ratio: auto !important; object-fit: contain !important; border-radius: 10px !important; display: block;
+            border: 1px solid rgba(24, 24, 27, 0.10) !important; box-shadow: 0 10px 24px rgba(38, 28, 56, 0.16) !important; }
+        .wide-car .car-shot[hidden] { display: none !important; }
+        .wide-car .car-nav { top: auto; bottom: 9px; transform: none; width: 40px; height: 40px; font-size: 24px; }
+        .wide-car .car-prev { left: 12px; } .wide-car .car-next { right: 12px; }
+        .wide-car .car-count { bottom: 19px; left: 60px; right: 60px; }
+        @media (max-width: 640px) { .wide-car, [class*="st-key-panel_"] .wide-car { padding: 8px 8px 52px 8px; }
+            .wide-car .car-nav { width: 36px; height: 36px; font-size: 22px; bottom: 7px; } .wide-car .car-count { font-size: 0.8rem; bottom: 16px; } }
         /* A wide recording fills its box edge to edge: no light frame around it (owner, 2026-12-06) */
         [class*="st-key-wideloop_"] video { object-fit: cover !important; padding: 0 !important; background: #0B0B0F !important; }
         [class*="st-key-panel_"] [class*="st-key-phoneloop_"] video { height: min(520px, 62vh) !important; }
@@ -1427,6 +1443,9 @@ def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
     if media.images and portfolio_media.picture_is_tall(media.images[0]):  # phone screens: one at a time, < >
         st.html(_phone_carousel(proj, media.images), unsafe_allow_javascript=True)
         return
+    if _wide_pictures(media):  # several wide pictures: one at a time, < > (owner, 2026-12-08)
+        st.html(_phone_carousel(proj, media.images, wide=True), unsafe_allow_javascript=True)
+        return
     if media.images:  # a still picture until the loop exists
         st.image(str(media.images[0]), width="stretch",
                  alt=f"{proj['name']}: {portfolio_media.caption(media.images[0]) or 'screenshot'}")
@@ -1436,22 +1455,37 @@ def _feature_box(proj: dict, media: portfolio_media.Media) -> None:
             f'<span class="feat-soon">Preview coming soon</span></div>')
 
 
-def _phone_carousel(proj: dict, images: list[Path]) -> str:
+def _phone_carousel(proj: dict, images: list[Path], wide: bool = False) -> str:
     """A project's phone screens one at a time in a showcase box (owner, 2026-12-06): < and > (also a swipe or
     the arrow keys once a button has the focus) and "2 / 9" under the screen. Without scripts only the first
-    shows. No "<" plus a letter in the script (st.html)."""
-    shots = []
+    shows. No "<" plus a letter in the script (st.html).
+    wide: wide pictures (screenshots of a desktop app, e.g. the Tableau project, owner 2026-12-08) in the 16:10
+    box, each whole, with its caption beside the count ("The downloaded dataset · 2 / 8")."""
+    shots, first_cap = [], ""
     for i, p in enumerate(images):
         uri = portfolio_media.thumb_uri(p, 900)
         if uri:
-            alt = html.escape(f"{proj['name']}: {portfolio_media.caption(p) or 'app screen'} ({i + 1} of {len(images)})", quote=True)
-            shots.append(f'<img class="car-shot" src="{uri}" alt="{alt}"{"" if not shots else " hidden"}>')
+            cap = portfolio_media.caption(p)
+            first_cap = first_cap or cap
+            alt = html.escape(f"{proj['name']}: {cap or 'app screen'} ({i + 1} of {len(images)})", quote=True)
+            data_cap = f' data-cap="{html.escape(cap, quote=True)}"' if wide and cap else ""
+            shots.append(f'<img class="car-shot" src="{uri}" alt="{alt}"{data_cap}{"" if not shots else " hidden"}>')
     many = len(shots) > 1
-    nav = ('<button type="button" class="car-nav car-prev" aria-label="Previous screen" disabled>&#8249;</button>'
-           '<button type="button" class="car-nav car-next" aria-label="Next screen">&#8250;</button>'
-           f'<div class="car-count" aria-live="polite">1 / {len(shots)}</div>') if many else ""
-    return (f'<div class="feat-box phone-car" data-car role="group" aria-label="{html.escape(proj["name"], quote=True)}: app screens">'
+    kind = "picture" if wide else "screen"
+    first = (html.escape(first_cap) + " · " if wide and first_cap else "") + f"1 / {len(shots)}"
+    nav = (f'<button type="button" class="car-nav car-prev" aria-label="Previous {kind}" disabled>&#8249;</button>'
+           f'<button type="button" class="car-nav car-next" aria-label="Next {kind}">&#8250;</button>'
+           f'<div class="car-count" aria-live="polite">{first}</div>') if many else ""
+    label = "pictures" if wide else "app screens"
+    return (f'<div class="feat-box {"wide-car" if wide else "phone-car"}" data-car role="group" '
+            f'aria-label="{html.escape(proj["name"], quote=True)}: {label}">'
             f'<div class="car-view">{"".join(shots)}</div>{nav}</div>' + _CAROUSEL_JS)
+
+
+def _wide_pictures(media: portfolio_media.Media) -> bool:
+    """Several wide pictures and no loop: they all go in the showcase box, one at a time with < >."""
+    return (media.loop is None and len(media.images) > 1
+            and not portfolio_media.picture_is_tall(media.images[0]))
 
 
 _CAROUSEL_JS = """<script>
@@ -1466,7 +1500,8 @@ _CAROUSEL_JS = """<script>
       at = Math.max(0, Math.min(shots.length - 1, i));
       shots.forEach(function (s, k) { s.hidden = k !== at; });
       prev.disabled = at === 0; next.disabled = at === shots.length - 1;
-      count.textContent = (at + 1) + ' / ' + shots.length;
+      const cap = shots[at].getAttribute('data-cap');
+      count.textContent = (cap ? cap + ' · ' : '') + (at + 1) + ' / ' + shots.length;
     }
     prev.addEventListener('click', function () { show(at - 1); });
     next.addEventListener('click', function () { show(at + 1); });
@@ -1685,7 +1720,7 @@ def _project_panel(media_name: str, title: bool = False) -> None:
         if tall:  # phone screens: all in the showcase, one at a time (owner, 2026-12-06: a grid was too messy)
             if media.loop:
                 st.html(_phone_carousel(proj, media.images), unsafe_allow_javascript=True)
-        else:
+        elif not _wide_pictures(media):  # (wide pictures are all in the showcase box already)
             for image in media.images[1:]:
                 text = portfolio_media.caption(image)
                 st.image(str(image), caption=text or None, width="stretch", alt=text or proj["name"])
