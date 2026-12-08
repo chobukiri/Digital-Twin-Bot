@@ -340,7 +340,10 @@ off (`unloadModule("captions")` on play). Before adding a YouTube link, check it
 1. More Showreel items when ready (the owner is posting most videos now). Suggested next (2026-12-08): a 60 s
    Digital Twin Bot video (a visitor asks, the owner approves a fact in Discord, the bot answers), a 30 s Expenses
    Tracker video (add an expense, map, month filter), 3-4 Unity editor screenshots of the forest, Website Design
-   pictures, maybe the kitchen re-rendered without the Arnold watermark. Also: the open live checks (item 1 further
+   pictures, maybe the kitchen re-rendered without the Arnold watermark. **Owner, 2026-12-08 (later):** no Expenses
+   Tracker video; the kitchen keeps the Arnold watermark (looks nicer). **Done:** "Forest Environment (Unity
+   Editor)", 4 pictures in `static/showreel/forest-editor/` (from `_raw/forest/` 1-4.png, white top strip cropped),
+   right after the Forest video in 3D Games & Environment: 13 items. Also: the open live checks (item 1 further
    down) and the mini-game section ("In progress": give it a date, something to play, or hide it before applying).
 2. **Checked 2026-12-07: the margins are the same.** Both run Streamlit 1.67.0. Headless Chrome at 1376, 1920 and
    420 px: the page column, its padding and the position of every heading match to the pixel (local vs
