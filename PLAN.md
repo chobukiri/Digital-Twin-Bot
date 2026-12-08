@@ -234,8 +234,11 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-12-08; Showreel live with 11 items, Tableau card live)
 
-**NEXT SESSION START HERE.** Everything is pushed and merged: `main` = `twin-console` (2026-12-08);
-nothing local is waiting.
+**NEXT SESSION START HERE.** Everything is committed and pushed to `twin-console` (2026-12-08, end of day; the
+site deploys from it). `main` is one commit behind (the chat scroll fix and this plan): merge it when the owner
+says so. **First:** (1) the owner tries the scroll fix with a real touchpad / mouse (headless Chrome couldn't
+reproduce the bounce); (2) tighten the job match's requirement names (below); (3) finish the Digital Twin Bot
+picture set (below).
 **Showreel today (`static/showreel/items.json`, 11 items, 6 folders):**
 | Title | Folder | What |
 |---|---|---|
@@ -286,6 +289,42 @@ screens are already in its panel).
   280 px to about 480 px on a laptop.
 - Streamlit Cloud's **"Manage app"** button (bottom right, opens the logs) shows only to the app's owner signed in
   to Streamlit; visitors never see it, and the app cannot hide it. To see the page as a visitor: a private window.
+- **Chat, later the same day (all pushed):**
+  - The message box has no "Press Enter to submit form · 0/500" note (it ran over the typed text); the limit holds.
+  - The **A good fit?** box fills the panel's free room (CSS `--twin-h` minus the rows around it; less on phones);
+    the "Ctrl+Enter · 639/4000" note sits under the job / scope / feedback boxes, never over the text.
+  - The chat panel is **720 px wide** (was 620) and up to **800 px tall** on tall screens; on a 900 px screen it
+    stays 720 px so it doesn't cover the menu bar's Share / GitHub (`--twin-h` in design.py). Bubbles unchanged.
+  - **No "Public info:"** on site answers or the job match (`ai_service._labelled`; owner: it told visitors
+    nothing). Discord keeps "Public info:" / "From your private notes:"; a private label would still show.
+  - **Job match is short:** the summary, then each requirement under ✅ / 🟡 / ⚪ with no proofs, the resume, and
+    "Would you like to see the projects and details behind these points? Just reply **yes**." (`job_match.render`,
+    `DETAILS_ASK`). A yes (yes, sure, ok, show me the projects…) shows `MatchReply.details` (Gui's own words under
+    each point), a no says "No problem!"; both in code, no model call, nothing counted, offered once
+    (`st.session_state.match_details`, forgotten by Clear). Anything else is a normal question.
+  - **Scroll fix:** Streamlit's "stick to the bottom" pulled the chat back down on the first swipe up (it checks
+    every 17 ms, reads scroll events only every 100 ms, and the box's 1 px border makes 2 px still count as the
+    bottom). Now `autoscroll=False` on `twin_chat`, and a script in design.py (`__twinChatScroll`, a
+    MutationObserver) goes to the newest message only when a new message appears or the chat opens. Checked in
+    headless Chrome: at the bottom after replies, a swipe up stays through the 5 s refreshes, reopen = bottom.
+  - The owner's job match count for 2026-12-08 was reset once by hand (`chat_usage.job_matches` = 0 for their
+    browser's row, with the admin client): the limit is 2 a day per browser.
+- **To do: job match requirement names.** With the owner's sample job description the AI copied whole lines as
+  requirements ("intern to join the programming team for 2027", "Turn designs into working prototypes and improve
+  them after playtests") and marked them supported. Tighten `job_match._system`: at most 4 words each, skills /
+  tools / experience only (e.g. "Unity", "C#", "Prototyping", "Teamwork"), never duties, the job title or dates of
+  the team. Then the owner retakes 2.png.
+- **Digital Twin Bot picture set (in progress):** the owner's screenshots in `_raw/digital-twin-bot/` (git-ignored),
+  checked for private data:
+  1.png the site chat answering "Hi Can I ask about Gui made Unity projects" (good, no label, no Manage app bar).
+  2.png the short job match (retake after the names fix, showing the "reply yes" line).
+  3.png Discord fact cards (Save owner only / Save public): crop below the "Weekly report · 0 visitors" line.
+  4.png the owner dashboard: crop to the two charts (the visitor numbers are low, not private).
+  5.png Discord `!cv` / `!facts`: **blur the Discord name "lori"** (twice).
+  6.png #twin-live threads (Visitor 6, Visitor 1): ask the owner whether these were their own tests; if real
+  visitors, crop to one thread or leave out.
+  Then: web copies in `static/showreel/digital-twin-bot/01-name.jpg` (ffmpeg, as for the other picture sets), a
+  Showreel item in a new folder (proposed "Web & AI"), shown locally before pushing.
 - Checks in headless Chrome over the DevTools protocol (scripts in the session scratchpad, not in the repo):
   `window.__showreel.openVideo(n)` / `openImages(n)` / `next()` / `at()` / `state()`.
 **Rules from today (owner):** no button leads off the site to YouTube: "Watch full video ▶" (big rows and panels

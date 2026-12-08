@@ -553,7 +553,9 @@ def _twin_panel() -> None:
                   on_click=_toggle_job, args=("feedback",), help="Report a problem with the bot, or suggest an idea")
         # "Clear" is on the line under the message box (owner, 2026-12-08: here it took a line of its own)
     # --- the chat --------------------------------------------------------------------------------
-    with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat", autoscroll=False if form_open else None):
+    # autoscroll off: Streamlit's "stick to the bottom" pulled a visitor back down on the first swipe up
+    # (owner, 2026-12-08). design.py's script goes to the newest message only when a new one appears.
+    with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat", autoscroll=False):
         if intro_open:
             _intro_form()
         elif job_form == "match":

@@ -2239,6 +2239,37 @@ def render_scroll_character_script():
             win.addEventListener('scroll', win.__twinUpdateScrollVars, { passive: true });
             win.__twinUpdateScrollVars();
         })();
+        (function() {
+            /* The chat goes to its newest message only when a new one appears (owner, 2026-12-08).
+               Streamlit's own "stick to the bottom" (app.py: autoscroll=False now) pulled a visitor back
+               down on the first swipe up. Scrolling by hand is never undone here. */
+            const win = window.parent || window;
+            const doc = win.document;
+            if (win.__twinChatScroll) return;
+            win.__twinChatScroll = true;
+            let box = null, last = '', queued = false;
+            const down = (b, smooth) => b.scrollTo({ top: b.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+            const check = () => {
+                queued = false;
+                const b = doc.querySelector('.st-key-twin_chat');
+                if (!b) { box = null; last = ''; return; }
+                const msgs = b.querySelectorAll('[data-testid="stChatMessage"]');
+                const end = msgs.length ? msgs[msgs.length - 1].textContent.slice(-80) : '';
+                const now = msgs.length + '|' + end;
+                if (b !== box) {  // the chat was just opened: start at the newest message
+                    box = b; last = now; down(b, false); setTimeout(() => down(b, false), 300);
+                    return;
+                }
+                if (now !== last) {
+                    last = now;
+                    if (!msgs.length) return;  // a form in the chat's place: it starts at its top
+                    down(b, true); setTimeout(() => down(b, true), 350);  // buttons under the reply come a moment later
+                }
+            };
+            new MutationObserver(() => {
+                if (!queued) { queued = true; win.requestAnimationFrame(check); }
+            }).observe(doc.body, { childList: true, subtree: true, characterData: true });
+        })();
         </script>
         """,
         unsafe_allow_javascript=True,
