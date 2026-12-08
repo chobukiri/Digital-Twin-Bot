@@ -41,9 +41,22 @@ def test_each_requirement_gets_its_status_and_gui_s_own_words_as_proof(world):
     reply = job_match.run(V, JD)
     assert reply.ok and [(r.text, r.status) for r in reply.requirements] == [
         ("Unity", "supported"), ("April 2027 start", "partly"), ("Kubernetes", "no_info")]
-    assert "    - Gui works with Unity 2022.3 LTS and Unity 6." in reply.text
-    assert "    - Gui is seeking an internship starting April 2027." in reply.text
+    # Short first (owner, 2026-12-08): each requirement under its status, no proofs...
+    assert "- Unity\n" in reply.text and "Gui works with Unity" not in reply.text
     assert reply.text.startswith("Thank you for sharing this role!")  # no "Public info:" (owner, 2026-12-08)
+    # ...Gui's own words are in the details, shown if the visitor says yes
+    assert reply.details.startswith(job_match.DETAILS_INTRO)
+    assert "    - Gui works with Unity 2022.3 LTS and Unity 6." in reply.details
+    assert "    - Gui is seeking an internship starting April 2027." in reply.details
+    assert "Kubernetes" not in reply.details  # nothing to show for "not mentioned"
+
+
+@pytest.mark.parametrize("message, said", [("yes", "yes"), ("Yes please!", "yes"), ("sure", "yes"), ("ok", "yes"),
+                                           ("show me the projects", "yes"), ("no", "no"), ("No thanks", "no"),
+                                           ("nope", "no"), ("What engine did Gui use?", None), ("yesterday?", None),
+                                           ("yes, and can you tell me about Gui's studies at university please", None)])
+def test_a_short_yes_or_no_after_a_match_is_understood(message, said):
+    assert job_match.details_answer(message) == said
 
 
 def test_no_information_never_reads_as_cannot_and_there_is_no_score(world):
@@ -414,7 +427,8 @@ def test_the_page_runs_a_match_and_then_sends_the_same_text(world, monkeypatch, 
     _press(at, "Compare")
     at.run()
     roles = [m["role"] for m in at.session_state["twin_messages"]]
-    assert roles[-2:] == ["job", "match"] and "Gui works with Unity" in at.session_state["twin_messages"][-1]["content"]
+    answer = at.session_state["twin_messages"][-1]["content"]
+    assert roles[-2:] == ["job", "match"] and "- Unity" in answer and answer.endswith(job_match.DETAILS_ASK)
     assert len(llm.calls_for(JOB_MATCH)) == 1  # the panel's refreshes don't run it again
     _press(at, "Send this to Gui")
     assert at.text_area(key="job_scope").value == JD
@@ -426,6 +440,26 @@ def test_the_page_runs_a_match_and_then_sends_the_same_text(world, monkeypatch, 
     assert "Send this to Gui" not in _labels(at)
     _press(at, "Send a job")  # a new text, which no AI has read
     assert at.text_area(key="job_scope").value == "" and any("no AI reads it" in c.value for c in at.caption)
+
+
+@pytest.mark.parametrize("reply, shown", [("yes", "Gui works with Unity"), ("no", job_match.NO_DETAILS)])
+def test_yes_after_a_match_shows_the_details_without_a_model_call(world, monkeypatch, llm, reply, shown):
+    at = _page(monkeypatch)
+    _press(at, "A good fit?")
+    at.text_area(key="job_text").input(JD)
+    _press(at, "Compare")
+    at.run()
+    calls = len(llm.calls)
+    at.text_input(key="twin_input").input(reply)
+    _press(at, "Send")
+    at.run()
+    last = at.session_state["twin_messages"][-1]
+    assert last["role"] == "match" and shown in last["content"]
+    assert len(llm.calls) == calls  # code only: no model call
+    at.text_input(key="twin_input").input("yes")  # only once: a second yes is a normal question
+    _press(at, "Send")
+    at.run()
+    assert at.session_state["twin_messages"][-1]["role"] == "assistant"
 
 
 @pytest.mark.parametrize("form", ["A good fit?", "Send a job"])

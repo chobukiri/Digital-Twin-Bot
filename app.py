@@ -239,6 +239,7 @@ def _clear_chat() -> None:
     st.session_state.show_profiles = False
     st.session_state.show_cvs = False
     st.session_state.best_cv = None  # the resume suggested for a compared job
+    st.session_state.pop("match_details", None)  # and its details, offered with "yes"
     # Nothing typed stays behind: an open job form closes, its text and contact details go too.
     st.session_state.update(show_job_offer=False, job_form=None, job_draft="", job_fields={}, job_compared=False,
                             feedback_fields={})
@@ -588,6 +589,18 @@ def _twin_panel() -> None:
                 st.form_submit_button("Send", type="primary", icon=":material/send:", on_click=_send_typed)
     footnote = st.empty()
 
+    # Right after a job match the bot asks "see the details?": a yes shows them, a no says fine, both
+    # without a model call or a message counted (owner, 2026-12-08). Anything else is a new question.
+    details = st.session_state.pop("match_details", None) if query else None
+    after_match = bool(details) and len(st.session_state.twin_messages) > 1 \
+        and st.session_state.twin_messages[-2]["role"] == "match"
+    said = job_match.details_answer(query) if after_match else None
+    if said:
+        reply = details if said == "yes" else job_match.NO_DETAILS
+        st.session_state.twin_messages.append({"role": "match", "content": reply})
+        with typing.container():
+            _show_message({"role": "match", "content": reply})
+        query = None
     if query:
         before = ai_service.visitor_turns(st.session_state.twin_messages[:-1])  # without this message
         reply = ai_service.generate_twin_reply(query, st.session_state.visitor_id, before)
@@ -606,6 +619,9 @@ def _twin_panel() -> None:
             st.session_state.update(best_cv=reply.resume, show_cvs=True)
             text += (f"\n\n📄 **The resume that suits this role best: {job_match.resume_title(reply.resume)}.** "
                      "It's the first download button below the chat; the others are there too.")
+        if reply.ok and reply.details:  # asked last, so it's the line the visitor reads before typing
+            st.session_state.match_details = reply.details
+            text += "\n\n" + job_match.DETAILS_ASK
         st.session_state.twin_messages.append({"role": "match", "content": text})
         st.session_state.show_job_offer = True  # "Send this to Gui", with the same text
         with typing.container():

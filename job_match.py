@@ -80,6 +80,7 @@ class MatchReply:
     text: str     # markdown for the visitor
     requirements: list[Requirement] = field(default_factory=list)
     resume: str | None = None  # a key of RESUMES, only when there were requirements
+    details: str | None = None  # the long version (render(details=True)), shown if the visitor says yes
 
     @property
     def ok(self) -> bool:
@@ -169,10 +170,42 @@ def _names(reqs: list[Requirement], limit: int = 3) -> str:
     return ", ".join(r.text for r in reqs[:limit]) + (" and more" if len(reqs) > limit else "")
 
 
-def render(reqs: list[Requirement]) -> str:
-    """The reply, all in code: each requirement, its status, and Gui's own words as the proof.
+DETAILS_ASK = "Would you like to see the projects and details behind these points? Just reply **yes**."
+DETAILS_INTRO = "Here are the details from Gui's notes:"
+YES_RE = re.compile(r"^\s*(yes|yeah|yep|yup|sure|ok|okay|please|y|of course|show (me )?(the )?(projects|details|them|it))\b",
+                    re.IGNORECASE)
+NO_RE = re.compile(r"^\s*(no|nope|nah|not now|no thanks?)\b", re.IGNORECASE)
+NO_DETAILS = "No problem! Feel free to ask me anything else about Gui."
+
+
+def details_answer(message: str) -> str | None:
+    """A short reply right after a job match: "yes" shows the details, "no" says fine. None = a real
+    question, for the assistant as usual."""
+    if len(message) > 40:
+        return None
+    if YES_RE.match(message):
+        return "yes"
+    if NO_RE.match(message):
+        return "no"
+    return None
+
+
+def render(reqs: list[Requirement], details: bool = False) -> str:
+    """The reply, all in code. Short (owner, 2026-12-08: recruiters skim): the summary and each
+    requirement under its status. With details: each requirement with Gui's own words as the proof,
+    shown when the visitor says yes to DETAILS_ASK.
     Warm and modest on purpose (the owner's choice, 2026-11-30): it thanks, offers and never boasts."""
     groups = {s: [r for r in reqs if r.status == s] for s in STATUSES}
+    if details:
+        lines = [DETAILS_INTRO]
+        for status, title in ((SUPPORTED, "✅ What Gui's notes show"), (PARTLY, "🟡 Close, though not a full match")):
+            if not groups[status]:
+                continue
+            lines += ["", f"**{title}**"]
+            for r in groups[status]:
+                lines.append(f"- {r.text}")
+                lines += [f"    - {twin_core._plain_fact(f['text'])}" for f in r.facts]
+        return "\n".join(lines)
     lines = []  # no "Public info:" on top: it told visitors nothing (owner, 2026-12-08)
     summary = []
     if groups[SUPPORTED]:
@@ -191,9 +224,7 @@ def render(reqs: list[Requirement]) -> str:
         if not groups[status]:
             continue
         lines += ["", f"**{title}**"]
-        for r in groups[status]:
-            lines.append(f"- {r.text}")
-            lines += [f"    - {twin_core._plain_fact(f['text'])}" for f in r.facts]
+        lines += [f"- {r.text}" for r in groups[status]]
     return "\n".join(lines)
 
 
@@ -218,7 +249,8 @@ def compare(text: str) -> MatchReply:
         return MatchReply("unavailable", NOT_NOW)
     if not reqs:
         return MatchReply("ok", NOTHING_FOUND)
-    return MatchReply("ok", render(reqs), reqs, pick_resume(parsed))
+    details = render(reqs, details=True) if any(r.facts for r in reqs) else None
+    return MatchReply("ok", render(reqs), reqs, pick_resume(parsed), details)
 
 
 def _count(session_id: str, text: str) -> str:
