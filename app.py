@@ -399,9 +399,10 @@ def _intro_button() -> None:
               on_click=_toggle_intro, help="Optional: tell Gui your name and company")
 
 
-def _quick_questions() -> None:
+def _quick_questions(title: bool = True) -> None:
     with st.container(key="twin_quick", gap="xsmall"):  # a section of its own, with a title
-        st.caption("**Quick questions** · press one to ask")
+        if title:  # inside "Quick questions & more" the fold's own label says it (owner, 2026-12-08)
+            st.caption("**Quick questions** · press one to ask")
         st.pills("Quick questions", list(QUICK_PROMPTS), key="floating_quick_q",
                  on_change=_queue_quick_prompt, label_visibility="collapsed")
 
@@ -527,7 +528,7 @@ def _twin_panel() -> None:
                 _call_row("call")  # Chat with Gui stays in sight while Gui is online
                 asked = sum(m["role"] in ("user", "job") for m in st.session_state.twin_messages)
                 with st.expander("Quick questions & more", icon=":material/bolt:", key=f"twin_more_{asked}"):
-                    _quick_questions()
+                    _quick_questions(title=False)
                     _call_row("rest")
             else:
                 _quick_questions()
