@@ -125,6 +125,23 @@ def test_at_most_twelve_requirements_and_no_repeats(world, llm):
     assert len(reqs) == job_match.MAX_REQUIREMENTS and [r.text for r in reqs].count("Unity") == 1
 
 
+def test_a_whole_copied_line_is_not_a_requirement(world, llm):
+    # The real model copied lines from the owner's sample job (2026-12-08): short skill names only.
+    llm.rules.clear()
+    llm.on(JOB_MATCH, {"requirements": [
+        req("intern to join the programming team for 2027"),
+        req("Turn designs into working prototypes and improve them after playtests"),
+        req("Unity"), req("Game design or computer science degree", "partly", [2])]})
+    reqs = job_match.run(V, JD).requirements
+    assert [r.text for r in reqs] == ["Unity", "Game design or computer science degree"]
+
+
+def test_the_prompt_asks_for_short_skill_names_not_duties(world, llm):
+    job_match.run(V, JD)
+    system = next(c for c in llm.calls if job_match.PROMPT_MARK in c["system"])["system"]
+    assert "at most 4 words" in system and "never list a duty" in system
+
+
 @pytest.mark.parametrize("raw", [None, "not json", "[]", '{"requirements": "x"}', '{"requirements": [{"req'])
 def test_a_failed_model_says_so_and_points_to_sending_it(world, llm, raw):
     llm.rules.clear()

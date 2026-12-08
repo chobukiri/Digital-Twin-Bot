@@ -235,10 +235,9 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 ## Next steps (as of 2026-12-08; Showreel live with 11 items, Tableau card live)
 
 **NEXT SESSION START HERE.** Everything is committed and pushed to `twin-console` (2026-12-08, end of day; the
-site deploys from it). `main` is one commit behind (the chat scroll fix and this plan): merge it when the owner
-says so. **First:** (1) the owner tries the scroll fix with a real touchpad / mouse (headless Chrome couldn't
-reproduce the bounce); (2) tighten the job match's requirement names (below); (3) finish the Digital Twin Bot
-picture set (below).
+site deploys from it). Later the same day: the owner confirmed the chat scroll fix works (real touchpad), and the
+job match names fix and the Digital Twin Bot Showreel set (below) were pushed; merge to `main` when the owner says
+so. **First:** the owner retakes 2.png (the job match) → `02-job-match.jpg`; then more Showreel items.
 **Showreel today (`static/showreel/items.json`, 11 items, 6 folders):**
 | Title | Folder | What |
 |---|---|---|
@@ -309,11 +308,12 @@ screens are already in its panel).
     headless Chrome: at the bottom after replies, a swipe up stays through the 5 s refreshes, reopen = bottom.
   - The owner's job match count for 2026-12-08 was reset once by hand (`chat_usage.job_matches` = 0 for their
     browser's row, with the admin client): the limit is 2 a day per browser.
-- **To do: job match requirement names.** With the owner's sample job description the AI copied whole lines as
-  requirements ("intern to join the programming team for 2027", "Turn designs into working prototypes and improve
-  them after playtests") and marked them supported. Tighten `job_match._system`: at most 4 words each, skills /
-  tools / experience only (e.g. "Unity", "C#", "Prototyping", "Teamwork"), never duties, the job title or dates of
-  the team. Then the owner retakes 2.png.
+- **Done (2026-12-08, later; local): job match requirement names.** The AI had copied whole lines ("intern to join
+  the programming team for 2027", "Turn designs into working prototypes...") and marked them supported. Now
+  `job_match._system` asks for short skill names (at most 4 words, one thing each, no duties / job title / the
+  team's dates, only what the text asks for), and code drops any requirement over 6 words (a copied line). Live
+  check with a sample game-intern job: "Unity", "C#", "Teamwork", "Git", "Kuala Lumpur", "12 weeks"... Once
+  pushed, the owner retakes 2.png (→ `static/showreel/digital-twin-bot/02-job-match.jpg`).
 - **Digital Twin Bot picture set (in progress):** the owner's screenshots in `_raw/digital-twin-bot/` (git-ignored),
   checked for private data:
   1.png the site chat answering "Hi Can I ask about Gui made Unity projects" (good, no label, no Manage app bar).
@@ -323,8 +323,10 @@ screens are already in its panel).
   5.png Discord `!cv` / `!facts`: **blur the Discord name "lori"** (twice).
   6.png #twin-live threads (Visitor 6, Visitor 1): ask the owner whether these were their own tests; if real
   visitors, crop to one thread or leave out.
-  Then: web copies in `static/showreel/digital-twin-bot/01-name.jpg` (ffmpeg, as for the other picture sets), a
-  Showreel item in a new folder (proposed "Web & AI"), shown locally before pushing.
+  **Done locally (2026-12-08, later):** 6 kept (the owner's own tests); 3 and 4 cropped, "lori" blurred in 5 (three
+  places, with PIL). Web copies `01-site-chat`, `03-fact-cards-in-Discord`, `04-owner-dashboard`,
+  `05-Discord-commands`, `06-live-chats-in-Discord` (.jpg; 02 left free for the job match retake). New Showreel
+  folder **"Web & AI"** (after Data Visualization) with "Digital Twin Bot (Python, Discord, Supabase)": 12 items.
 - Checks in headless Chrome over the DevTools protocol (scripts in the session scratchpad, not in the repo):
   `window.__showreel.openVideo(n)` / `openImages(n)` / `next()` / `at()` / `state()`.
 **Rules from today (owner):** no button leads off the site to YouTube: "Watch full video ▶" (big rows and panels

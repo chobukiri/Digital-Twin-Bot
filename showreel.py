@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 SHOWREEL = ROOT / "static" / "showreel"
 URL_BASE = "app/static/showreel/"  # how Streamlit serves the static folder (relative: works under any base path)
 # The folder bar's folders, in this order; a folder without items is not shown.
-FOLDERS = ("AR, VR", "3D Games & Environment", "Animation", "3D Models", "Data Visualization", "Website Design", "App Design")
+FOLDERS = ("AR, VR", "3D Games & Environment", "Animation", "3D Models", "Data Visualization", "Web & AI", "Website Design", "App Design")
 MAX_ITEMS = 40
 MAX_PICTURES = 12
 MAX_TITLE = 80

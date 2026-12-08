@@ -20,5 +20,7 @@
   {"title": "3D Character Design (Maya)", "folder": "3D Models", "label": "3D Model",
    "pictures": "character-design"},
   {"title": "AI Job Market Dashboard (Tableau)", "folder": "Data Visualization", "label": "Tableau",
-   "pictures": "ai-job-market"}
+   "pictures": "ai-job-market"},
+  {"title": "Digital Twin Bot (Python, Discord, Supabase)", "folder": "Web & AI", "label": "Web & AI",
+   "pictures": "digital-twin-bot"}
 ]
