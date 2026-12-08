@@ -1335,11 +1335,12 @@ def render_hero(email: str | None = None, showreel: bool = False):
     )
     scenery, fish = _aquarium_scenery()
     showreel_link = '<a href="#showreel">Showreel</a>' if showreel else ""  # only when the Showreel has items
+    game_link = '<a href="#play">Mini-game</a>' if site_content.MINI_GAME_SHOWN else ""
     st.html(
         f"""
         <nav class="site-nav" aria-label="Sections"><div class="nav-inner">
           <a class="brand" href="#top">Gui Shi Jun</a>
-          <div class="links"><a href="#projects">Projects</a>{showreel_link}<a href="#skills">Skills</a><a href="#resume">Resume</a><a href="#play">Mini-game</a></div>
+          <div class="links"><a href="#projects">Projects</a>{showreel_link}<a href="#skills">Skills</a><a href="#resume">Resume</a>{game_link}</div>
           <div class="nav-actions">
             <button type="button" class="hero-btn second" data-share="{html.escape(site_content.SITE_URL, quote=True)}"
                     aria-label="Copy the link to this website">Share 🔗</button>
@@ -1877,7 +1878,8 @@ def render_footer(email: bool = False, showreel: bool = False) -> None:
     contact = ['<button type="button" data-foot-email>Email me</button>'] if email else []
     contact.append('<button type="button" data-foot-chat>Ask my Digital Twin</button>')
     columns = [
-        ("On this page", [link("Projects", "#projects", False)] + ([link("Showreel", "#showreel", False)] if showreel else []) + [link("Skills", "#skills", False), link("Resume", "#resume", False), link("Mini-game", "#play", False)]),
+        ("On this page", [link("Projects", "#projects", False)] + ([link("Showreel", "#showreel", False)] if showreel else []) + [link("Skills", "#skills", False), link("Resume", "#resume", False)]
+         + ([link("Mini-game", "#play", False)] if site_content.MINI_GAME_SHOWN else [])),
         ("Profiles", profiles),
         ("Contact", contact),
         ("Availability", [f"<span>{html.escape(x)}</span>" for x in ("Internship from April 2027", "12 weeks or longer", "Based in Malaysia")]),

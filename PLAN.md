@@ -344,7 +344,9 @@ off (`unloadModule("captions")` on play). Before adding a YouTube link, check it
    Tracker video; the kitchen keeps the Arnold watermark (looks nicer). **Done:** "Forest Environment (Unity
    Editor)", 4 pictures in `static/showreel/forest-editor/` (from `_raw/forest/` 1-4.png, white top strip cropped),
    right after the Forest video in 3D Games & Environment: 13 items. Also: the open live checks (item 1 further
-   down) and the mini-game section ("In progress": give it a date, something to play, or hide it before applying).
+   down). **Mini-game hidden (owner, 2026-12-08):** `site_content.MINI_GAME_SHOWN = False` hides the section, the
+   menu link and the footer link; set it to True when there is something to play. Website Design pictures and the
+   Digital Twin Bot video: skipped (owner).
 2. **Checked 2026-12-07: the margins are the same.** Both run Streamlit 1.67.0. Headless Chrome at 1376, 1920 and
    420 px: the page column, its padding and the position of every heading match to the pixel (local vs
    `jun-portfolio.streamlit.app/~/+/`). A difference seen by eye comes from the browser: Chrome keeps a zoom level per

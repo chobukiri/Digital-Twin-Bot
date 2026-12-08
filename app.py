@@ -23,7 +23,7 @@ import live_chat  # noqa: E402
 import portfolio_media  # noqa: E402
 import visitor_id  # noqa: E402
 import visitor_intro  # noqa: E402
-from site_content import CORE_LANGUAGES, FEATURED, PROFILE_LINKS, PROJECTS, QUICK_PROMPTS  # noqa: E402
+from site_content import CORE_LANGUAGES, FEATURED, MINI_GAME_SHOWN, PROFILE_LINKS, PROJECTS, QUICK_PROMPTS  # noqa: E402
 
 # 1. Page Config (Must remain at the very top)
 st.set_page_config(
@@ -107,10 +107,11 @@ with col2:
 # --- RESUME ---
 design.render_resume(portfolio_media.cvs())
 
-# --- MINI-GAME ---
-design.render_section("play", "Mini-game", "A small game, in progress",
-                      "Being built. Until then, browse the projects above.")
-design.render_in_progress()
+# --- MINI-GAME --- (hidden until there is a game: site_content.MINI_GAME_SHOWN)
+if MINI_GAME_SHOWN:
+    design.render_section("play", "Mini-game", "A small game, in progress",
+                          "Being built. Until then, browse the projects above.")
+    design.render_in_progress()
 
 
 # 4. Bottom-Right Floating Circle Bot: answers only from Gui's public facts (twin_core)

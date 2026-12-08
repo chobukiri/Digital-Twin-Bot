@@ -90,9 +90,22 @@ def test_readme_is_not_a_project(monkeypatch, names, count):
     assert ai_service.fetch_public_repo_count() == count
 
 
-def test_the_mini_game_says_it_is_in_progress(page):
+def test_the_mini_game_is_hidden_until_there_is_a_game(page):
+    # Owner, 2026-12-08: no section, no menu link, no footer link while it is only "In progress".
     text = html(page)
-    assert "In progress" in text and 'id="play"' in text and not page.radio and not page.metric
+    assert 'id="play"' not in text and 'href="#play"' not in text and "Mini-game" not in text
+    assert "In progress" not in text and not page.radio and not page.metric
+
+
+def test_the_mini_game_comes_back_with_its_links_when_switched_on(db, monkeypatch):
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+    import site_content
+    monkeypatch.setattr(site_content, "MINI_GAME_SHOWN", True)
+    st.cache_data.clear()
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    text = html(at)
+    assert 'id="play"' in text and "In progress" in text and text.count('href="#play"') == 2  # menu and footer
 
 
 def test_the_resume_section(tmp_path, monkeypatch, db):
@@ -109,7 +122,7 @@ def test_the_resume_section(tmp_path, monkeypatch, db):
     # one PDF without a kind in its name fills the General card; the other two still wait
     assert len(buttons) == 1 and buttons[0].proto.label == "Download" and html(at).count("Coming soon") == 2
     text = html(at)
-    assert text.index('id="skills"') < text.index('id="resume"') < text.index('id="play"') and 'href="#resume"' in text
+    assert text.index('id="skills"') < text.index('id="resume"') and 'href="#resume"' in text
 
 
 def test_the_footer_has_no_email_address_but_can_open_the_email_box(db):

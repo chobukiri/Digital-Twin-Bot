@@ -214,7 +214,7 @@ def test_projects_come_first_and_every_project_is_shown():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     page = _site_html(at)
-    assert page.index('id="projects"') < page.index('id="skills"') < page.index('id="play"')
+    assert page.index('id="projects"') < page.index('id="skills"')
     rest = [p for p in site_content.PROJECTS if p["media"] not in site_content.FEATURED]
     shown = [p for p in site_content.PROJECTS if p not in rest[3:]]
     assert all(p["name"].replace("&", "&amp;") in page for p in shown)

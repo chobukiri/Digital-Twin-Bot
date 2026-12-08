@@ -6,6 +6,8 @@ from __future__ import annotations
 
 # The site's own address: what the Share button copies (never the address bar, which may be localhost).
 SITE_URL = "https://jun-portfolio.streamlit.app/"
+# The mini-game section with its menu and footer links (owner, 2026-12-08: hidden until there is a game).
+MINI_GAME_SHOWN = False
 STATUS_LINE = "Open to internships · from April 2027 · 12 weeks or longer"
 AVAILABLE_FROM = "Apr 2027"
 LENGTH = "12+ weeks"
