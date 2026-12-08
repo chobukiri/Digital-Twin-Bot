@@ -232,15 +232,35 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-08; Showreel live with 11 items, Tableau card live)
+## Next steps (as of 2026-12-08, end of day; Showreel live with 13 items, mini-game hidden)
 
-**NEXT SESSION START HERE.** Everything is committed and pushed to `twin-console` (2026-12-08, end of day; the
-site deploys from it). Later the same day: the owner confirmed the chat scroll fix works (real touchpad), and the
-job match names fix and the Digital Twin Bot Showreel set (below) were pushed; merge to `main` when the owner says
-so. The retaken 2.png is in as `02-job-match.jpg` (cropped; the set has 6 pictures), pushed and merged.
-**First:** the open live checks (step 1 of "Next steps" below the Showreel notes: status dot, Take over, Chat with
-Gui → Accept, `!jobs`, the site on a phone), then more Showreel items or the mini-game.
-**Showreel today (`static/showreel/items.json`, 11 items, 6 folders):**
+**NEXT SESSION START HERE.** Everything is committed, pushed and merged: `main` = `twin-console` (2026-12-08,
+end of day; the site deploys from `twin-console`). Done today (all live): the chat scroll fix (owner confirmed with
+a real touchpad), short job match requirement names, the Digital Twin Bot picture set (6, new folder "Web & AI"),
+the Forest Environment (Unity Editor) picture set (4), the **mini-game hidden** (`site_content.MINI_GAME_SHOWN =
+False`: section, menu and footer links), and a **security check** (below).
+**Skipped by the owner (don't propose again):** Expenses Tracker video, Website Design pictures, Digital Twin Bot
+video, kitchen re-render (the Arnold watermark stays).
+**Next, in order (offered to the owner, not started):**
+1. **Live checks** on the real site, guided one at a time (~20 min): (a) the chat's status dot with
+   `/bot site mode:low` / `mode:off` / `mode:normal` (yellow, red, green); (b) **Take over** (purple); (c) **Chat
+   with Gui → Accept** (only Not now was tried); (d) **A good fit? → Send this to Gui**, then `!jobs`; (e) the site
+   on a phone (aquarium, Share, menu links, Showreel). Limits: 20 messages and 2 job matches a day per browser; the
+   owner's browser row can be reset with `database.supabase_admin` (`chat_usage.used` / `job_matches`) on their word.
+2. Start applying (the site is complete enough for internship applications for April 2027).
+3. Later: the bot on the old Windows laptop ("Later"); the mini-game (then `MINI_GAME_SHOWN = True`).
+**Security check (2026-12-08, done):** no key, Discord ID, channel ID or Supabase address in any commit (all 6
+public repos checked, full history); `.env`, `config.py`, `.streamlit/secrets.toml`, `_raw/` ignored. Every table
+has RLS; with the publishable key only public active facts are readable and visitor questions insertable (tested
+live). `sql/28_close_old_tables.sql` (run by the owner, re-tested) closed `code_vault` / `engineering_journal`.
+The edge function checks Discord's Ed25519 signature or the random desk secret; buttons answer only the owner. The
+owner's Discord name was removed from PLAN.md (still in 3 old commits; no history rewrite). AR repo: `xcuserdata`
+removed (6655e04). **Never write the owner's Discord name in repo files.**
+**GitHub email privacy (owner, 2026-12-08):** GitHub rejects pushes whose commits show the owner's Gmail. This
+repo has a repo-only `git config user.email` = `90814133+chobukiri@users.noreply.github.com`, so its pushes work;
+the global setting is still the Gmail (owner's choice), so other repos on this PC would be refused until set the
+same way.
+**Showreel today (`static/showreel/items.json`, 13 items, 7 folders):**
 | Title | Folder | What |
 |---|---|---|
 | AR Automotive Customizer (iOS) | AR, VR | YouTube `5onoFsCAG7A` (also `assets/projects/ar-automotive/video.txt`) |
@@ -249,11 +269,13 @@ Gui → Accept, `!jobs`, the site on a phone), then more Showreel items or the m
 | UE5 Third-Person Shooter | 3D Games & Environment | YouTube `VeWvPUX1yns` (label "Game"; also `fps-mutation/video.txt`: the Escape From Mutation row's "Watch full video ▶") |
 | FPS Player Mechanics Prototype (Unity) | 3D Games & Environment | YouTube `PRrn5k7_OCE` (label "Game"; Showreel only) |
 | Forest Environment (Unity) | 3D Games & Environment | YouTube `Yz7ECtQAbd0` (Showreel only, no project card) |
+| Forest Environment (Unity Editor) | 3D Games & Environment | 4 pictures `static/showreel/forest-editor/` (editor screenshots from `_raw/forest/`, white top strip cropped) |
 | Mine Universe (2D Animation) | Animation | YouTube `8AMX2qK8QeM` (also `mine-universe/video.txt`; song claim possible, plays fine) |
 | Kitchen Appliances (Maya) | 3D Models | 11 pictures `static/showreel/kitchen-appliances/` (grey Arnold renders with a faint "arnold" watermark) |
 | Tower (Maya) | 3D Models | 12 of 15 pictures `static/showreel/tower/` (left out 4, 12, 15: near-copies of 3, 1, 14) |
 | 3D Character Design (Maya) | 3D Models | 3 pictures `static/showreel/character-design/` (front, side, back) |
 | AI Job Market Dashboard (Tableau) | Data Visualization (new) | 7 pictures `static/showreel/ai-job-market/`: the charts cropped out of the Tableau window (dashboard first), the data table left out |
+| Digital Twin Bot (Python, Discord, Supabase) | Web & AI (new) | 6 pictures `static/showreel/digital-twin-bot/` (site chat, job match, Discord cards, dashboard charts, Discord commands with the name blurred, live chats) |
 Originals: `_raw/3d-models/<name>/` and `_raw/tableau/1.png`-`8.png` (git-ignored). Pictures made with ffmpeg:
 `scale='min(1600,iw)':-2`, `-q:v 3`, named `01-angle-name.jpg` (the name is the angle's caption; the first is the
 cover). Folders (`showreel.FOLDERS`): AR, VR · 3D Games & Environment · Animation · 3D Models · Data Visualization ·
