@@ -2062,6 +2062,12 @@ def render_scroll_character_script():
         .st-key-twin_foot { flex-wrap: nowrap !important; }
         .st-key-twin_foot > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0; width: auto !important; }
         .st-key-twin_foot > [data-testid="stElementContainer"]:last-child { flex: none !important; width: auto !important; }
+        /* Once a chat has started the top folds into one line (owner, 2026-12-08); "Hide" sits beside the title. */
+        .st-key-twin_quick_head { flex-wrap: nowrap !important; min-height: 0; }
+        .st-key-twin_quick_head > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0; width: auto !important; }
+        .st-key-twin_quick_head button, .st-key-twin_call_row .st-key-twin_top_toggle button { min-height: 0; padding-top: 0; padding-bottom: 0; }
+        .st-key-twin_top .st-key-twin_top_toggle button { background: transparent !important; border: none !important; color: #4F35C7 !important; }
+        .st-key-twin_top .st-key-twin_top_toggle button p { color: #4F35C7 !important; font-weight: 600; }
         /* Less air between the rows, so the chat keeps its height. */
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) { padding-top: 16px; padding-bottom: 20px; }
         div[data-testid="stPopoverBody"] div:has(> [data-testid="stLayoutWrapper"] > .st-key-twin_chat) { gap: 0.55rem; }

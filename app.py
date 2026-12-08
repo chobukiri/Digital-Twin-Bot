@@ -399,14 +399,39 @@ def _intro_button() -> None:
               on_click=_toggle_intro, help="Optional: tell Gui your name and company")
 
 
-def _call_row() -> None:
+def _toggle_top() -> None:
+    st.session_state.twin_top_open = not st.session_state.get("twin_top_open")
+
+
+def _top_toggle(opened: bool) -> None:
+    """The small button that folds the quick questions and the buttons away, or opens them again."""
+    st.space("stretch")
+    st.button("Hide" if opened else "Quick questions & more", key="twin_top_toggle", type="tertiary",
+              icon=":material/expand_less:" if opened else ":material/expand_more:", on_click=_toggle_top,
+              help="Hide the quick questions and buttons" if opened else "Show the quick questions and buttons")
+
+
+def _call_row(folded: bool = False) -> None:
     """Chat with Gui, offered while Gui is online. After a press it stays, dimmed, until the visitor
-    may ask again (10 minutes), then lights up by itself (this panel refreshes every 5 seconds)."""
+    may ask again (10 minutes), then lights up by itself (this panel refreshes every 5 seconds).
+    Folded (a chat has started): only Chat with Gui, when it is offered, beside "Quick questions & more"."""
     result = st.session_state.pop("call_result", None)
     if result == "sent":
         st.toast("Gui has been notified.", icon=":material/notifications_active:")
     elif result in CALL_TOASTS:
         st.toast(CALL_TOASTS[result][0], icon=CALL_TOASTS[result][1])
+    if folded:
+        usage = st.session_state.get("chat_usage_info")
+        wait = max(0.0, st.session_state.get("call_ready_at", 0) - time.time())
+        left = st.session_state.get("calls_left", live_chat.CALLS_PER_DAY)
+        offered = (not st.session_state.get("gui_here")
+                   and (wait or (usage is not None and usage.owner_online)))
+        with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
+            if offered:
+                st.button("Chat with Gui", key="call_gui_btn", type="primary", icon=":material/call:",
+                          on_click=_call_gui, disabled=bool(wait) or left <= 0)
+            _top_toggle(opened=False)
+        return
     if st.session_state.get("gui_here"):
         with st.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_call_row"):
             _intro_button()
@@ -502,13 +527,27 @@ def _twin_panel() -> None:
     intro_open = bool(st.session_state.get("intro_open")) and not busy
     job_form = st.session_state.get("job_form") if not (busy or intro_open) else None
     form_open = intro_open or bool(job_form)
+    # Once a chat has started, the quick questions and the buttons fold into one line, so the chat
+    # gets the room (owner, 2026-12-08); a new question folds them again. An open form keeps them open.
+    started = len(st.session_state.twin_messages) > 1
+    if query or job_text:
+        st.session_state.twin_top_open = False
+    folded = started and not st.session_state.get("twin_top_open") and not intro_open
     if not job_form:  # a job form needs the room: it has the panel to itself until sent or cancelled
         with st.container(key="twin_top", gap="small"):
-            with st.container(key="twin_quick", gap="xsmall"):  # a section of its own, with a title
-                st.caption("**Quick questions** · press one to ask")
-                st.pills("Quick questions", list(QUICK_PROMPTS), key="floating_quick_q",
-                         on_change=_queue_quick_prompt, label_visibility="collapsed")
-            _call_row()
+            if folded:
+                _call_row(folded=True)
+            else:
+                with st.container(key="twin_quick", gap="xsmall"):  # a section of its own, with a title
+                    if started:
+                        with st.container(horizontal=True, vertical_alignment="center", key="twin_quick_head"):
+                            st.caption("**Quick questions** · press one to ask")
+                            _top_toggle(opened=True)
+                    else:
+                        st.caption("**Quick questions** · press one to ask")
+                    st.pills("Quick questions", list(QUICK_PROMPTS), key="floating_quick_q",
+                             on_change=_queue_quick_prompt, label_visibility="collapsed")
+                _call_row()
     sent = st.session_state.pop("request_more_result", None)
     if sent == "pending":
         st.toast("Request sent to Gui.", icon=":material/send:")
