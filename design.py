@@ -2073,6 +2073,25 @@ def render_scroll_character_script():
         .st-key-twin_top [data-testid="stExpander"] summary p { color: #4F35C7 !important; font-weight: 600; font-size: 0.92rem; }
         .st-key-twin_top [data-testid="stExpander"] summary span[data-testid="stIconMaterial"] { color: #6D4AFF; }
         .st-key-twin_top [data-testid="stExpander"] .st-key-twin_quick { background: transparent; border: none; padding: 0; }
+        /* No "Press Enter to submit form · 0/500" inside the message box: it ran over the typed text
+           (owner, 2026-12-08). The Send button says it; the 500-character limit still holds. */
+        .st-key-twin_input [data-testid="InputInstructions"] { display: none !important; }
+        /* The job description box fills the panel's free room (owner, 2026-12-08): the panel's height
+           (see "The popover uses the screen's height") minus the rows above and the note and buttons below. */
+        .st-key-job_text [data-testid="stTextAreaRootElement"] {
+            height: max(180px, calc(min(720px, 100vh - 134px) - 340px)) !important;
+        }
+        @media (max-width: 640px) {  /* the note under the box takes more lines on a phone */
+            .st-key-job_text [data-testid="stTextAreaRootElement"] {
+                height: max(160px, calc(min(720px, 100vh - 134px) - 400px)) !important;
+            }
+        }
+        .st-key-job_text textarea { height: 100% !important; }
+        /* The "Ctrl+Enter · 748/4000" note sits under the box, never over the text. */
+        .st-key-job_text [data-testid="InputInstructions"], .st-key-job_scope [data-testid="InputInstructions"],
+        .st-key-feedback_text [data-testid="InputInstructions"] {
+            position: static !important; display: block; text-align: right; padding: 2px 2px 0 0;
+        }
         /* Less air between the rows, so the chat keeps its height. */
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) { padding-top: 16px; padding-bottom: 20px; }
         div[data-testid="stPopoverBody"] div:has(> [data-testid="stLayoutWrapper"] > .st-key-twin_chat) { gap: 0.55rem; }

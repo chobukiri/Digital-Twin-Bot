@@ -310,7 +310,7 @@ def _send_offer() -> None:
 
 def _job_match_form() -> None:
     with st.form(key="job_match_form", border=False):
-        st.text_area("Job description", value=st.session_state.get("job_draft", ""), key="job_text", height=140,
+        st.text_area("Job description", value=st.session_state.get("job_draft", ""), key="job_text", height=300,
                      max_chars=job_match.MAX_CHARS, placeholder="Paste the job description here",
                      label_visibility="collapsed")
         st.caption(f"Compared with Gui's public notes by an AI; Gui can read it too. Uses {job_match.COST} messages, "
@@ -324,7 +324,7 @@ def _job_offer_form() -> None:
     name, company = st.session_state.get("intro", ("", ""))
     saved = st.session_state.get("job_fields") or {}
     with st.form(key="job_offer_form", border=False):
-        st.text_area("Job scope", value=st.session_state.get("job_draft", ""), key="job_scope", height=120,
+        st.text_area("Job scope", value=st.session_state.get("job_draft", ""), key="job_scope", height=200,
                      max_chars=job_offers.MAX_SCOPE, placeholder="Describe the role (required)",
                      label_visibility="collapsed")
         with st.container(horizontal=True, gap="small", key="job_fields_row"):
