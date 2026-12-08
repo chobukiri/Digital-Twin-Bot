@@ -235,15 +235,15 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 ## Next steps (as of 2026-12-08, end of day; Showreel live with 13 items, mini-game hidden)
 
 **Antigravity IDE reinstall (owner, 2026-12-08, late).** An update of the IDE broke, so the owner may reinstall
-it. Before that, everything was committed and pushed (`main` = `twin-console` on GitHub). The live checks below
-were offered but **not started** (check 1, the status dot, was explained only). The reinstall does not touch the
+it. Before that, everything was committed and pushed (`main` = `twin-console` on GitHub), and the five live checks
+below were **all done and passed** the same evening. The reinstall does not touch the
 project folder, but these files are **only on this PC** (git-ignored, not on GitHub): keep the folder, or copy them
 first: `.env` (the keys; never paste or screenshot it), `_raw/` (original videos, pictures, Tableau screenshots),
 `seed/`, `_preview.py` (local preview on port 8601), the four `assets/projects/*/loop-test.mp4`, and
 `static/showreel/sample-*/` (preview samples). The Claude Code notes live in `C:\Users\User\.claude\` (outside the
 IDE, survive). After the reinstall: open the folder again, install the Claude Code extension, check
 `git status` (clean, branch `twin-console`) and `git config user.email` (must stay the noreply address, see below),
-then `python -m pytest` once, and continue with step 1 below.
+then `python -m pytest` once, and continue with step 2 below.
 
 **NEXT SESSION START HERE.** Everything is committed, pushed and merged: `main` = `twin-console` (2026-12-08,
 end of day; the site deploys from `twin-console`). Done today (all live): the chat scroll fix (owner confirmed with
@@ -252,11 +252,17 @@ the Forest Environment (Unity Editor) picture set (4), the **mini-game hidden** 
 False`: section, menu and footer links), and a **security check** (below).
 **Skipped by the owner (don't propose again):** Expenses Tracker video, Website Design pictures, Digital Twin Bot
 video, kitchen re-render (the Arnold watermark stays).
-**Next, in order (offered to the owner, not started):**
-1. **Live checks** on the real site, guided one at a time (~20 min): (a) the chat's status dot with
-   `/bot site mode:low` / `mode:off` / `mode:normal` (yellow, red, green); (b) **Take over** (purple); (c) **Chat
-   with Gui → Accept** (only Not now was tried); (d) **A good fit? → Send this to Gui**, then `!jobs`; (e) the site
-   on a phone (aquarium, Share, menu links, Showreel). Limits: 20 messages and 2 job matches a day per browser; the
+**Next, in order:**
+1. ~~**Live checks**~~ **all passed 2026-12-08 (late, owner's screenshots)**: (a) the status dot yellow / red /
+   green with `/bot site mode:low` / `off` / `normal` (local site on 8501, same database); (b) **Take over** turned
+   it purple, a **Reply…** reached the site as Gui, **Hand back** showed "Gui has left the chat"; (c) **Chat with
+   Gui → Accept** worked both ways (a message typed in the Discord thread showed on the site; visitor messages
+   during a takeover don't use the daily 20); (d) **A good fit?** gave the short match, **Send this to Gui** made a
+   card in #twin-review, `!jobs` listed it (#2, a made-up "(TEST)" job: the owner should press **Delete…** on it);
+   (e) the live site on the owner's phone: design OK, every function works. Two small questions left open (not
+   bugs yet): the owner's browser went from 17 to 7 messages left during check 2 (likely the owner's own extra
+   messages, ask if it happens again), and in check 3 the chat was handed back before the visitor's last "Hi" was
+   answered (owner pressed Hand back, presumably). Limits: 20 messages and 2 job matches a day per browser; the
    owner's browser row can be reset with `database.supabase_admin` (`chat_usage.used` / `job_matches`) on their word.
 2. Start applying (the site is complete enough for internship applications for April 2027).
 3. Later: the bot on the old Windows laptop ("Later"); the mini-game (then `MINI_GAME_SHOWN = True`).
