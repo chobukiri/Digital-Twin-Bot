@@ -2058,6 +2058,10 @@ def render_scroll_character_script():
             .st-key-twin_head button { padding: 0 !important; }
             div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) { padding: 14px 16px 20px 16px !important; }
         }
+        /* The line under the message box: the note takes the room, "Clear" stays at its right end (owner, 2026-12-08) */
+        .st-key-twin_foot { flex-wrap: nowrap !important; }
+        .st-key-twin_foot > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0; width: auto !important; }
+        .st-key-twin_foot > [data-testid="stElementContainer"]:last-child { flex: none !important; width: auto !important; }
         /* Less air between the rows, so the chat keeps its height. */
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) { padding-top: 16px; padding-bottom: 20px; }
         div[data-testid="stPopoverBody"] div:has(> [data-testid="stLayoutWrapper"] > .st-key-twin_chat) { gap: 0.55rem; }

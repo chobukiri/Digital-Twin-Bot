@@ -526,9 +526,7 @@ def _twin_panel() -> None:
                       help="Ask Gui to allow you more messages today")
         st.button("Feedback", key="feedback_btn", type="tertiary", icon=":material/feedback:",
                   on_click=_toggle_job, args=("feedback",), help="Report a problem with the bot, or suggest an idea")
-        if len(st.session_state.twin_messages) > 1:
-            st.button("Clear", key="clear_floating_chat", type="tertiary",
-                      icon=":material/delete_sweep:", on_click=_clear_chat, help="Clear this conversation")
+        # "Clear" is on the line under the message box (owner, 2026-12-08: here it took a line of its own)
     # --- the chat --------------------------------------------------------------------------------
     with st.container(height=CHAT_HEIGHT, border=False, key="twin_chat", autoscroll=False if form_open else None):
         if intro_open:
@@ -649,8 +647,14 @@ def _footnote(slot, usage) -> None:
         elif usage.request == "denied":
             parts.append("Gui can't allow more messages today.")
     parts.append("Gui can read these chats.")
-    slot.caption(" ".join(parts), help="Reloading the page clears the conversation, not the count of messages "
-                 "left. Gui can read the questions asked here, to improve the answers.")
+    # "Clear" at the end of this line (owner, 2026-12-08: in the chat's header it took a line of its own)
+    with slot.container(horizontal=True, vertical_alignment="center", gap="small", key="twin_foot"):
+        st.caption(" ".join(parts), help="Reloading the page clears the conversation, not the count of messages "
+                   "left. Gui can read the questions asked here, to improve the answers.")
+        if len(st.session_state.twin_messages) > 1:
+            st.space("stretch")
+            st.button("Clear", key="clear_floating_chat", type="tertiary",
+                      icon=":material/delete_sweep:", on_click=_clear_chat, help="Clear this conversation")
 
 
 with st.popover("Open the Digital Twin chat", icon=":material/smart_toy:"):
