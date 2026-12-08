@@ -234,6 +234,17 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 ## Next steps (as of 2026-12-08, end of day; Showreel live with 13 items, mini-game hidden)
 
+**Antigravity IDE reinstall (owner, 2026-12-08, late).** An update of the IDE broke, so the owner may reinstall
+it. Before that, everything was committed and pushed (`main` = `twin-console` on GitHub). The live checks below
+were offered but **not started** (check 1, the status dot, was explained only). The reinstall does not touch the
+project folder, but these files are **only on this PC** (git-ignored, not on GitHub): keep the folder, or copy them
+first: `.env` (the keys; never paste or screenshot it), `_raw/` (original videos, pictures, Tableau screenshots),
+`seed/`, `_preview.py` (local preview on port 8601), the four `assets/projects/*/loop-test.mp4`, and
+`static/showreel/sample-*/` (preview samples). The Claude Code notes live in `C:\Users\User\.claude\` (outside the
+IDE, survive). After the reinstall: open the folder again, install the Claude Code extension, check
+`git status` (clean, branch `twin-console`) and `git config user.email` (must stay the noreply address, see below),
+then `python -m pytest` once, and continue with step 1 below.
+
 **NEXT SESSION START HERE.** Everything is committed, pushed and merged: `main` = `twin-console` (2026-12-08,
 end of day; the site deploys from `twin-console`). Done today (all live): the chat scroll fix (owner confirmed with
 a real touchpad), short job match requirement names, the Digital Twin Bot picture set (6, new folder "Web & AI"),
