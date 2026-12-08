@@ -322,10 +322,10 @@ screens are already in its panel).
   2.png the short job match (retake after the names fix, showing the "reply yes" line).
   3.png Discord fact cards (Save owner only / Save public): crop below the "Weekly report · 0 visitors" line.
   4.png the owner dashboard: crop to the two charts (the visitor numbers are low, not private).
-  5.png Discord `!cv` / `!facts`: **blur the Discord name "lori"** (twice).
+  5.png Discord `!cv` / `!facts`: **blur the owner's Discord name** (twice).
   6.png #twin-live threads (Visitor 6, Visitor 1): ask the owner whether these were their own tests; if real
   visitors, crop to one thread or leave out.
-  **Done locally (2026-12-08, later):** 6 kept (the owner's own tests); 3 and 4 cropped, "lori" blurred in 5 (three
+  **Done locally (2026-12-08, later):** 6 kept (the owner's own tests); 3 and 4 cropped, the Discord name blurred in 5 (three
   places, with PIL). Web copies `01-site-chat`, `03-fact-cards-in-Discord`, `04-owner-dashboard`,
   `05-Discord-commands`, `06-live-chats-in-Discord` (.jpg; 02 left free for the job match retake). New Showreel
   folder **"Web & AI"** (after Data Visualization) with "Digital Twin Bot (Python, Discord, Supabase)": 12 items.
