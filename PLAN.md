@@ -277,6 +277,15 @@ screens are already in its panel).
   is third-person (the separate Unity "FPS Player Mechanics Prototype" is first-person).
 - Advice given: music in videos only from the YouTube Audio Library (no popular songs: Content ID can block the
   embed); no how-to videos of the Unity environments needed, at most 3-4 editor screenshots or a short time-lapse.
+- **Chat panel (owner: "the chat is hard to see"):** "Clear" moved from the chat's header to the right end of the
+  line under the message box (`twin_foot`; icon only on phones). Once a chat has started, the quick questions and
+  Introduce yourself / A good fit? / Send a job fold into an `st.expander` **"⚡ Quick questions & more"** (no
+  second "Quick questions" title inside). It opens in the browser (the first version, a button, waited for the
+  server and looked laggy); its key counts the visitor's messages, so each new question closes it again.
+  "Chat with Gui" stays outside the fold while Gui is online (not yet seen live). The chat area went from about
+  280 px to about 480 px on a laptop.
+- Streamlit Cloud's **"Manage app"** button (bottom right, opens the logs) shows only to the app's owner signed in
+  to Streamlit; visitors never see it, and the app cannot hide it. To see the page as a visitor: a private window.
 - Checks in headless Chrome over the DevTools protocol (scripts in the session scratchpad, not in the repo):
   `window.__showreel.openVideo(n)` / `openImages(n)` / `next()` / `at()` / `state()`.
 **Rules from today (owner):** no button leads off the site to YouTube: "Watch full video ▶" (big rows and panels
