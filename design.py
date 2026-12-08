@@ -1976,8 +1976,11 @@ def render_scroll_character_script():
            chat is a column that may not overflow, and the chat takes the room the rest leaves, so only
            the chat scrolls, however many rows the buttons need. */
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) {
-            height: min(720px, calc(100vh - 134px)) !important;
-            max-height: min(720px, calc(100vh - 134px)) !important;
+            /* Up to 800 px tall, but below the menu bar's buttons (100vh - 180px) when that still leaves
+               the old 720 px; on short screens it keeps the old rule (100vh - 134px). */
+            --twin-h: min(800px, max(calc(100vh - 180px), min(720px, calc(100vh - 134px))));
+            height: var(--twin-h) !important;
+            max-height: var(--twin-h) !important;
             overflow-y: auto;
             display: flex !important;
             flex-direction: column;
@@ -2003,7 +2006,7 @@ def render_scroll_character_script():
             padding: 4px 10px !important;
         }
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) {
-            width: min(620px, calc(100vw - 32px)) !important;
+            width: min(720px, calc(100vw - 32px)) !important;
         }
         /* Messenger-style chat: the visitor on the right in colour, the Twin and Gui on the left. */
         .st-key-twin_chat [data-testid="stChatMessage"] {
@@ -2079,11 +2082,11 @@ def render_scroll_character_script():
         /* The job description box fills the panel's free room (owner, 2026-12-08): the panel's height
            (see "The popover uses the screen's height") minus the rows above and the note and buttons below. */
         .st-key-job_text [data-testid="stTextAreaRootElement"] {
-            height: max(180px, calc(min(720px, 100vh - 134px) - 340px)) !important;
+            height: max(180px, calc(var(--twin-h) - 340px)) !important;
         }
         @media (max-width: 640px) {  /* the note under the box takes more lines on a phone */
             .st-key-job_text [data-testid="stTextAreaRootElement"] {
-                height: max(160px, calc(min(720px, 100vh - 134px) - 400px)) !important;
+                height: max(160px, calc(var(--twin-h) - 400px)) !important;
             }
         }
         .st-key-job_text textarea { height: 100% !important; }
