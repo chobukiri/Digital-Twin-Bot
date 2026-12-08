@@ -237,7 +237,9 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 **NEXT SESSION START HERE.** Everything is committed and pushed to `twin-console` (2026-12-08, end of day; the
 site deploys from it). Later the same day: the owner confirmed the chat scroll fix works (real touchpad), and the
 job match names fix and the Digital Twin Bot Showreel set (below) were pushed; merge to `main` when the owner says
-so. **First:** the owner retakes 2.png (the job match) → `02-job-match.jpg`; then more Showreel items.
+so. The retaken 2.png is in as `02-job-match.jpg` (cropped; the set has 6 pictures), pushed and merged.
+**First:** the open live checks (step 1 of "Next steps" below the Showreel notes: status dot, Take over, Chat with
+Gui → Accept, `!jobs`, the site on a phone), then more Showreel items or the mini-game.
 **Showreel today (`static/showreel/items.json`, 11 items, 6 folders):**
 | Title | Folder | What |
 |---|---|---|
