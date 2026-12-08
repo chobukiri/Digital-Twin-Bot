@@ -74,7 +74,7 @@ def test_the_site_test_can_see_public_facts(site, llm):
     llm.on(ANSWER, {"reply": "Ice cream.", "used_fact_ids": [30]})
     text = site_reply("What desserts does Gui like?")
     assert "Ice Cream" in llm.prompt_text()
-    assert text.startswith(f"**{twin_core.LABEL_PUBLIC}**\n\n") and "Ice cream." in text
+    assert text == "Ice cream."  # no "Public info:" on the site (owner, 2026-12-08)
 
 
 # --- categories through the public-safe function (sql/08) ---------------------------------------
@@ -143,7 +143,7 @@ def test_site_page_answers_from_facts(site, llm):
     assert not at.exception
     messages = at.session_state["twin_messages"]
     assert messages[-2] == {"role": "user", "content": "What is FPS-Mutation?"}
-    assert messages[-1]["content"].startswith(f"**{twin_core.LABEL_PUBLIC}**")
+    assert messages[-1]["content"].startswith("Gui built FPS-Mutation")
     assert "five-person team" in messages[-1]["content"]
 
 

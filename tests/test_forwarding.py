@@ -180,7 +180,7 @@ def test_answering_saves_a_fact_the_next_visitor_gets(bot, world, llm, fwd):
 
     llm.on(ANSWER, lambda s, m: {"reply": "You can email Gui at gui@example.com.", "used_fact_ids": [fact["id"]]})
     text = site_reply("How can I contact Gui?")
-    assert "gui@example.com" in text and text.startswith(f"**{twin_core.LABEL_PUBLIC}**")
+    assert "gui@example.com" in text and "Public info" not in text
     assert len(world.rows("visitor_questions")) == 1  # answered now, so not forwarded again
 
 

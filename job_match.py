@@ -173,7 +173,7 @@ def render(reqs: list[Requirement]) -> str:
     """The reply, all in code: each requirement, its status, and Gui's own words as the proof.
     Warm and modest on purpose (the owner's choice, 2026-11-30): it thanks, offers and never boasts."""
     groups = {s: [r for r in reqs if r.status == s] for s in STATUSES}
-    lines = [f"**{twin_core.LABEL_PUBLIC}**", ""]
+    lines = []  # no "Public info:" on top: it told visitors nothing (owner, 2026-12-08)
     summary = []
     if groups[SUPPORTED]:
         summary.append(f"From Gui's notes, these seem to fit: {_names(groups[SUPPORTED])}.")

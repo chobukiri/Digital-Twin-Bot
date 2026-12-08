@@ -40,7 +40,7 @@ def take_over(db, session=V, minutes_ago=0):
 def test_each_answer_is_logged_for_the_owner(world):
     site_reply("What is FPS-Mutation?", V)
     assert lines(world) == [("visitor", "What is FPS-Mutation?"),
-                            ("bot", "**Public info:**\n\nGui built FPS-Mutation.")]
+                            ("bot", "Gui built FPS-Mutation.")]
 
 
 def test_refused_messages_are_not_logged(world):

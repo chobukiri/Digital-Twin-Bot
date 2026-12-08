@@ -126,7 +126,7 @@ def test_not_now_tells_the_visitor_and_the_assistant_keeps_going(world):
     assert answer("decline") == "ok"
     assert row(world)["call_state"] == "declined" and row(world)["taken_over"] is False
     assert live_chat.CALL_DECLINED_TEXT in [line["text"] for line in live_chat.updates(V).lines]
-    assert "Public info" in site_reply("What is FPS-Mutation?", V)  # the bot still answers
+    assert site_reply("What is FPS-Mutation?", V) == "Gui built FPS-Mutation."  # the bot still answers (no "Public info:" on the site)
 
 
 def test_a_request_is_answered_once(world):

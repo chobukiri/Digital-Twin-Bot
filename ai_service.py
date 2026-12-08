@@ -104,6 +104,13 @@ def visitor_turns(messages: list[dict]) -> list[dict[str, str]]:
     return turns[-2:]
 
 
+def _labelled(label: str | None, text: str) -> str:
+    """On the site every answer comes from public facts, so "Public info:" told visitors nothing and
+    looked odd (owner, 2026-12-08): it is left out here. Discord keeps its labels. Any other label
+    (which the site should never get) would still show."""
+    return f"**{label}**\n\n{text}" if label and label != twin_core.LABEL_PUBLIC else text
+
+
 def generate_twin_reply(question: str, session_id: str, turns: list[dict[str, str]] | None = None) -> str:
     """The site chat's reply to one visitor message, as markdown, with its source label.
 
@@ -126,7 +133,7 @@ def generate_twin_reply(question: str, session_id: str, turns: list[dict[str, st
         return OFF_REPLY + (" " + MESSAGE_PASSED if passed else "") + " " + limits_store.GITHUB_HINT
     if usage.status == "low_mode":  # low usage mode: Gui's notes as written, no model call
         basic = twin_core.basic_answer(question)
-        text = f"**{basic.label}**\n\n{basic.text}" if basic.label else basic.text
+        text = _labelled(basic.label, basic.text)
         if live_chat.log_turn(session_id, question, text):
             text += "\n\n" + MESSAGE_PASSED
         return text
@@ -136,8 +143,7 @@ def generate_twin_reply(question: str, session_id: str, turns: list[dict[str, st
     if reply.kind == "unavailable" and "429" in (reply.error or ""):
         limits_store.report_model_problem("quota")  # warns Gui, and the site goes to low mode for an hour
     unanswered = reply.kind in visitor_questions.KINDS or reply.unanswered
-    # The label names the source of the facts used; a reply that used none gets no label.
-    text = f"**{reply.label}**\n\n{reply.text}" if reply.label and not reply.unanswered else reply.text
+    text = reply.text if reply.unanswered else _labelled(reply.label, reply.text)
     kind = reply.kind if reply.kind in visitor_questions.KINDS else "no_info"
     if unanswered and visitor_questions.submit(question, kind):
         text += "\n\n" + FORWARDED_NOTE

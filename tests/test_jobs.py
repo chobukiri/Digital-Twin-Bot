@@ -7,7 +7,6 @@ import pytest
 import ai_service
 import job_match
 import job_offers
-import twin_core
 from database import supabase
 from fakes.discord_fake import fake_message
 from fakes.llm_fake import ANSWER, JOB_MATCH
@@ -44,7 +43,7 @@ def test_each_requirement_gets_its_status_and_gui_s_own_words_as_proof(world):
         ("Unity", "supported"), ("April 2027 start", "partly"), ("Kubernetes", "no_info")]
     assert "    - Gui works with Unity 2022.3 LTS and Unity 6." in reply.text
     assert "    - Gui is seeking an internship starting April 2027." in reply.text
-    assert reply.text.startswith(f"**{twin_core.LABEL_PUBLIC}**")
+    assert reply.text.startswith("Thank you for sharing this role!")  # no "Public info:" (owner, 2026-12-08)
 
 
 def test_no_information_never_reads_as_cannot_and_there_is_no_score(world):
