@@ -2062,12 +2062,17 @@ def render_scroll_character_script():
         .st-key-twin_foot { flex-wrap: nowrap !important; }
         .st-key-twin_foot > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0; width: auto !important; }
         .st-key-twin_foot > [data-testid="stElementContainer"]:last-child { flex: none !important; width: auto !important; }
-        /* Once a chat has started the top folds into one line (owner, 2026-12-08); "Hide" sits beside the title. */
-        .st-key-twin_quick_head { flex-wrap: nowrap !important; min-height: 0; }
-        .st-key-twin_quick_head > [data-testid="stElementContainer"]:first-child { flex: 1 1 auto !important; min-width: 0; width: auto !important; }
-        .st-key-twin_quick_head button, .st-key-twin_call_row .st-key-twin_top_toggle button { min-height: 0; padding-top: 0; padding-bottom: 0; }
-        .st-key-twin_top .st-key-twin_top_toggle button { background: transparent !important; border: none !important; color: #4F35C7 !important; }
-        .st-key-twin_top .st-key-twin_top_toggle button p { color: #4F35C7 !important; font-weight: 600; }
+        /* Once a chat has started the top folds into "Quick questions & more" (owner, 2026-12-08): a light
+           purple line that opens in the browser, no lift on hover. */
+        .st-key-twin_top [data-testid="stExpander"], .st-key-twin_top [data-testid="stExpander"]:hover {
+            background: #F5F1FF; border: 1px solid rgba(109, 74, 255, 0.22) !important; border-radius: 12px;
+            transform: none; box-shadow: none;
+        }
+        .st-key-twin_top [data-testid="stExpander"] details { border: none !important; }
+        .st-key-twin_top [data-testid="stExpander"] summary { padding: 0.35rem 0.75rem; min-height: 0; background: transparent !important; }
+        .st-key-twin_top [data-testid="stExpander"] summary p { color: #4F35C7 !important; font-weight: 600; font-size: 0.92rem; }
+        .st-key-twin_top [data-testid="stExpander"] summary span[data-testid="stIconMaterial"] { color: #6D4AFF; }
+        .st-key-twin_top [data-testid="stExpander"] .st-key-twin_quick { background: transparent; border: none; padding: 0; }
         /* Less air between the rows, so the chat keeps its height. */
         div[data-testid="stPopoverBody"]:has(.st-key-twin_chat) { padding-top: 16px; padding-bottom: 20px; }
         div[data-testid="stPopoverBody"] div:has(> [data-testid="stLayoutWrapper"] > .st-key-twin_chat) { gap: 0.55rem; }

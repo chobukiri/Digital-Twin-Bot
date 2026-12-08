@@ -399,8 +399,6 @@ def _page(monkeypatch, session=V):
 
 
 def _press(at, label):
-    if label not in _labels(at) and "Quick questions & more" in _labels(at):  # folded once a chat has started
-        next(b for b in at.button if b.label == "Quick questions & more").click().run()
     next(b for b in at.button if b.label == label).click().run()
     assert not at.exception
 
