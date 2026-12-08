@@ -232,16 +232,17 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-08; Showreel live with 10 items, Tableau card live)
+## Next steps (as of 2026-12-08; Showreel live with 11 items, Tableau card live)
 
 **NEXT SESSION START HERE.** Everything is pushed and merged: `main` = `twin-console` (2026-12-08);
 nothing local is waiting.
-**Showreel today (`static/showreel/items.json`, 10 items, 6 folders):**
+**Showreel today (`static/showreel/items.json`, 11 items, 6 folders):**
 | Title | Folder | What |
 |---|---|---|
 | AR Automotive Customizer (iOS) | AR, VR | YouTube `5onoFsCAG7A` (also `assets/projects/ar-automotive/video.txt`) |
 | AR Interactive Card (Android, Unity) | AR, VR | YouTube `g0c5OXhVcfg` (Showreel only, no project card; a small AR game) |
 | Unity VR Racing Simulation | AR, VR | YouTube `uQV42qwMGmw` (also `vr-racing/video.txt`) |
+| UE5 Third-Person Shooter | 3D Games & Environment | YouTube `VeWvPUX1yns` (label "Game"; also `fps-mutation/video.txt`: the Escape From Mutation row's "Watch full video ▶") |
 | FPS Player Mechanics Prototype (Unity) | 3D Games & Environment | YouTube `PRrn5k7_OCE` (label "Game"; Showreel only) |
 | Forest Environment (Unity) | 3D Games & Environment | YouTube `Yz7ECtQAbd0` (Showreel only, no project card) |
 | Mine Universe (2D Animation) | Animation | YouTube `8AMX2qK8QeM` (also `mine-universe/video.txt`; song claim possible, plays fine) |
@@ -271,6 +272,9 @@ screens are already in its panel).
   view is put **inside** the open panel: Streamlit's panel blocks a click outside itself and takes it as "close".
   Videos still do nothing on a click.
 - Escape From Mutation: Built with is "Unreal Engine 5, Blueprints" (no "Combat & Boss Mechanics").
+- **Escape From Mutation's full video** on YouTube as "UE5 Third-Person Shooter" (owner: that name is **for YouTube
+  only**; the site card, the README, the CVs and the bot's facts keep "Escape From Mutation"). Never call it "FPS": it
+  is third-person (the separate Unity "FPS Player Mechanics Prototype" is first-person).
 - Advice given: music in videos only from the YouTube Audio Library (no popular songs: Content ID can block the
   embed); no how-to videos of the Unity environments needed, at most 3-4 editor screenshots or a short time-lapse.
 - Checks in headless Chrome over the DevTools protocol (scripts in the session scratchpad, not in the repo):
@@ -281,8 +285,11 @@ is in the Showreel. Videos on YouTube are **Unlisted** with embedding allowed. T
 off (`unloadModule("captions")` on play). Before adding a YouTube link, check it with
 `https://www.youtube.com/oembed?url=<link>&format=json` and test real playback in Chrome (`window.__showreel`).
 **Next, in order (owner):**
-1. More Showreel items when ready (the owner is posting most videos now; Website Design pictures possible). Maybe
-   re-render the kitchen without the Arnold watermark; maybe 3-4 Unity editor screenshots of the forest.
+1. More Showreel items when ready (the owner is posting most videos now). Suggested next (2026-12-08): a 60 s
+   Digital Twin Bot video (a visitor asks, the owner approves a fact in Discord, the bot answers), a 30 s Expenses
+   Tracker video (add an expense, map, month filter), 3-4 Unity editor screenshots of the forest, Website Design
+   pictures, maybe the kitchen re-rendered without the Arnold watermark. Also: the open live checks (item 1 further
+   down) and the mini-game section ("In progress": give it a date, something to play, or hide it before applying).
 2. **Checked 2026-12-07: the margins are the same.** Both run Streamlit 1.67.0. Headless Chrome at 1376, 1920 and
    420 px: the page column, its padding and the position of every heading match to the pixel (local vs
    `jun-portfolio.streamlit.app/~/+/`). A difference seen by eye comes from the browser: Chrome keeps a zoom level per
