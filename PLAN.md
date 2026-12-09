@@ -254,7 +254,8 @@ then `python -m pytest` once, and continue with step 2 below.
   presses "Yes, get this app back up!" if shown, waits for `h1.main-header`; exits 1 (red run, GitHub e-mails)
   if the page never shows. A page view writes nothing (`chat_status` only reads; rows start with a message).
   Scheduled runs use `main`; GitHub pauses them after 60 days without commits (e-mails first). Playwright is only
-  for this tool, not in `requirements.txt`.
+  for this tool, not in `requirements.txt`. First run on GitHub (by hand): green, 42 s. **Every 6 h is the owner's
+  choice** (asked about once a day: that would leave the site asleep about half of each day; don't change it).
 - **Tags (live):** Escape From Mutation "Game Dev" (was "Game Dev & VR"; not VR), Digital Twin Bot "Web & AI"
   (violet `#F5F3FF` / `#6D28D9`, like its Showreel folder; was "Mobile & Full-Stack").
 - **Declined:** a second line for Escape From Mutation's summary (owner: leave it).
