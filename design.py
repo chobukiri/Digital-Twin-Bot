@@ -1344,7 +1344,7 @@ def render_hero(email: str | None = None, showreel: bool = False):
           <a class="brand" href="#top">Gui Shi Jun</a>
           <div class="links"><a href="#projects">Projects</a>{showreel_link}<a href="#skills">Skills</a><a href="#resume">Resume</a>{game_link}</div>
           <div class="nav-actions">
-            <button type="button" class="hero-btn second" data-share="{html.escape(site_content.SITE_URL, quote=True)}"
+            <button type="button" class="hero-btn second" data-share="{html.escape(site_content.SHARE_URL, quote=True)}"
                     aria-label="Copy the link to this website">Share 🔗</button>
             <a class="hero-btn primary" href="https://github.com/chobukiri" target="_blank" rel="noopener">GitHub ↗</a>
           </div>

@@ -265,8 +265,9 @@ then `python -m pytest` once, and continue with step 2 below.
   Game & XR Developer Portfolio", a short text, a 1200 x 630 picture in the site's look) and forwards people to
   the site with a script (no meta refresh: robots that follow it would read Streamlit's tags). Sources here in
   `link_page/` (`card.html` = the picture's design, not published); `python tools/build_link_page.py` redraws
-  `preview.png`, `--publish` pushes it (needs Playwright). Not changed: the Share button and the CVs still use the
-  streamlit.app address (`site_content.SITE_URL`); an own domain stays optional.
+  `preview.png`, `--publish` pushes it (needs Playwright). **The Share button copies it** (`site_content.SHARE_URL`,
+  owner 2026-12-09); `SITE_URL` stays the streamlit.app address (keep-awake, the forward). The CVs (PDFs, the
+  owner's to edit) still link to streamlit.app; an own domain stays optional.
 - **Found:** the Python install manager updated itself to 26.5 (2026-12-09) and `python` now opens the Microsoft
   Store message, so `start_bot.bat` fails. Owner's fix: Settings > Apps > Advanced app settings > App execution
   aliases, turn off App Installer's `python.exe` / `python3.exe`. Meanwhile Claude uses

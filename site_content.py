@@ -4,8 +4,11 @@ Kept apart from the page code, so the monthly check (freshness.py) can compare i
 """
 from __future__ import annotations
 
-# The site's own address: what the Share button copies (never the address bar, which may be localhost).
+# The site's own address (never the address bar, which may be localhost); tools/keep_awake.py opens it.
 SITE_URL = "https://jun-portfolio.streamlit.app/"
+# What the Share button copies (owner, 2026-12-09): the link preview page, which shows the owner's own preview
+# in LinkedIn, WhatsApp and e-mail and forwards to SITE_URL (link_page/, tools/build_link_page.py).
+SHARE_URL = "https://chobukiri.github.io/"
 # The mini-game section with its menu and footer links (owner, 2026-12-08: hidden until there is a game).
 MINI_GAME_SHOWN = False
 STATUS_LINE = "Open to internships · from April 2027 · 12 weeks or longer"

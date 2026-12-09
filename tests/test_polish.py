@@ -1,5 +1,6 @@
 """Fixes made after the live checks: P7 (site), P10, B7, B9-style status, B13, B16, and the
 public 'no information' reply pointing to GitHub."""
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -295,13 +296,17 @@ def test_the_top_bar_stays_while_the_page_scrolls():
     assert design._NAV_JS in css and "capture: true" in design._NAV_JS  # Streamlit scrolls an inner element
 
 
-def test_the_share_button_copies_the_sites_own_address():
+def test_the_share_button_copies_the_link_preview_page():
     import design
     import site_content
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file("../app.py", default_timeout=30).run()
     page = _site_html(at)
-    assert f'data-share="{site_content.SITE_URL}"' in page and site_content.SITE_URL.startswith("https://")
+    assert f'data-share="{site_content.SHARE_URL}"' in page and site_content.SHARE_URL == "https://chobukiri.github.io/"
+    assert f'data-share="{site_content.SITE_URL}"' not in page
+    # the preview page forwards to the site itself
+    forward = (Path(__file__).resolve().parent.parent / "link_page" / "index.html").read_text(encoding="utf-8")
+    assert f'location.replace("{site_content.SITE_URL}")' in forward
     assert 'class="share-toast" role="status" aria-live="polite"' in page  # screen readers hear "Link copied"
     assert "navigator.clipboard.writeText" in design._SHARE_JS and "Link copied" in design._SHARE_JS
     assert "execCommand" in design._SHARE_JS  # older browsers still copy
