@@ -35,7 +35,7 @@ PROJECTS = [
     {
         "name": "Escape From Mutation",  # the owner's name for it; the repository is still called FPS-Mutation
         "media": "fps-mutation",
-        "domain": "Game Dev & VR",
+        "domain": "Game Dev",  # not a VR game (2026-12-09)
         "stack": "Unreal Engine 5, Blueprints",
         "summary": (
             "Single-player third-person shooter lab escape game."
@@ -56,7 +56,7 @@ PROJECTS = [
     {
         "name": "Digital Twin Bot",
         "media": "digital-twin-bot",
-        "domain": "Mobile & Full-Stack",
+        "domain": "Web & AI",  # like its Showreel folder (2026-12-09)
         "stack": "Python, Streamlit, Discord.py, Supabase",
         "summary": (
             "Portfolio assistant that answers visitors from approved notes, run from a Discord console "

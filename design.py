@@ -13,7 +13,9 @@ import site_content
 # ── Domain colour accents ──────────────────────────────────────────────────
 DOMAIN_COLORS = {
     "AR & Spatial":        {"bg": "#EEF0FF", "accent": "#4F46E5"},
+    "Game Dev":            {"bg": "#FFF0F7", "accent": "#B3266F"},
     "Game Dev & VR":       {"bg": "#FFF0F7", "accent": "#B3266F"},
+    "Web & AI":            {"bg": "#F5F3FF", "accent": "#6D28D9"},
     "Mobile & Full-Stack": {"bg": "#F0FDF4", "accent": "#15803D"},
     "Animation & Video":   {"bg": "#FFF7ED", "accent": "#B45309"},
     "Data & Analytics":    {"bg": "#ECFEFF", "accent": "#0E7490"},

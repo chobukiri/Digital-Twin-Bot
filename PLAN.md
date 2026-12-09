@@ -247,6 +247,24 @@ then `python -m pytest` once, and continue with step 2 below.
 **Done 2026-12-09:** the owner reinstalled the IDE; after it: branch `twin-console`, nothing changed, `.env` and
 `_raw/` still there, the noreply email kept, 1,280 tests passed. The owner applies for internships on their own
 (no help wanted for now). The old laptop is not fixed yet; the move stays last (owner says "laptop is ready").
+**Also 2026-12-09 (Claude's suggestions, owner picked 1 and 2):**
+- **Keep the site awake (live):** Streamlit's free hosting puts the app to sleep without visitors; on the first
+  test the live site really was asleep. `.github/workflows/keep_awake.yml` runs `tools/keep_awake.py` every 6 h
+  (and by hand: Actions > "Keep the site awake" > Run workflow): headless Chromium (Playwright) opens the site,
+  presses "Yes, get this app back up!" if shown, waits for `h1.main-header`; exits 1 (red run, GitHub e-mails)
+  if the page never shows. A page view writes nothing (`chat_status` only reads; rows start with a message).
+  Scheduled runs use `main`; GitHub pauses them after 60 days without commits (e-mails first). Playwright is only
+  for this tool, not in `requirements.txt`.
+- **Tags (live):** Escape From Mutation "Game Dev" (was "Game Dev & VR"; not VR), Digital Twin Bot "Web & AI"
+  (violet `#F5F3FF` / `#6D28D9`, like its Showreel folder; was "Mobile & Full-Stack").
+- **Declined:** a second line for Escape From Mutation's summary (owner: leave it).
+- **Explained, not decided:** a link preview page (`chobukiri.github.io` with preview tags that forwards to the
+  site; Streamlit can't set them), optionally an own domain.
+- **Found:** the Python install manager updated itself to 26.5 (2026-12-09) and `python` now opens the Microsoft
+  Store message, so `start_bot.bat` fails. Owner's fix: Settings > Apps > Advanced app settings > App execution
+  aliases, turn off App Installer's `python.exe` / `python3.exe`. Meanwhile Claude uses
+  `C:\Users\User\AppData\Local\Python\bin\python.exe`. Some tests fail in Claude's PowerShell only (a subprocess
+  handle error); in Git Bash all 1,282 pass.
 
 **NEXT SESSION START HERE.** Everything is committed, pushed and merged: `main` = `twin-console` (2026-12-08,
 end of day; the site deploys from `twin-console`). Done today (all live): the chat scroll fix (owner confirmed with
