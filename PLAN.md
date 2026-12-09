@@ -259,8 +259,14 @@ then `python -m pytest` once, and continue with step 2 below.
 - **Tags (live):** Escape From Mutation "Game Dev" (was "Game Dev & VR"; not VR), Digital Twin Bot "Web & AI"
   (violet `#F5F3FF` / `#6D28D9`, like its Showreel folder; was "Mobile & Full-Stack").
 - **Declined:** a second line for Escape From Mutation's summary (owner: leave it).
-- **Explained, not decided:** a link preview page (`chobukiri.github.io` with preview tags that forwards to the
-  site; Streamlit can't set them), optionally an own domain.
+- **Link preview page (live 2026-12-09, owner asked):** https://chobukiri.github.io/ (public repository
+  `chobukiri/chobukiri.github.io`, made by the owner, GitHub Pages from `main`; it holds only `index.html`,
+  `preview.png`, `.nojekyll`). Streamlit can't set preview tags, so this page carries them (title "Gui Shi Jun |
+  Game & XR Developer Portfolio", a short text, a 1200 x 630 picture in the site's look) and forwards people to
+  the site with a script (no meta refresh: robots that follow it would read Streamlit's tags). Sources here in
+  `link_page/` (`card.html` = the picture's design, not published); `python tools/build_link_page.py` redraws
+  `preview.png`, `--publish` pushes it (needs Playwright). Not changed: the Share button and the CVs still use the
+  streamlit.app address (`site_content.SITE_URL`); an own domain stays optional.
 - **Found:** the Python install manager updated itself to 26.5 (2026-12-09) and `python` now opens the Microsoft
   Store message, so `start_bot.bat` fails. Owner's fix: Settings > Apps > Advanced app settings > App execution
   aliases, turn off App Installer's `python.exe` / `python3.exe`. Meanwhile Claude uses
