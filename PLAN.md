@@ -244,6 +244,9 @@ first: `.env` (the keys; never paste or screenshot it), `_raw/` (original videos
 IDE, survive). After the reinstall: open the folder again, install the Claude Code extension, check
 `git status` (clean, branch `twin-console`) and `git config user.email` (must stay the noreply address, see below),
 then `python -m pytest` once, and continue with step 2 below.
+**Done 2026-12-09:** the owner reinstalled the IDE; after it: branch `twin-console`, nothing changed, `.env` and
+`_raw/` still there, the noreply email kept, 1,280 tests passed. The owner applies for internships on their own
+(no help wanted for now). The old laptop is not fixed yet; the move stays last (owner says "laptop is ready").
 
 **NEXT SESSION START HERE.** Everything is committed, pushed and merged: `main` = `twin-console` (2026-12-08,
 end of day; the site deploys from `twin-console`). Done today (all live): the chat scroll fix (owner confirmed with
