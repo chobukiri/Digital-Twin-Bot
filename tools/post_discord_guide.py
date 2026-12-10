@@ -1,9 +1,9 @@
-"""Post the quick guide (docs/discord_guide/message_1..3.md) in #commands, as three messages,
+"""Post the quick guide (docs/discord_guide/message_1..4.md) in #commands, one message each,
 and pin the first one. The bot posts it, so nothing has to be copied by hand. A guide the bot posted
 before is updated in place, so there is never a second one.
 
     python tools/post_discord_guide.py            # shows what it would post (no changes)
-    python tools/post_discord_guide.py --post     # posts (or updates) the three messages and pins the first
+    python tools/post_discord_guide.py --post     # posts (or updates) the messages and pins the first
 
 Uses the main bot's token from .env (never printed). The bot must be able to see #commands and
 send messages there (and Manage Messages to pin). Each message is checked against Discord's
@@ -39,16 +39,19 @@ def headings(texts: list[str]) -> list[str]:
     return [t.splitlines()[0] for t in texts]
 
 
-def existing(recent: list[dict], bot_id: str, texts: list[str]) -> list[str]:
-    """Ids of the bot's own guide, by each message's first line; [] unless every part is there."""
-    ids = []
-    for heading in headings(texts):
-        found = next((m["id"] for m in recent if m["author"]["id"] == bot_id
-                      and ((m.get("content") or "").splitlines() or [""])[0] == heading), None)
-        if found is None:
-            return []
-        ids.append(found)
-    return ids
+def existing(recent: list[dict], bot_id: str, texts: list[str]) -> list[str | None]:
+    """Ids of the bot's own guide, by each message's first line.
+
+    Every part found: all their ids (updated in place). The first parts found and only new parts at the end
+    missing: their ids, then None for each new part (posted after them, so the order stays). Anything else
+    (nothing found, or a gap): [] and the whole guide is posted anew."""
+    found = [next((m["id"] for m in recent if m["author"]["id"] == bot_id
+                   and ((m.get("content") or "").splitlines() or [""])[0] == heading), None)
+             for heading in headings(texts)]
+    lead = next((i for i, mid in enumerate(found) if mid is None), len(found))  # parts found from the start
+    if lead == 0 or any(found[lead:]):
+        return []
+    return found
 
 
 def main() -> int:
@@ -75,19 +78,20 @@ def main() -> int:
     if recent.status_code >= 300:
         print(f"Couldn't read #{CHANNEL_NAME} (HTTP {recent.status_code}), so nothing was posted.")
         return 1
-    ids = existing(recent.json(), me, texts)
-    first = ids[0] if ids else None
-    for i, t in enumerate(texts):
+    ids = existing(recent.json(), me, texts) or [None] * len(texts)
+    first = ids[0]
+    for mid, t in zip(ids, texts):
         body = {"content": t, "allowed_mentions": {"parse": []}}
-        r = (requests.patch(f"{url}/{ids[i]}", headers=auth, timeout=10, json=body) if ids
+        r = (requests.patch(f"{url}/{mid}", headers=auth, timeout=10, json=body) if mid
              else requests.post(url, headers=auth, timeout=10, json=body))
         if r.status_code >= 300:
             print(f"Posting failed (HTTP {r.status_code}): does the bot have Send Messages in #{CHANNEL_NAME}?")
             return 1
         first = first or r.json()["id"]
     pin = requests.put(f"{API}/channels/{target['id']}/pins/{first}", headers=auth, timeout=10)
-    print(("Updated." if ids else "Posted.") + (" Pinned the first message." if pin.status_code < 300
-                       else f" Couldn't pin it (HTTP {pin.status_code}): pin it by hand, or give the bot Manage Messages."))
+    updated, new = sum(1 for m in ids if m), sum(1 for m in ids if not m)
+    print(f"Updated {updated}, posted {new} new." + (" Pinned the first message." if pin.status_code < 300
+          else f" Couldn't pin it (HTTP {pin.status_code}): pin it by hand, or give the bot Manage Messages."))
     return 0
 
 
