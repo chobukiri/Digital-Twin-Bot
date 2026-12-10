@@ -255,7 +255,8 @@ After the move, **automatic standby** between the two computers (owner, 2026-12-
 - **3 done:** the status line keeps each " · " part on one line (`design._status_parts`, `.status-part`), so a phone
   wraps at a dot ("… from April 2027 ·" / "12 weeks or longer"), not "12" / "weeks or longer".
 - **Declined (owner, 2026-12-10: "everything is fine"; don't propose again):** 2. an "Education & experience"
-  section; 4. smaller gaps between sections. The site is finished for now; the owner applies.
+  section; 4. smaller gaps between sections; then also a page-visit counter ("leave the site as it is"). The site
+  is finished for now; the owner applies. Don't offer site improvements unless the owner asks.
 **Also 2026-12-09 (Claude's suggestions, owner picked 1 and 2):**
 - **Keep the site awake (live):** Streamlit's free hosting puts the app to sleep without visitors; on the first
   test the live site really was asleep. `.github/workflows/keep_awake.yml` runs `tools/keep_awake.py` every 6 h
