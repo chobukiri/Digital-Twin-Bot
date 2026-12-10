@@ -271,6 +271,12 @@ After the move, **automatic standby** between the two computers (owner, 2026-12-
   Check with the runs list (`api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/runs`,
   `event` "schedule"). If scheduled runs still don't come: an outside timer (cron-job.org) starting the workflow
   through GitHub's API (needs a fine-grained token with Actions: write, made by the owner).
+- **CVs link to the preview page (2026-12-10):** the owner changed the visible address in all three CVs to
+  https://chobukiri.github.io/; in the AR / VR and General PDFs the links behind it still opened streamlit.app (no
+  Word file left, only PDFs), so Claude retargeted those link annotations with pypdf and made the General CV's header
+  address clickable (text and layout unchanged; old copies were kept in the session scratchpad). Check a CV's links
+  with pypdf (`/Annots` → `/A` → `/URI`), not by its text. The General CV's summary still says "part-time role"
+  (owner's text, mentioned once).
 - **Tags (live):** Escape From Mutation "Game Dev" (was "Game Dev & VR"; not VR), Digital Twin Bot "Web & AI"
   (violet `#F5F3FF` / `#6D28D9`, like its Showreel folder; was "Mobile & Full-Stack").
 - **Declined:** a second line for Escape From Mutation's summary (owner: leave it).
