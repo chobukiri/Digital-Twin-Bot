@@ -237,7 +237,8 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 **START HERE (2026-12-10, before the owner cleared the chat).** Everything is committed, pushed and merged
 (`main` = `twin-console`). The site is finished; don't offer improvements unless asked. Open items, in order:
 1. **Check the keep-awake job's scheduled runs.** The hourly schedule (`41 * * * *`) was pushed at 07:33 UTC on
-   2026-12-10; by 07:52 UTC GitHub had still run **no** scheduled run (only the hand run of 2026-12-09). Check:
+   2026-12-10; by 08:17 UTC GitHub had still run **no** scheduled run (the 07:41 one never came; only the hand run
+   of 2026-12-09), so the cron-job.org backup is likely needed. Check:
    `curl -s "https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/runs?per_page=10"`
    and look for `"event": "schedule"`. **If there are scheduled runs:** done. **If still none:** set up the backup
    the owner was offered: a free cron-job.org job every hour that starts the workflow through GitHub's API (POST
