@@ -21,6 +21,12 @@ DOMAIN_COLORS = {
     "Data & Analytics":    {"bg": "#ECFEFF", "accent": "#0E7490"},
 }
 
+def _status_parts() -> str:
+    """The hero's status line with each " · " part kept on one line (a phone wraps at a dot, not mid-part)."""
+    return " · ".join(f'<span class="status-part">{html.escape(part)}</span>'
+                      for part in site_content.STATUS_LINE.split(" · "))
+
+
 def apply_styles():
     st.html(
         """
@@ -103,7 +109,9 @@ def apply_styles():
             font-weight: 600;
             margin-bottom: 1.6rem;
         }
-        .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #16A34A;
+        /* Each part ("12 weeks or longer") stays on one line: a narrow screen wraps at a dot (2026-12-10). */
+        .status-part { white-space: nowrap; }
+        .status-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #16A34A;
                       box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
 
         .main-header {
@@ -1353,7 +1361,7 @@ def render_hero(email: str | None = None, showreel: bool = False):
         <div class="share-toast" role="status" aria-live="polite"></div>
         <div class="hero-wrap" id="top">
           <div class="hero-center">
-            <div class="status-pill"><span class="status-dot" aria-hidden="true"></span>{html.escape(site_content.STATUS_LINE)}</div>
+            <div class="status-pill"><span class="status-dot" aria-hidden="true"></span><span class="status-text">{_status_parts()}</span></div>
             <h1 class="main-header">Gui Shi Jun</h1>
             <p class="sub-header">Interactive Game Development · AR/VR · Full-Stack · Video Editing</p>
             <p class="hero-desc">{html.escape(site_content.ABOUT)}</p>
@@ -2177,6 +2185,10 @@ def render_scroll_character_script():
         /* Set by the script below, so the label never covers a stat card. */
         .twin-teaser.above { right: 28px; bottom: 130px; }
         .twin-teaser.covering { visibility: hidden; }
+        /* Only at the top of the page (owner, 2026-12-10): further down it covered project text and the footer;
+           the round 🤖 button stays; the label comes back when the visitor scrolls back up. (visibility, not
+           opacity: the fadeUp animation keeps opacity at 1.) */
+        .twin-teaser.past-top { visibility: hidden; }
         .twin-teaser:hover { transform: translateY(-2px); }
         body:has([data-testid="stPopoverBody"] .st-key-twin_chat) .twin-teaser { visibility: hidden; }
         @media (max-width: 640px) { .twin-teaser { display: none; } }
@@ -2211,6 +2223,10 @@ def render_scroll_character_script():
                 const beside = covers(104, 64), above = covers(28, 130);
                 label.classList.toggle('above', beside && !above);
                 label.classList.toggle('covering', beside && above);
+                // Shown only while the hero's text is on screen (its bottom below the top bar).
+                const hero = document.querySelector('.hero-center');
+                const pastTop = !!hero && hero.getBoundingClientRect().bottom < 80;
+                label.classList.toggle('past-top', pastTop);
             }
             place();
             if (window.__twinLabelBound) return;

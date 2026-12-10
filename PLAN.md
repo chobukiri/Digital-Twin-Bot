@@ -248,6 +248,14 @@ then `python -m pytest` once, and continue with step 2 below.
 `_raw/` still there, the noreply email kept, 1,280 tests passed. The owner applies for internships on their own
 (no help wanted for now). The old laptop is not fixed yet; the move stays last (owner says "laptop is ready").
 After the move, **automatic standby** between the two computers (owner, 2026-12-10): "Later", step 10.
+**Site review 2026-12-10 (Claude, screenshots at 1440 px and 390 px):** owner picked 1 and 3 first.
+- **1 done:** the "💬 Ask my Digital Twin" label shows only while the hero's text is on screen (`.twin-teaser.past-top`,
+  `visibility: hidden` because fadeUp keeps opacity at 1); further down it covered a Remark and the footer's
+  "Internship from April 2027". The 🤖 button stays; the label comes back at the top. (Phones never show it.)
+- **3 done:** the status line keeps each " · " part on one line (`design._status_parts`, `.status-part`), so a phone
+  wraps at a dot ("… from April 2027 ·" / "12 weeks or longer"), not "12" / "weeks or longer".
+- **Offered, not decided:** 2. a small "Education & experience" section (university and graduation, Gadang Works;
+  the owner gives the facts); 4. smaller gaps between sections (about 11 phone screens long).
 **Also 2026-12-09 (Claude's suggestions, owner picked 1 and 2):**
 - **Keep the site awake (live):** Streamlit's free hosting puts the app to sleep without visitors; on the first
   test the live site really was asleep. `.github/workflows/keep_awake.yml` runs `tools/keep_awake.py` every 6 h

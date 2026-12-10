@@ -346,3 +346,27 @@ def test_the_hero_intro_never_ends_a_line_on_a_lone_i():
     """Laptops broke the line after "I" (2026-12-03): a non-breaking space keeps "I build" together."""
     import site_content
     assert "I\u00a0build" in site_content.ABOUT and "I build" not in site_content.ABOUT
+
+
+def test_the_status_line_wraps_only_at_a_dot():
+    """A phone broke "12 | weeks or longer" (2026-12-10): each part of the status line stays on one line."""
+    import design
+    import site_content
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    page = _site_html(at)
+    parts = site_content.STATUS_LINE.split(" · ")
+    assert len(parts) == 3 and "12 weeks or longer" in parts
+    assert design._status_parts() in page
+    assert all(f'<span class="status-part">{p}</span>' in page for p in parts)
+    assert ".status-part { white-space: nowrap; }" in page
+
+
+def test_the_ask_label_shows_only_at_the_top_of_the_page():
+    """Further down it covered a project's Remark and the footer (2026-12-10); the 🤖 button stays."""
+    from streamlit.testing.v1 import AppTest
+    at = AppTest.from_file("../app.py", default_timeout=30).run()
+    page = _site_html(at)
+    assert ".twin-teaser.past-top { visibility: hidden; }" in page
+    assert "querySelector('.hero-center')" in page and "toggle('past-top', pastTop)" in page
+    assert "document.addEventListener('scroll', place, { capture: true, passive: true })" in page
