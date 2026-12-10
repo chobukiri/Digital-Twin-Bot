@@ -232,7 +232,27 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-08, end of day; Showreel live with 13 items, mini-game hidden)
+## Next steps (as of 2026-12-10; site finished, owner applying)
+
+**START HERE (2026-12-10, before the owner cleared the chat).** Everything is committed, pushed and merged
+(`main` = `twin-console`). The site is finished; don't offer improvements unless asked. Open items, in order:
+1. **Check the keep-awake job's scheduled runs.** The hourly schedule (`41 * * * *`) was pushed at 07:33 UTC on
+   2026-12-10; by 07:52 UTC GitHub had still run **no** scheduled run (only the hand run of 2026-12-09). Check:
+   `curl -s "https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/runs?per_page=10"`
+   and look for `"event": "schedule"`. **If there are scheduled runs:** done. **If still none:** set up the backup
+   the owner was offered: a free cron-job.org job every hour that starts the workflow through GitHub's API (POST
+   `https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/dispatches` with body
+   `{"ref":"main"}`, headers `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`). The owner makes
+   the cron-job.org account and a fine-grained GitHub token (only this repository, Actions: Read and write); Claude
+   guides step by step and never sees or stores the token. Until it works the site can fall asleep: waking it by hand
+   is `python tools/keep_awake.py` (or open the site and press the button).
+2. **The Python shortcut (owner):** since the Python install manager's update to 26.5 (2026-12-09), `python` opens
+   the Microsoft Store message and `start_bot.bat` fails. Fix: Settings > Apps > Advanced app settings > App
+   execution aliases, turn off App Installer's `python.exe` / `python3.exe`. Claude meanwhile uses
+   `C:\Users\User\AppData\Local\Python\bin\python.exe` (in PowerShell some tests fail with a subprocess handle error;
+   run pytest from Git Bash: 1,284 pass).
+3. The owner applies for internships (shares https://chobukiri.github.io/; the CVs link there too).
+4. Later: the bot laptop once fixed ("laptop is ready"), then automatic standby ("Later", step 10); the mini-game.
 
 **Antigravity IDE reinstall (owner, 2026-12-08, late).** An update of the IDE broke, so the owner may reinstall
 it. Before that, everything was committed and pushed (`main` = `twin-console` on GitHub), and the five live checks
