@@ -1,12 +1,14 @@
 # Keeps the live site awake: Streamlit's free hosting puts an app to sleep after a while without visitors.
-# Opens the site in a headless browser every 6 hours (tools/keep_awake.py). Scheduled runs use the default
+# Opens the site in a headless browser every hour (tools/keep_awake.py). Scheduled runs use the default
 # branch (main). Run it by hand: GitHub > Actions > "Keep the site awake" > Run workflow.
+# Every hour, not every 6 (2026-12-10): GitHub's schedule is best effort and ran none of the 6-hourly runs in the
+# first 18 hours, so the site fell asleep; with hourly runs a few dropped ones don't matter. Free (public repo).
 # GitHub pauses scheduled runs after 60 days without any commit; it e-mails first, and a push restarts them.
 name: Keep the site awake
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:

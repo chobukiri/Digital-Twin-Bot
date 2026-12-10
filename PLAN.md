@@ -264,8 +264,13 @@ After the move, **automatic standby** between the two computers (owner, 2026-12-
   presses "Yes, get this app back up!" if shown, waits for `h1.main-header`; exits 1 (red run, GitHub e-mails)
   if the page never shows. A page view writes nothing (`chat_status` only reads; rows start with a message).
   Scheduled runs use `main`; GitHub pauses them after 60 days without commits (e-mails first). Playwright is only
-  for this tool, not in `requirements.txt`. First run on GitHub (by hand): green, 42 s. **Every 6 h is the owner's
-  choice** (asked about once a day: that would leave the site asleep about half of each day; don't change it).
+  for this tool, not in `requirements.txt`. First run on GitHub (by hand): green, 42 s. Every 6 h was the owner's
+  choice (2026-12-09), but **on 2026-12-10 the owner found the site asleep: GitHub had run none of the scheduled
+  runs in 18 hours** (workflow active, on `main`, cron correct; GitHub's schedule is best effort). Claude woke the
+  site by hand and changed the schedule to **every hour at :41** (dropped runs then don't matter; still free).
+  Check with the runs list (`api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/runs`,
+  `event` "schedule"). If scheduled runs still don't come: an outside timer (cron-job.org) starting the workflow
+  through GitHub's API (needs a fine-grained token with Actions: write, made by the owner).
 - **Tags (live):** Escape From Mutation "Game Dev" (was "Game Dev & VR"; not VR), Digital Twin Bot "Web & AI"
   (violet `#F5F3FF` / `#6D28D9`, like its Showreel folder; was "Mobile & Full-Stack").
 - **Declined:** a second line for Escape From Mutation's summary (owner: leave it).
