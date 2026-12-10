@@ -254,8 +254,8 @@ After the move, **automatic standby** between the two computers (owner, 2026-12-
   "Internship from April 2027". The 🤖 button stays; the label comes back at the top. (Phones never show it.)
 - **3 done:** the status line keeps each " · " part on one line (`design._status_parts`, `.status-part`), so a phone
   wraps at a dot ("… from April 2027 ·" / "12 weeks or longer"), not "12" / "weeks or longer".
-- **Offered, not decided:** 2. a small "Education & experience" section (university and graduation, Gadang Works;
-  the owner gives the facts); 4. smaller gaps between sections (about 11 phone screens long).
+- **Declined (owner, 2026-12-10: "everything is fine"; don't propose again):** 2. an "Education & experience"
+  section; 4. smaller gaps between sections. The site is finished for now; the owner applies.
 **Also 2026-12-09 (Claude's suggestions, owner picked 1 and 2):**
 - **Keep the site awake (live):** Streamlit's free hosting puts the app to sleep without visitors; on the first
   test the live site really was asleep. `.github/workflows/keep_awake.yml` runs `tools/keep_awake.py` every 6 h
