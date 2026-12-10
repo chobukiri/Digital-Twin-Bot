@@ -247,6 +247,7 @@ then `python -m pytest` once, and continue with step 2 below.
 **Done 2026-12-09:** the owner reinstalled the IDE; after it: branch `twin-console`, nothing changed, `.env` and
 `_raw/` still there, the noreply email kept, 1,280 tests passed. The owner applies for internships on their own
 (no help wanted for now). The old laptop is not fixed yet; the move stays last (owner says "laptop is ready").
+After the move, **automatic standby** between the two computers (owner, 2026-12-10): "Later", step 10.
 **Also 2026-12-09 (Claude's suggestions, owner picked 1 and 2):**
 - **Keep the site awake (live):** Streamlit's free hosting puts the app to sleep without visitors; on the first
   test the live site really was asleep. `.github/workflows/keep_awake.yml` runs `tools/keep_awake.py` every 6 h
@@ -1315,6 +1316,23 @@ Decisions confirmed by the owner: **option A**, a local-only dashboard.
      maybe name it ("the bot laptop") so the owner knows which one.
   9. The owner dashboard (`start_dashboard.bat`) can run on either computer; it needs `.env` (admin key), so only
      where `.env` is.
+  10. **Automatic standby (owner asked 2026-12-10; not built, after steps 1-6 work by hand).** Today either
+     computer can run the bot, one at a time (a start beside a running copy is refused). The wish: both run the
+     program; the one that is not in charge waits quietly and takes over by itself when the other goes away, so
+     the bot is never moved by hand. Rough design to confirm with the owner first:
+     - **One in charge, chosen in Supabase:** a "leader" row (who, until when) in `bot_status`, renewed by the
+       heartbeat; taking over is one atomic SQL update ("only if the lease ran out"), so two copies can never both
+       win. Only the leader logs in to Discord; the standby copy keeps no Discord connection (one bot token, one
+       login), checks the lease every ~15 s and logs in once it has run out (~60 s without a heartbeat).
+     - **Main PC first:** when the main PC's copy starts or wakes while the laptop leads, it asks for a hand-back;
+       the laptop finishes what it is doing, logs out and goes back to standby (no fight, no double answers).
+     - **Changes:** the "refuse beside another computer" check (`status_store.running_elsewhere`) becomes "wait in
+       standby"; the sleep / shutdown notices say which computer took over; `/bot status` and the panel name the
+       one in charge; Quit on one computer must not stop the other (a separate "Quit both" if wanted).
+     - **Edge cases to test on the real two computers:** both start at once, the Wi-Fi drops on the leader (it must
+       stop answering once its lease is gone, before the other takes over), the PC sleeps mid-answer, a Windows
+       Update restart, the clock-jump check, `update_bot.bat` on the standby copy.
+     - Needs a new `sql/` file (run by the owner) and tests with two fake copies sharing one fake database.
   Earlier options: Raspberry Pi 400 (dropped 2026-12-06), Pi 5, a rented server (RM20-25 a month).
 
 - Backup and export (`!export`)
