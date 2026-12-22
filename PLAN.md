@@ -232,31 +232,34 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **Retired facts (kept as history, not deleted):** #29 "Food" (unclear, retired). #26 and #28 were replaced by Q&A versions #31 and #30.
 
-## Next steps (as of 2026-12-10; site finished, owner applying)
+## Next steps (as of 2026-12-22; site finished, owner applying)
 
-**START HERE (2026-12-10, before the owner cleared the chat).** Everything is committed, pushed and merged
-(`main` = `twin-console`). The site is finished; don't offer improvements unless asked. Open items, in order:
-1. **Done 2026-12-22 (owner: no backup).** Scheduled runs do come: 34 from 2026-12-11 to 2026-12-22, all success,
-   but only ~1 in 8 of the hourly slots (3-6 a day since 12-16; usual gap ~6 h; six gaps of 15-18 h on 12-11..12-16).
-   The owner saw no issues, so no cron-job.org backup; set it up (below) only if the site is found asleep.
-   Old note: **Check the keep-awake job's scheduled runs.** The hourly schedule (`41 * * * *`) was pushed at 07:33 UTC on
-   2026-12-10; by 08:17 UTC GitHub had still run **no** scheduled run (the 07:41 one never came; only the hand run
-   of 2026-12-09), so the cron-job.org backup is likely needed. Check:
-   `curl -s "https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/runs?per_page=10"`
-   and look for `"event": "schedule"`. **If there are scheduled runs:** done. **If still none:** set up the backup
-   the owner was offered: a free cron-job.org job every hour that starts the workflow through GitHub's API (POST
-   `https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/dispatches` with body
-   `{"ref":"main"}`, headers `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`). The owner makes
-   the cron-job.org account and a fine-grained GitHub token (only this repository, Actions: Read and write); Claude
-   guides step by step and never sees or stores the token. Until it works the site can fall asleep: waking it by hand
-   is `python tools/keep_awake.py` (or open the site and press the button).
-2. **The Python shortcut (owner):** since the Python install manager's update to 26.5 (2026-12-09), `python` opens
-   the Microsoft Store message and `start_bot.bat` fails. Fix: Settings > Apps > Advanced app settings > App
-   execution aliases, turn off App Installer's `python.exe` / `python3.exe`. Claude meanwhile uses
-   `C:\Users\User\AppData\Local\Python\bin\python.exe` (in PowerShell some tests fail with a subprocess handle error;
-   run pytest from Git Bash: 1,284 pass).
-3. The owner applies for internships (shares https://chobukiri.github.io/; the CVs link there too).
-4. Later: the bot laptop once fixed ("laptop is ready"), then automatic standby ("Later", step 10); the mini-game.
+**START HERE (2026-12-22).** Everything is committed, pushed and merged (`main` = `twin-console`, 4050515). The site
+is finished; don't offer improvements unless asked. Nothing is waiting on Claude. Open items:
+1. The owner applies for internships (shares https://chobukiri.github.io/; the CVs link there too). New **General
+   CV** live 2026-12-22 (one CV for software and marketing jobs; see "General CV summary" below).
+2. Later: the bot laptop once fixed (owner says "laptop is ready"), then automatic standby ("Later", step 10);
+   the mini-game (then `site_content.MINI_GAME_SHOWN = True`).
+
+**Done / settled 2026-12-22:**
+- **Keep-awake job:** GitHub's scheduled runs do come, irregularly: 34 from 2026-12-11 to 2026-12-22, all success,
+  only ~1 in 8 of the hourly slots (3-6 a day since 12-16, usual gap ~6 h; six gaps of 15-18 h on 12-11..12-16).
+  The owner saw no issues and chose **no cron-job.org backup**. Offer it again only if the site is found asleep:
+  a free cron-job.org job every hour POSTs `https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/dispatches`
+  with body `{"ref":"main"}`, headers `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`; the
+  owner makes the account and a fine-grained token (this repository only, Actions: Read and write); Claude guides
+  and never sees the token. Check runs: `curl -s "https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/runs?per_page=100"`
+  (`"event": "schedule"`). Wake by hand: `python tools/keep_awake.py` or open the site. (`gh` is not installed, so
+  run logs can't be read from here.)
+- **Python shortcut:** `python` works again (Python 3.15.2 at `C:\Users\User\AppData\Local\Python\bin\python.exe`).
+  If it ever opens the Microsoft Store message: Settings > Apps > Advanced app settings > App execution aliases,
+  turn off App Installer's `python.exe` / `python3.exe`. Run pytest from Git Bash (in PowerShell some tests fail
+  with a subprocess handle error).
+- **Live check of the General CV:** the live site's General card shows "PDF · 157 KB" and its download is
+  byte-for-byte the repo file (headless Chromium with Playwright, clicking the card's Download button).
+- **Discord guide:** already up to date (no Discord-facing change). `tools/post_discord_guide.py` now skips
+  messages whose text is unchanged and waits out Discord's HTTP 429 (editing old messages is rate limited; it used
+  to fail with a wrong "Send Messages?" hint).
 
 **Antigravity IDE reinstall (owner, 2026-12-08, late).** An update of the IDE broke, so the owner may reinstall
 it. Before that, everything was committed and pushed (`main` = `twin-console` on GitHub), and the five live checks
