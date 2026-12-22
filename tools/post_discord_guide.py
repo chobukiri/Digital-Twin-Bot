@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 import requests
@@ -80,16 +81,33 @@ def main() -> int:
         return 1
     ids = existing(recent.json(), me, texts) or [None] * len(texts)
     first = ids[0]
-    for mid, t in zip(ids, texts):
+    for n, (mid, t) in enumerate(zip(ids, texts), 1):
+        if mid and next((m.get("content") for m in recent.json() if m["id"] == mid), None) == t:
+            continue  # already up to date: no call, so Discord's edit limit isn't spent on it
         body = {"content": t, "allowed_mentions": {"parse": []}}
-        r = (requests.patch(f"{url}/{mid}", headers=auth, timeout=10, json=body) if mid
-             else requests.post(url, headers=auth, timeout=10, json=body))
+        for _attempt in range(4):  # Discord's rate limit (HTTP 429): wait as long as it says, then try again
+            r = (requests.patch(f"{url}/{mid}", headers=auth, timeout=10, json=body) if mid
+                 else requests.post(url, headers=auth, timeout=10, json=body))
+            if r.status_code != 429:
+                break
+            wait = float(r.json().get("retry_after", 5))
+            print(f"message {n}: Discord asks to wait {wait:.0f} s (rate limit).")
+            if wait > 120:
+                break
+            time.sleep(wait + 0.5)
+        if r.status_code == 429:
+            print(f"Discord's rate limit stopped message {n}; try again later.")
+            return 1
         if r.status_code >= 300:
             print(f"Posting failed (HTTP {r.status_code}): does the bot have Send Messages in #{CHANNEL_NAME}?")
             return 1
         first = first or r.json()["id"]
     pin = requests.put(f"{API}/channels/{target['id']}/pins/{first}", headers=auth, timeout=10)
-    updated, new = sum(1 for m in ids if m), sum(1 for m in ids if not m)
+    current = {m["id"]: m.get("content") for m in recent.json()}
+    same = sum(1 for mid, t in zip(ids, texts) if mid and current.get(mid) == t)
+    updated, new = sum(1 for m in ids if m) - same, sum(1 for m in ids if not m)
+    if same:
+        print(f"{same} message(s) already up to date (left as they are).")
     print(f"Updated {updated}, posted {new} new." + (" Pinned the first message." if pin.status_code < 300
           else f" Couldn't pin it (HTTP {pin.status_code}): pin it by hand, or give the bot Manage Messages."))
     return 0
