@@ -236,7 +236,10 @@ Gemini never decides what is stored or who can see it. Code decides; Gemini only
 
 **START HERE (2026-12-10, before the owner cleared the chat).** Everything is committed, pushed and merged
 (`main` = `twin-console`). The site is finished; don't offer improvements unless asked. Open items, in order:
-1. **Check the keep-awake job's scheduled runs.** The hourly schedule (`41 * * * *`) was pushed at 07:33 UTC on
+1. **Done 2026-12-22 (owner: no backup).** Scheduled runs do come: 34 from 2026-12-11 to 2026-12-22, all success,
+   but only ~1 in 8 of the hourly slots (3-6 a day since 12-16; usual gap ~6 h; six gaps of 15-18 h on 12-11..12-16).
+   The owner saw no issues, so no cron-job.org backup; set it up (below) only if the site is found asleep.
+   Old note: **Check the keep-awake job's scheduled runs.** The hourly schedule (`41 * * * *`) was pushed at 07:33 UTC on
    2026-12-10; by 08:17 UTC GitHub had still run **no** scheduled run (the 07:41 one never came; only the hand run
    of 2026-12-09), so the cron-job.org backup is likely needed. Check:
    `curl -s "https://api.github.com/repos/chobukiri/Digital-Twin-Bot/actions/workflows/keep_awake.yml/runs?per_page=10"`
