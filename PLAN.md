@@ -296,8 +296,15 @@ After the move, **automatic standby** between the two computers (owner, 2026-12-
   https://chobukiri.github.io/; in the AR / VR and General PDFs the links behind it still opened streamlit.app (no
   Word file left, only PDFs), so Claude retargeted those link annotations with pypdf and made the General CV's header
   address clickable (text and layout unchanged; old copies were kept in the session scratchpad). Check a CV's links
-  with pypdf (`/Annots` → `/A` → `/URI`), not by its text. The General CV's summary still says "part-time role"
-  (owner's text, mentioned once).
+  with pypdf (`/Annots` → `/A` → `/URI`), not by its text.
+- **General CV summary (owner, 2026-12-22):** one General CV for software and marketing jobs (no split; the Game CV
+  covers games). New summary = Claude's "Option A": final-year DMT student who builds practical software and
+  creates digital content (AI chatbot portfolio site, Flutter expense tracker, iOS AR app; video editing, 3D
+  visuals, Tableau), business background and event support, intern from April 2027. For a marketing job the owner
+  swaps the first sentence's order. **Live 2026-12-22:** `assets/cv/gui-shi-jun-general.pdf` replaced (owner's
+  Word file + PDF in `Desktop\Harvard Style Resume General\`); also added an Expenses Tracker project line and
+  Flutter (Dart), SQL, Tableau, Blender, Maya in Skills so the summary's claims are backed; both links open
+  https://chobukiri.github.io/ (checked with pypdf), one page.
 - **Tags (live):** Escape From Mutation "Game Dev" (was "Game Dev & VR"; not VR), Digital Twin Bot "Web & AI"
   (violet `#F5F3FF` / `#6D28D9`, like its Showreel folder; was "Mobile & Full-Stack").
 - **Declined:** a second line for Escape From Mutation's summary (owner: leave it).
